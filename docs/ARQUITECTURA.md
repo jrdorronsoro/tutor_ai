@@ -26,6 +26,8 @@ límite de pantalla que no se negocia.
 | [016](#adr-016--temas-por-interés-con-rotación-forzada) | Temas por interés, con rotación forzada | Aceptada | 2026-12-05 |
 | [017](#adr-017--voz-del-navegador-en-la-fase-1-desviación-con-salida) | Voz del navegador en la fase 1 (desviación con salida) | Sustituida por 018 | 2026-12-05 |
 | [018](#adr-018--voz-castellana-sintetizada-en-el-servidor) | Voz castellana sintetizada en el servidor | Aceptada | 2026-12-05 |
+| [019](#adr-019--generación-de-variantes-en-caliente-con-esquema-y-fallback) | Variantes en caliente con esquema, validación y fallback | Aceptada | 2026-12-05 |
+| [020](#adr-020--escalera-de-ayuda-de-tres-peldaños-en-lugar-de-repetir) | Escalera de ayuda de tres peldaños en lugar de repetir | Aceptada | 2026-12-05 |
 
 ---
 
@@ -575,6 +577,85 @@ ritmo o el modelo, hay que vaciar `/data/voz` (el hash incluye el ritmo).
 **Alternativas descartadas.** Servicios TTS en la nube: dependencia, coste y voz
 fuera de casa. `espeak-ng`: robótico. Grabar a un adulto: rígido y atado a una
 persona.
+
+---
+
+## ADR-019 — Generación de variantes en caliente, con esquema y fallback
+
+**Contexto.** El banco fijo de 8 actividades se agota: en dos semanas el niño ha
+visto las mismas y el refuerzo se convierte en memoria de la pantalla, no en
+aprendizaje. La referencia que se quiere imitar (Synthesis) no inventa contenido
+en cada pantalla: adapta el camino y reformula la explicación. Aquí se puede ir
+un paso más allá porque no hay coste de producto: hay tokens de sobra y un solo
+usuario. El riesgo es evidente: contenido generado por un modelo que se sirve a
+un niño sin revisión.
+
+**Decisión.**
+
+- El **runtime sigue siendo determinista**: la habilidad objetivo, el escalón y
+  el momento de cambiar vienen del modelo de dominio (ADR-004). El LLM no decide
+  dificultad ni evalúa.
+- El LLM **sí puede generar**: (a) una variante de la misma actividad —otros
+  objetos, otro tema, otro rango dentro del mismo escalón—, (b) una
+  **reformulación** de la instrucción más corta y concreta, y (c) una ayuda
+  visual concreta («señala y cuenta en voz alta»).
+- La generación es **estructurada, no prosa**: devuelve el mismo JSON de
+  actividad (esquema de `curriculum/LEEME.md`). Un validador en tiempo de
+  ejecución comprueba: ≤ 8 palabras en la instrucción, sin negaciones ni
+  descalificaciones, ids de imagen existentes, números dentro del escalón,
+  mecánica permitida y tema distinto del anterior.
+- Si el modelo falla, tarda o devuelve algo inválido, **se sirve la actividad
+  del banco**. La sesión nunca se queda esperando ni vacía: el banco fijo es el
+  suelo, no el techo.
+- **Precarga**: mientras el niño juega una actividad, se generan en segundo
+  plano las dos siguientes. Cuando llega el turno, ya están.
+- **Caché** por `(habilidad, escalón, tema)` con semilla fija: la misma variante
+  no se paga dos veces y el comportamiento es reproducible en pruebas.
+- **Efímero por defecto**: lo generado vive en la base con `origen=modelo` y no
+  entra en el repositorio. Solo si el adulto lo aprueba en el panel pasa a
+  `curriculum/` mediante el script de promoción.
+
+**Consecuencias.** El contenido deja de agotarse y se adapta al vocabulario del
+niño sin depender de que yo escriba más YAML. A cambio: hay que mantener el
+validador como puerta única (si se relaja, entra basura), vigilar latencia
+(p95 < 1,5 s para que la precarga llegue a tiempo) y aceptar que un porcentaje
+de generaciones se descarte. El coste es bajo y acotado por la caché.
+
+**Alternativas descartadas.** Generar en cada pantalla sin caché: pagas lo mismo
+mil veces y la sesión depende de la red. Servir la prosa del modelo directamente:
+imposible de validar, de medir y de reproducir. Dejar que el modelo elija la
+siguiente habilidad: sustituye un modelo explicable por una caja negra.
+
+---
+
+## ADR-020 — Escalera de ayuda de tres peldaños, en lugar de repetir
+
+**Contexto.** Cuando un niño de 4 años no entiende algo, repetir la misma frase
+más alto no ayuda: cambia el canal, no el concepto. La respuesta educativa es
+cambiar de representación, y hacerlo en pasos, no de golpe.
+
+**Decisión.** Ante un fallo, la actividad no se repite igual. Se sube un peldaño:
+
+1. **Misma tarea, instrucción reformulada** (más corta, más concreta), generada
+   con ADR-019 y validada con las mismas reglas.
+2. **Misma tarea, apoyo visual**: los objetos se agrupan, se numeran o se
+   destacan uno a uno mientras se cuentan.
+3. **Tarea más simple de la misma habilidad**: menos elementos, mismo concepto.
+   Si tampoco sale, el dominio baja la probabilidad y el planificador cambiará
+   de habilidad en la sesión siguiente, no en la misma.
+
+Cada peldaño se registra como `ayuda=1..3` en la evidencia. Un acierto tras
+ayuda **no** cuenta como consolidación (ADR-014): cuenta como «necesita apoyo»,
+que es información distinta y muy útil para el informe al adulto.
+
+**Consecuencias.** El niño nunca se queda atascado repitiendo lo mismo, y el
+adulto ve *en qué peldaño* se resolvió, que es la pista de qué le cuesta. El
+sistema necesita tres representaciones por actividad, no una; el banco crece en
+profundidad, no en número.
+
+**Alternativas descartadas.** Repetir la misma pantalla: frustra y no enseña.
+Pasar directamente a la actividad más fácil: pierde el concepto que se estaba
+trabajando. Dar la respuesta: cierra la actividad, no el aprendizaje.
 
 ---
 

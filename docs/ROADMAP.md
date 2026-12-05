@@ -32,7 +32,15 @@ el niño no lee y sin audio no hay instrucción (ADR-012).
 **Cierre verificable**: tres sesiones seguidas con el niño, sin que el adulto
 tenga que leerle nada, y las evidencias guardadas con la habilidad correcta.
 
-## Fase 2 — Adaptación y memoria
+## Fase 2 — Adaptación, variantes y ayuda escalonada
+
+- Compositor de variantes con esquema, validador en ejecución y fallback al banco
+  (ADR-019), con precarga y caché.
+- Escalera de ayuda de tres peldaños (ADR-020) con evidencia por peldaño.
+- Panel: propuestas generadas con aprobar/descartar y promoción a `curriculum/`.
+- Antirrepetición: ni la misma plantilla ni la misma variante dos veces seguidas.
+
+### Fase 2b — Memoria
 
 - Planificador con la regla 70/20/10 y escalones de dificultad.
 - Perfil duradero con intereses (curado por el adulto) y su uso en los ejemplos.
