@@ -529,7 +529,10 @@ YAML con su forma definitiva, así que el audio pregrabado lo reutilizará sin
 reescribir contenido.
 
 **Consecuencias.** La voz depende del dispositivo (Android decente, iOS mejor) y
-no hay control fino de timbre ni pausas. No hay audio si el navegador no trae
+no hay control fino de timbre ni pausas. Ajustado en la primera prueba: ritmo
+0,68, preferencia por la voz de Google en es-ES y una tabla de pronunciación
+(`curriculum/pronunciacion.yaml`) para las palabras que el TTS español destroza
+—«pokéball» salía «pokeballi»—. No hay audio si el navegador no trae
 voces. Sirve para validar la experiencia, no para el piloto.
 
 **Criterios de salida (cuándo deja de valer esta desviación).** Antes de la fase

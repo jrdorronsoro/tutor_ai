@@ -83,9 +83,14 @@ def validar() -> list[str]:
         if not voz.get("refuerzo"):
             fallos.append(f"{where} sin refuerzos: el acierto necesita respuesta")
 
-        for img in (act.get("parametros") or {}).get("imagenes", []) or []:
+        parametros = act.get("parametros") or {}
+        for img in (parametros.get("imagenes") or []):
             if img not in imagenes:
                 fallos.append(f"{where} imagen que no está en el manifiesto: {img}")
+        # un patrón con nombres cortos («roja») produce /img/roja.svg y un hueco gris
+        for img in (parametros.get("patron") or []):
+            if img not in imagenes:
+                fallos.append(f"{where} patrón con id inexistente: {img}")
 
         if not act.get("escalones"):
             fallos.append(f"{where} sin escalones: el motor de dominio no puede ajustar dificultad")

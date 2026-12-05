@@ -235,13 +235,13 @@ actividades:
       cierre: Serie terminada. ¡Buen ojo!
     parametros:
       imagenes: [pokeball-roja, pokeball-azul]
-      patron: [roja, azul]
+      patron: [pokeball-roja, pokeball-azul]
       repeticiones: 3
       criterio: coloca la pieza del color que toca, no el que le gusta
     escalones:
-      - {nivel: 1, patron: [roja, azul], visibles: 2}
-      - {nivel: 2, patron: [roja, azul], visibles: 4}
-      - {nivel: 3, patron: [roja, roja, azul], visibles: 4}
+      - {nivel: 1, patron: [pokeball-roja, pokeball-azul], visibles: 2}
+      - {nivel: 2, patron: [pokeball-roja, pokeball-azul], visibles: 4}
+      - {nivel: 3, patron: [pokeball-roja, pokeball-roja, pokeball-azul], visibles: 4}
     errores:
       - tipo: copia-el-ultimo
         respuesta: tapar la última pieza y señalar la serie completa

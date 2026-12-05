@@ -28,7 +28,8 @@
       data-refuerzo="{{ (actividad.voz.refuerzo or [''])[0] }}"
       data-cierre="{{ actividad.voz.cierre }}"
       data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}"
-      data-preview="{{ '1' if preview is defined and preview else '' }}">
+      data-preview="{{ '1' if preview is defined and preview else '' }}"
+      data-pronuncia="{{ pronuncia|tojson|forceescape }}">
 
   <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
 
@@ -84,4 +85,4 @@
   <a href="/adulto" class="adulto">Adulto</a>
 </footer>
 {% endblock %}
-{% block scripts %}<script src="/static/juego.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/juego.js?v={{ version }}" defer></script>{% endblock %}

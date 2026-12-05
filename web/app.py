@@ -35,9 +35,21 @@ COOKIE_ADULTO = "tutor_adulto"
 MINUTOS = int(os.environ.get("TUTOR_MINUTOS", "12"))
 ACTIVIDADES_POR_SESION = 6
 
+def _version_estaticos() -> str:
+    """Hash de los estáticos: cambia la URL al cambiar el fichero (caché)."""
+    h = hashlib.sha256()
+    for f in sorted((RAIZ / "static").glob("*")):
+        h.update(f.read_bytes())
+        h.update(str(f.stat().st_mtime_ns).encode())
+    return h.hexdigest()[:8]
+
+
+VERSION = _version_estaticos()
+
 app = FastAPI(title="Tutor")
 app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
 plantillas = Jinja2Templates(directory=str(RAIZ / "templates"))
+plantillas.env.globals["version"] = VERSION
 
 
 # ------------------------------------------------------------------ datos ----
@@ -96,6 +108,14 @@ def cargar_misiones() -> list[dict]:
     if "mis" not in _cache or _cache["mis"][0] != mtime:
         _cache["mis"] = (mtime, cargar_yaml("misiones.yaml"))
     return _cache["mis"][1]["misiones"]
+
+
+def cargar_pronunciacion() -> list[dict]:
+    """Pares de reemplazo para el TTS. Solo afecta al audio, no al texto."""
+    try:
+        return cargar_yaml("pronunciacion.yaml")["reemplazos"]
+    except (FileNotFoundError, KeyError, TypeError):
+        return []
 
 
 def mision_por_id(ident: str) -> dict | None:
@@ -199,6 +219,7 @@ def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: 
         "actividad": act, "escalon": escalon, "indice": indice,
         "total_actividades": len(plan), "presupuesto": minutos_de(ajustes()) * 60,
         "inicio": fila["inicio"], "mensaje": mensaje, "total_items": total,
+        "pronuncia": cargar_pronunciacion(),
     })
 
 
@@ -265,7 +286,8 @@ def ver(request: Request, ident: str):
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": 0,
         "total_actividades": 1, "presupuesto": 3600,
-        "inicio": time.time(), "mensaje": "", "total_items": total, "preview": True})
+        "inicio": time.time(), "mensaje": "", "total_items": total, "preview": True,
+        "pronuncia": cargar_pronunciacion()})
 
 
 @app.get("/j/{indice}", response_class=HTMLResponse)
@@ -313,7 +335,7 @@ def fin(request: Request):
     mision = mision_por_id(fila["mision"]) if fila["mision"] else None
     return plantillas.TemplateResponse(request, "fin.html", {
         "mision": mision, "segundos": segundos, "habilidades": hechas,
-        "mision_ok": bool(fila["mision_ok"])})
+        "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion()})
 
 
 @app.post("/fin/mision")

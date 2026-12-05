@@ -80,10 +80,11 @@ body.juego{display:flex;flex-direction:column;min-height:100dvh;
 .plato.elegida{outline:4px solid var(--azul)}
 
 /* serie de patrón */
-.serie{display:flex;gap:10px;overflow-x:auto;padding:8px 2px;min-height:110px;align-items:center}
-.serie img{height:72px;flex:0 0 auto}
-.serie .hueco{width:72px;height:72px;border:3px dashed var(--naranja);border-radius:16px;flex:0 0 auto}
-.opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:auto;padding-bottom:10px}
+.serie{display:flex;gap:10px;overflow-x:auto;padding:8px 2px;flex:0 0 auto;
+  align-items:center;justify-content:center}
+.serie img{height:clamp(64px,11vh,112px);flex:0 0 auto}
+.serie .hueco{width:clamp(64px,11vh,112px);height:clamp(64px,11vh,112px);border:3px dashed var(--naranja);border-radius:16px;flex:0 0 auto}
+.opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-bottom:10px}
 .opciones button{aspect-ratio:1;border-radius:24px;background:var(--papel);box-shadow:var(--sombra);
   display:grid;place-items:center;padding:12%}
 .opciones img{width:100%;height:100%;object-fit:contain}
@@ -153,3 +154,9 @@ body.adulto{background:var(--papel)}
   box-shadow:0 12px 28px rgba(90,60,20,.28);display:grid;place-items:center;padding:10px;
   pointer-events:none;z-index:999;transform:rotate(-4deg) scale(1.08)}
 .fantasma img{width:100%;height:100%;object-fit:contain}
+
+/* el patrón se juega en el centro: la serie y las opciones, juntas */
+.escena[data-modo="patron"]{justify-content:center;gap:28px}
+@media (orientation:landscape) and (max-height:520px){
+  .escena[data-modo="patron"]{gap:12px}
+}

@@ -13,6 +13,15 @@
   const inicio = parseFloat(d.inicio || '0') * 1000;
   const presupuesto = parseInt(d.presupuesto || '720', 10) * 1000;
 
+  const PRON = (() => { try { return JSON.parse(d.pronuncia || '[]'); } catch (e) { return []; } })();
+
+  // El TTS dice «pokeballi»: se sustituye solo en el audio, no en pantalla.
+  function paraVoz(texto) {
+    let t = texto || '';
+    PRON.forEach(r => { t = t.split(r.de).join(r.a); });
+    return t;
+  }
+
   let mudo = false;
   let ultimoTexto = d.instruccion || '';
   let empezado = Date.now();
@@ -28,7 +37,9 @@
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = cargarVoces;
 
   function vozEspanola() {
-    return voces.find(v => /es[-_]ES/i.test(v.lang)) ||
+    const esES = voces.filter(v => /es[-_]ES/i.test(v.lang));
+    // En Android la de Google es la que mejor entona; si no, cualquiera de España.
+    return esES.find(v => /google/i.test(v.name)) || esES[0] ||
            voces.find(v => /^es/i.test(v.lang)) || null;
   }
 
@@ -36,11 +47,13 @@
     ultimoTexto = texto || ultimoTexto;
     if (mudo || !('speechSynthesis' in window) || !texto) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
+    const u = new SpeechSynthesisUtterance(paraVoz(texto));
     const v = vozEspanola();
     if (v) u.voice = v;
     u.lang = v ? v.lang : 'es-ES';
-    u.rate = 0.82; u.pitch = 1.08; u.volume = 1;
+    u.rate = 0.68;      // despacio: a 0,82 todavía atropellaba
+    u.pitch = 1.0;
+    u.volume = 1;
     window.speechSynthesis.speak(u);
   }
 
@@ -156,7 +169,7 @@
         f.classList.add('toca');
         setTimeout(() => f.classList.remove('toca'), 140);
         cuenta.textContent = contados;
-        decir(String(contados));
+        decir(String(contados) + '.');
         if (contados === fichas.length) {
           setTimeout(() => {
             const bien = contados === maximo && !repetido;

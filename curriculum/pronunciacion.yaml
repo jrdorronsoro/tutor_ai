@@ -1,0 +1,10 @@
+# Cómo se locutan las palabras que el TTS español dice mal.
+# Se aplica solo al audio; el texto en pantalla no cambia.
+# Regla: añadir aquí solo lo que el TTS pronuncia mal de verdad, escuchándolo.
+# «galletas» o «superhéroe» se dicen bien y no necesitan entrada.
+
+version: 1
+reemplazos:
+  - {de: pokéballs, a: pokébols}
+  - {de: pokéball, a: pokébol}
+  - {de: Pokémon, a: Pokemon}

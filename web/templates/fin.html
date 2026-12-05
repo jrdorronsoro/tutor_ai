@@ -34,8 +34,11 @@
 <script>
 (() => {
   const t = document.getElementById('mision-texto');
+  const PRON = {{ (pronuncia or [])|tojson }};
+  let dicho = t ? t.textContent.trim() : '';
+  PRON.forEach(r => { dicho = dicho.split(r.de).join(r.a); });
   if (t && 'speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(t.textContent.trim());
+    const u = new SpeechSynthesisUtterance(dicho);
     u.lang = 'es-ES'; u.rate = 0.85; u.pitch = 1.1;
     speechSynthesis.speak(u);
   }
