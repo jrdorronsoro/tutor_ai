@@ -14,7 +14,7 @@ el tutor equivocado es mayor que el de esperar una semana.
 
 ## Fase 1 — Sesión mínima con voz  ·  **en pruebas**
 
-Publicada en `tutor.jrdororsoro.com` bajo contraseña para revisar el plano visual
+Publicada en `tutor.jrdorronsoro.com` bajo contraseña para revisar el plano visual
 y la experiencia. Voz del navegador como desviación declarada (ADR-017).
 
 Objetivo: que una sesión completa funcione de principio a fin, fea pero con voz:
