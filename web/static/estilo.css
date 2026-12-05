@@ -183,3 +183,8 @@ body.adulto{background:var(--papel)}
 .inicio button{width:min(46vw,190px);aspect-ratio:1;border-radius:50%;background:var(--naranja);
   color:#fff;font-size:64px;display:grid;place-items:center;box-shadow:0 10px 0 var(--naranja-osc)}
 .inicio button:active{transform:translateY(3px);box-shadow:0 6px 0 var(--naranja-osc)}
+
+.aviso-ok{background:var(--verde-fondo);color:#1f6b45;border-left:4px solid var(--verde);
+  padding:9px 12px;border-radius:0 10px 10px 0;font-size:14px;margin:0 0 10px}
+.boton.sec{background:transparent;color:var(--tinta);border:2px solid var(--linea);box-shadow:none}
+.boton.sec:active{transform:translateY(1px);box-shadow:none}

@@ -24,8 +24,10 @@ from fastapi.templating import Jinja2Templates
 
 try:
     from . import voz as tts
+    from . import compositor
 except ImportError:      # ejecución suelta (python web/app.py)
     import voz as tts
+    import compositor
 
 RAIZ = Path(__file__).resolve().parent
 # El contenido vive en la raíz del repo en desarrollo y junto a `web` en la
@@ -85,6 +87,10 @@ def crear_bd() -> None:
               id TEXT PRIMARY KEY, estado TEXT DEFAULT 'pendiente', nota TEXT,
               actualizado REAL);
             CREATE TABLE IF NOT EXISTS ajustes(clave TEXT PRIMARY KEY, valor TEXT);
+            CREATE TABLE IF NOT EXISTS variantes(
+              clave TEXT PRIMARY KEY, actividad TEXT, habilidad TEXT, tema TEXT,
+              nivel INTEGER, json TEXT, origen TEXT, estado TEXT,
+              usos INTEGER DEFAULT 0, aciertos INTEGER DEFAULT 0, creado REAL);
             """
         )
         for m in cargar_misiones():
@@ -113,6 +119,16 @@ def cargar_misiones() -> list[dict]:
     if "mis" not in _cache or _cache["mis"][0] != mtime:
         _cache["mis"] = (mtime, cargar_yaml("misiones.yaml"))
     return _cache["mis"][1]["misiones"]
+
+
+def cargar_imagenes() -> dict:
+    """Manifiesto de imágenes: ids válidos y su tema."""
+    ruta = next((p for p in (RAIZ / "assets" / "img" / "manifest.yaml",
+                             RAIZ.parent / "assets" / "img" / "manifest.yaml") if p.exists()), None)
+    if ruta is None:
+        return {}
+    with ruta.open(encoding="utf-8") as f:
+        return (yaml.safe_load(f) or {}).get("imagenes", {})
 
 
 def cargar_pronunciacion() -> list[dict]:
@@ -218,7 +234,21 @@ def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: 
         return RedirectResponse("/fin", status_code=303)
     act = plan[indice]
     nivel = act.get("_nivel", 1)
-    escalon = act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)]
+    escalon = dict(act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)])
+
+    # Variante generada (ADR-019). Si no hay o no cuadra, se juega la original.
+    try:
+        with bd() as c:
+            var = compositor.elegir(c, act, act["tema"], nivel)
+        if var:
+            act = dict(act)
+            act["voz"] = {**act["voz"], **{k: var[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre")}}
+            if act["mecanica"] == "contar-y-elegir" and var.get("imagenes"):
+                escalon["imagenes"] = var["imagenes"]
+                escalon["maximo"] = var.get("cantidad") or escalon.get("maximo")
+            act["_variante"] = True
+    except Exception as exc:
+        print(f"[tutor] variante no aplicada: {type(exc).__name__}: {exc}")
     total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": indice,
@@ -261,6 +291,12 @@ def entrar(request: Request, clave: str = Form("")):
         cur = c.execute("INSERT INTO sesiones(inicio, plan, mision) VALUES(?,?,?)",
                         (time.time(), json.dumps(plan, ensure_ascii=False), plan[-1]["mision"]))
         sid = cur.lastrowid
+    try:
+        imagenes = cargar_imagenes()
+        compositor.prefetch(plan, {}, imagenes, evitar=[a["voz"]["instruccion"] for a in plan])
+    except Exception as exc:
+        print(f"[tutor] precarga de variantes: {type(exc).__name__}: {exc}")
+
     resp = RedirectResponse("/j/0", status_code=303)
     resp.set_cookie(COOKIE, f"{sid}.{_firma(str(sid))}", httponly=True, samesite="lax", max_age=3600)
     return resp
@@ -356,14 +392,29 @@ def mision_hecha(request: Request, nota: str = Form("")):
 
 
 @app.get("/adulto", response_class=HTMLResponse)
-def adulto(request: Request, pin: str = ""):
+def adulto(request: Request, pin: str = "", reset: int = 0):
     if pin and hmac.compare_digest(pin, PIN):
         resp = plantillas.TemplateResponse(request, "adulto.html", _panel())
         resp.set_cookie(COOKIE_ADULTO, _firma("adulto"), httponly=True, max_age=1800)
         return resp
     if request.cookies.get(COOKIE_ADULTO) == _firma("adulto"):
-        return plantillas.TemplateResponse(request, "adulto.html", _panel())
+        datos = _panel()
+        datos["reset"] = bool(reset)
+        return plantillas.TemplateResponse(request, "adulto.html", datos)
     return plantillas.TemplateResponse(request, "adulto.html", {"bloqueado": True})
+
+
+def _variantes() -> list[dict]:
+    with bd() as c:
+        filas = [dict(v) for v in c.execute(
+            "SELECT clave, actividad, tema, nivel, json, estado, usos FROM variantes "
+            "ORDER BY creado DESC LIMIT 40")]
+    for f in filas:
+        try:
+            f["texto"] = json.loads(f["json"]).get("instruccion", "")
+        except Exception:
+            f["texto"] = ""
+    return filas
 
 
 def _panel() -> dict:
@@ -381,7 +432,44 @@ def _panel() -> dict:
         f["pct"] = round(100 * p)
     return {"bloqueado": False, "habilidades": filas, "misiones": misiones,
             "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes(),
-            "actividades": cargar_actividades()}
+            "actividades": cargar_actividades(),
+            "variantes": _variantes()}
+
+
+@app.post("/adulto/reset")
+def reset_progreso(request: Request):
+    """Borra el progreso del niño para volver a probar el contenido desde cero."""
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        raise HTTPException(401)
+    with bd() as c:
+        c.execute("DELETE FROM intentos")
+        c.execute("DELETE FROM dominio")
+        c.execute("DELETE FROM sesiones")
+        c.execute("UPDATE misiones SET estado='pendiente', nota=NULL, actualizado=NULL")
+    resp = RedirectResponse("/adulto?reset=1", status_code=303)
+    resp.delete_cookie(COOKIE)
+    return resp
+
+
+@app.post("/adulto/variante/{clave}/{accion}")
+def variante_accion(request: Request, clave: str, accion: str):
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        raise HTTPException(401)
+    if accion not in ("aprobar", "descartar"):
+        raise HTTPException(400)
+    with bd() as c:
+        c.execute("UPDATE variantes SET estado=? WHERE clave=?",
+                  ("aprobada" if accion == "aprobar" else "descartada", clave))
+        if accion == "aprobar":
+            fila = c.execute("SELECT * FROM variantes WHERE clave=?", (clave,)).fetchone()
+            if fila:
+                destino = Path(os.environ.get("TUTOR_APROBADAS", "/data/aprobadas"))
+                destino.mkdir(parents=True, exist_ok=True)
+                (destino / f"{clave}.yaml").write_text(yaml.safe_dump(
+                    {"actividad": fila["actividad"], "tema": fila["tema"],
+                     "nivel": fila["nivel"], "json": json.loads(fila["json"])},
+                    allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return RedirectResponse("/adulto", status_code=303)
 
 
 @app.post("/adulto/ajustes")

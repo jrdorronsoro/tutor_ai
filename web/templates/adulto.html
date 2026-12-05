@@ -44,6 +44,30 @@
   </section>
 
   <section class="bloque">
+    <h2>Variantes generadas</h2>
+    {% if variantes %}
+      <p class="suave">El modelo propone; tú decides. Aprobar una la guarda para el banco; descartar la retira.</p>
+      {% for v in variantes %}
+      <div class="fila">
+        <span class="estado {{ 'consolidada' if v.estado == 'aprobada' else ('explorando' if v.estado == 'propuesta' else '') }}">{{ v.estado }}</span>
+        <span class="detalle">{{ v.actividad }} · {{ v.tema }} · nivel {{ v.nivel }}</span>
+        <span class="detalle">«{{ v.texto }}»</span>
+        {% if v.estado == 'propuesta' %}
+        <form method="post" action="/adulto/variante/{{ v.clave }}/aprobar" style="display:inline">
+          <button class="boton" style="width:auto;min-height:40px;font-size:14px">Aprobar</button>
+        </form>
+        <form method="post" action="/adulto/variante/{{ v.clave }}/descartar" style="display:inline">
+          <button class="boton sec" style="width:auto;min-height:40px;font-size:14px">Descartar</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="suave">Todavía no hay variantes. Se generan solas al empezar una sesión.</p>
+    {% endif %}
+  </section>
+
+  <section class="bloque">
     <h2>Ver actividades</h2>
     <p class="suave">Vista previa sin guardar nada.</p>
     {% for act in actividades %}
@@ -59,6 +83,18 @@
         <input type="number" name="minutos" min="4" max="20" value="{{ ajustes.minutos or 12 }}">
       </label>
       <button class="boton" type="submit">Guardar</button>
+    </form>
+  </section>
+
+  <section class="bloque">
+    <h2>Pruebas</h2>
+    {% if reset %}
+      <p class="aviso-ok">Progreso y sesiones borrados. El contenido y las variantes se mantienen.</p>
+    {% endif %}
+    <p class="suave">Borra intentos, dominio y sesiones para volver a valorar el contenido desde cero. No toca actividades, misiones ni variantes.</p>
+    <form method="post" action="/adulto/reset"
+          onsubmit="return confirm('¿Borrar todo el progreso? No se puede deshacer.');">
+      <button class="boton sec" type="submit">Resetear progreso</button>
     </form>
   </section>
 

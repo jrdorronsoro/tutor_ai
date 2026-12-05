@@ -604,6 +604,12 @@ un niño sin revisión.
   ejecución comprueba: ≤ 8 palabras en la instrucción, sin negaciones ni
   descalificaciones, ids de imagen existentes, números dentro del escalón,
   mecánica permitida y tema distinto del anterior.
+- El modelo escribe **el guion** (instrucción, refuerzos, ayuda, cierre); los
+  objetos los pone el sistema salvo que proponga ids válidos en una mecánica que
+  los admita. Así se elimina la mitad de los rechazos sin bajar el listón.
+- Se comprueba además que la orden encaje con lo que se hace con el dedo: en la
+  serie se pregunta, al contar se pide el número, al arrastrar se usa un verbo de
+  arrastre. Si no encaja, se reintenta diciéndole al modelo **qué** falló.
 - Si el modelo falla, tarda o devuelve algo inválido, **se sirve la actividad
   del banco**. La sesión nunca se queda esperando ni vacía: el banco fijo es el
   suelo, no el techo.
