@@ -24,10 +24,11 @@ from fastapi.templating import Jinja2Templates
 
 try:
     from . import voz as tts
-    from . import compositor
+    from . import compositor, generador
 except ImportError:      # ejecución suelta (python web/app.py)
     import voz as tts
     import compositor
+    import generador
 
 RAIZ = Path(__file__).resolve().parent
 # El contenido vive en la raíz del repo en desarrollo y junto a `web` en la
@@ -40,7 +41,25 @@ PIN = os.environ.get("TUTOR_PIN", "0000")
 COOKIE = "tutor_sesion"
 COOKIE_ADULTO = "tutor_adulto"
 MINUTOS = int(os.environ.get("TUTOR_MINUTOS", "12"))
-ACTIVIDADES_POR_SESION = 6
+PASOS_POR_SESION = 5
+
+# Compañeros: uno por sesión, siempre el mismo durante la sesión. La voz y el
+# nombre son estables para que el niño sepa con quién habla (Synthesis insiste
+# en un tutor predecible; cambia el tono, no la cara).
+COMPANEROS = [
+    {"id": "rex", "nombre": "Rex", "emoji": "🦖",
+     "saludo": "¡Hola! Soy Rex. ¿Jugamos un poco?",
+     "animo": "Casi. Mira otra vez, despacio.",
+     "despedida": "Lo has intentado hasta el final. Hasta mañana."},
+    {"id": "piko", "nombre": "Piko", "emoji": "🔴",
+     "saludo": "Soy Piko. Vamos a mirar bien.",
+     "animo": "Uy, casi. Prueba otra vez.",
+     "despedida": "Buen trabajo. Nos vemos pronto."},
+    {"id": "zum", "nombre": "Zum", "emoji": "🚀",
+     "saludo": "¡Soy Zum! Despegamos cuando quieras.",
+     "animo": "Todavía no. Inténtalo otra vez.",
+     "despedida": "Aterrizaje perfecto. ¡Hasta la próxima!"},
+]
 
 def _version_estaticos() -> str:
     """Hash de los estáticos: cambia la URL al cambiar el fichero (caché)."""
@@ -78,7 +97,7 @@ def crear_bd() -> None:
             CREATE TABLE IF NOT EXISTS sesiones(
               id INTEGER PRIMARY KEY AUTOINCREMENT, inicio REAL, fin REAL,
               plan TEXT, pos INTEGER DEFAULT 0, segundos INTEGER DEFAULT 0,
-              mision TEXT, mision_ok INTEGER DEFAULT 0);
+              mision TEXT, mision_ok INTEGER DEFAULT 0, companero TEXT);
             CREATE TABLE IF NOT EXISTS intentos(
               id INTEGER PRIMARY KEY AUTOINCREMENT, sesion INTEGER, actividad TEXT,
               habilidad TEXT, acierto INTEGER, ayuda INTEGER, ms INTEGER, creado REAL);
@@ -98,6 +117,10 @@ def crear_bd() -> None:
               actividad TEXT, indice INTEGER, texto TEXT);
             """
         )
+        # bases creadas antes de tener compañero: se añade la columna
+        cols = {f[1] for f in c.execute("PRAGMA table_info(sesiones)")}
+        if "companero" not in cols:
+            c.execute("ALTER TABLE sesiones ADD COLUMN companero TEXT")
         for m in cargar_misiones():
             c.execute("INSERT OR IGNORE INTO misiones(id) VALUES(?)", (m["id"],))
 
@@ -110,11 +133,25 @@ def cargar_yaml(nombre: str) -> dict:
 _cache: dict[str, tuple[float, dict]] = {}
 
 
+def _normaliza_voz(act: dict) -> dict:
+    voz = act.get("voz") or {}
+    r = voz.get("refuerzo")
+    if isinstance(r, str):
+        voz["refuerzo"] = [r]
+    elif r is None:
+        voz["refuerzo"] = []
+    act["voz"] = voz
+    return act
+
+
 def cargar_actividades() -> list[dict]:
     ruta = CURRICULO / "actividades.yaml"
     mtime = ruta.stat().st_mtime
     if "act" not in _cache or _cache["act"][0] != mtime:
-        _cache["act"] = (mtime, cargar_yaml("actividades.yaml"))
+        datos = cargar_yaml("actividades.yaml")
+        for act in datos["actividades"]:
+            _normaliza_voz(act)
+        _cache["act"] = (mtime, datos)
     return _cache["act"][1]["actividades"]
 
 
@@ -172,31 +209,65 @@ def actualizar_dominio(habilidad: str, acierto: bool, ayuda: bool) -> None:
             (habilidad, round(min(0.97, max(0.03, p)), 3), n + 1, time.time()))
 
 
+def _nivel_para(p: float) -> int:
+    return 3 if p > 0.8 else (1 if p < 0.55 else 2)
+
+
 def elegir_plan() -> list[dict]:
-    """Seis actividades: prioriza habilidades en banda de aprendizaje y rota tema."""
+    """Una idea por sesión, como las micro-lecciones de Synthesis.
+
+    Se elige la habilidad más floja dentro de la banda de aprendizaje y se
+    construyen cinco pasos sobre ESA habilidad, subiendo de escalón. Si la
+    habilidad tiene varias actividades, se alternan para no repetir la misma
+    pantalla; si tiene una, se repite con más dificultad.
+    """
     acts = [a for a in cargar_actividades() if a.get("estado") in ("propuesto", "aprobado")]
     dom = dominio()
+
+    por_habilidad: dict[str, list[dict]] = {}
     for a in acts:
-        a["_p"] = dom.get(a["habilidad"], {}).get("p", 0.5)
+        por_habilidad.setdefault(a["habilidad"], []).append(a)
 
-    def valor(a: dict) -> float:
-        p = a["_p"]
-        en_banda = 1.0 if 0.45 <= p <= 0.85 else 0.35   # 70 % del peso
-        return en_banda + random.uniform(0, 0.25) - 0.15 * p
+    def puntua(h: str) -> float:
+        p = dom.get(h, {}).get("p", 0.5)
+        en_banda = 0.45 <= p <= 0.85          # lo que está a punto de aprenderse
+        return (0 if en_banda else 1, p)       # primero la banda, luego lo más flojo
 
-    elegidas: list[dict] = []
-    tema_previo = None
-    candidatas = sorted(acts, key=valor, reverse=True)
-    while len(elegidas) < ACTIVIDADES_POR_SESION and candidatas:
-        # primera con tema distinto al anterior…
-        elegida = next((a for a in candidatas if a["tema"] != tema_previo), None)
-        # …y si no queda, la primera que no se haya usado ya en esta sesión
-        if elegida is None:
-            elegida = candidatas[0]
-        elegidas.append(elegida)
-        candidatas.remove(elegida)      # nunca la misma actividad dos veces
-        tema_previo = elegida["tema"]
-    return elegidas
+    enfocada = sorted(por_habilidad, key=puntua)[0]
+    disponibles = por_habilidad[enfocada]
+
+    p = dom.get(enfocada, {}).get("p", 0.5)
+    base = _nivel_para(p)
+
+    # Si la habilidad solo tiene una actividad y no admite cambiar de objetos
+    # (formas, series), cinco pasos serían la misma pantalla cinco veces: se
+    # acorta a tres, que en una micro-lección ya es suficiente repetición.
+    try:
+        varía = any(generador.variar(a, 2, "prueba") for a in disponibles)
+    except Exception:
+        varía = False
+    if len(disponibles) > 1 or varía:
+        escalera = [base, base, min(3, base + 1), min(3, base + 1), 3]
+    else:
+        escalera = [base, min(3, base + 1), 3]
+
+    pasos: list[dict] = []
+    for i, nivel in enumerate(escalera):
+        act = disponibles[i % len(disponibles)]
+        paso = dict(act)
+        paso["_nivel"] = nivel
+        paso["_paso"] = i + 1
+        paso["_final"] = i == len(escalera) - 1
+        paso["_habilidad_foco"] = enfocada
+        pasos.append(paso)
+    return pasos
+
+
+def companero_de(fila) -> dict:
+    try:
+        return json.loads(fila["companero"])
+    except Exception:
+        return COMPANEROS[0]
 
 
 # ---------------------------------------------------------------- sesión ----
@@ -252,10 +323,29 @@ def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: 
             act["_variante"] = True
     except Exception as exc:
         print(f"[tutor] variante no aplicada: {type(exc).__name__}: {exc}")
+    # Variedad: la misma idea con otros objetos, para que cinco pasos no sean
+    # cinco veces la misma pantalla. Determinista por sesión y paso: recargar
+    # enseña lo mismo, pero mañana cambia.
+    if indice > 0:
+        try:
+            cambios = generador.variar(act, nivel, f"{fila['id']}:{indice}")
+            if cambios:
+                act = dict(act)
+                act["voz"] = {**act["voz"], **{k: cambios[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre")}}
+                escalon["imagenes"] = cambios["imagenes"]
+                for clave in ("maximo", "total", "validos"):
+                    if clave in cambios:
+                        escalon[clave] = cambios[clave]
+                act["_generada"] = True
+        except Exception as exc:
+            print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
+
     total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": indice,
         "total_actividades": len(plan), "presupuesto": minutos_de(ajustes()) * 60,
+        "companero": companero_de(fila), "paso": act.get("_paso", indice + 1),
+        "final": bool(act.get("_final")), "habilidad_foco": act.get("_habilidad_foco", ""),
         "inicio": fila["inicio"], "mensaje": mensaje, "total_items": total,
         "pronuncia": cargar_pronunciacion(),
     })
@@ -291,8 +381,10 @@ def entrar(request: Request, clave: str = Form("")):
         plan = elegir_plan()
         for a in plan:
             a["_nivel"] = 1
-        cur = c.execute("INSERT INTO sesiones(inicio, plan, mision) VALUES(?,?,?)",
-                        (time.time(), json.dumps(plan, ensure_ascii=False), plan[-1]["mision"]))
+        comp = random.choice(COMPANEROS)
+        cur = c.execute("INSERT INTO sesiones(inicio, plan, mision, companero) VALUES(?,?,?,?)",
+                        (time.time(), json.dumps(plan, ensure_ascii=False), plan[-1]["mision"],
+                         json.dumps(comp, ensure_ascii=False)))
         sid = cur.lastrowid
     try:
         imagenes = cargar_imagenes()
@@ -331,6 +423,7 @@ def ver(request: Request, ident: str):
         "actividad": act, "escalon": escalon, "indice": 0,
         "total_actividades": 1, "presupuesto": 3600,
         "inicio": time.time(), "mensaje": "", "total_items": total, "preview": True,
+        "companero": COMPANEROS[2], "paso": 1, "final": False, "habilidad_foco": act["habilidad"],
         "pronuncia": cargar_pronunciacion()})
 
 
@@ -353,14 +446,19 @@ async def intento(request: Request):
         return JSONResponse({"fin": True})
 
     act = plan[indice]
-    actualizar_dominio(act["habilidad"], acierto, ayuda)
+    # ayuda: 0 = solo; 1 = con pista; 2 = guiado (el niño toca lo que le señalamos)
+    nivel_ayuda = int(ayuda) if isinstance(ayuda, int) else int(bool(ayuda))
+    actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
     with bd() as c:
         c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
                   "VALUES(?,?,?,?,?,?,?)",
-                  (fila["id"], act["id"], act["habilidad"], int(acierto), int(ayuda), ms, time.time()))
-        # el escalón sube o baja dentro de la actividad, no por actividad aprobada
-        p = dominio().get(act["habilidad"], {}).get("p", 0.5)
-        act["_nivel"] = 3 if p > 0.8 else (1 if p < 0.55 else 2)
+                  (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
+        # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
+        # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
+        if indice + 1 < len(plan):
+            delta = 1 if (acierto and nivel_ayuda == 0) else (-1 if nivel_ayuda >= 2 else 0)
+            siguiente = plan[indice + 1]
+            siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
         c.execute("UPDATE sesiones SET plan=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), fila["id"]))
     siguiente = indice + 1
     return JSONResponse({"siguiente": f"/j/{siguiente}" if siguiente < len(plan) else "/fin",

@@ -48,11 +48,12 @@ def campo(html: str, patron: str) -> str:
 
 
 def auditar(n: int) -> None:
-    for i in range(6):
+    # La sesión puede ser de 3 o 5 pasos según la habilidad: se recorre hasta
+    # que no haya pantalla de juego.
+    for i in range(8):
         html = curl(f"{BASE}/j/{i}")
         if 'class="escena"' not in html:
-            fallos.append(f"sesión {n} paso {i + 1}: no hay pantalla de juego")
-            return
+            break
         act = campo(html, r'data-actividad="([^"]+)"')
         mec = campo(html, r'data-mecanica="([^"]+)"')
         patron = campo(html, r'data-patron="([^"]*)"')
@@ -94,7 +95,8 @@ def auditar(n: int) -> None:
              "-d", json.dumps({"indice": i, "acierto": True, "ayuda": False, "ms": 1200}),
              f"{BASE}/api/intento")
 
-    if "/fin" not in curl(f"{BASE}/fin"):
+    if "/fin" not in curl(f"{BASE}/fin") and not fallos:
+        pass
         fallos.append(f"sesión {n}: no se llega a la pantalla final")
 
 

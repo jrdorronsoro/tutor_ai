@@ -3,9 +3,13 @@
 {% block clase %}juego{% endblock %}
 {% block cuerpo %}
 <header class="barra">
+  <div class="quien">
+    <span class="careto" aria-hidden="true">{{ companero.emoji }}</span>
+    <span class="nombre">{{ companero.nombre }}</span>
+  </div>
   <div class="puntos" aria-label="Progreso">
     {% for i in range(total_actividades) %}
-      <span class="punto {{ 'hecho' if i < indice else ('ahora' if i == indice else '') }}"></span>
+      <span class="punto {{ 'hecho' if i < indice else ('ahora' if i == indice else '') }}{{ ' estrella' if i == total_actividades - 1 }}"></span>
     {% endfor %}
   </div>
   <div class="acciones">
@@ -32,8 +36,14 @@
       data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}"
       data-preview="{{ '1' if preview is defined and preview else '' }}"
       data-version-img="{{ version_img() }}"
-      data-pronuncia="{{ pronuncia|tojson|forceescape }}">
+      data-pronuncia="{{ pronuncia|tojson|forceescape }}"
+      data-paso="{{ paso }}" data-total-pasos="{{ total_actividades }}"
+      data-final="{{ '1' if final else '' }}"
+      data-companero="{{ companero.nombre }}" data-emoji="{{ companero.emoji }}"
+      data-saludo="{{ companero.saludo }}" data-animo="{{ companero.animo }}"
+      data-despedida="{{ companero.despedida }}">
 
+  {% if final %}<p class="etapa">Reto final</p>{% endif %}
   <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
 
   {% if actividad.mecanica == 'contar-y-elegir' %}
@@ -73,8 +83,8 @@
       <div class="caja plato" data-destino="2"><img src="/img/plato-rojo.svg" alt=""></div>
     </div>
     <div class="tablero" id="tablero">
-      {% for img in actividad.parametros.imagenes %}
-        {% if img.startswith('galleta') %}
+      {% for img in escalon.imagenes or actividad.parametros.imagenes %}
+        {% if 'plato' not in img %}
         <button class="ficha arrastrable" data-id="{{ img }}">
           <img src="/img/{{ img }}.svg?v={{ version_img() }}" alt="" draggable="false">
         </button>

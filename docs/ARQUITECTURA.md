@@ -634,6 +634,34 @@ siguiente habilidad: sustituye un modelo explicable por una caja negra.
 
 ---
 
+
+## Sesión v2: una idea, cinco pasos, con compañero
+
+Tomado de cómo trabaja Synthesis Tutor (pace propio, iteración sin castigo,
+tutor predecible, micro-lecciones de una sola idea, exploración primero):
+
+- **Una habilidad por sesión.** Se elige la más floja dentro de la banda de
+  aprendizaje y se construyen 3-5 pasos sobre ella, no un muestrario de todo.
+  Si la habilidad no admite variar objetos (formas, series), la sesión se acorta
+  a tres pasos en lugar de repetir la misma pantalla cinco veces.
+- **Equivocarse no termina la actividad.** Antes se cerraba la pantalla al primer
+  fallo; ahora hay pista, después se señala la respuesta y es el niño quien la
+  toca. Se registra el nivel de ayuda (0 solo, 1 pista, 2 guiado) y con eso se
+  decide si el siguiente paso sube o baja.
+- **Adaptación dentro de la sesión**, no al día siguiente: un acierto limpio
+  sube el escalón del paso siguiente; dos fallos lo bajan.
+- **Compañero estable** (Rex, Piko, Zum) con nombre, cara y frases propias:
+  saluda al empezar y anima al fallar. La cara no cambia; el tono, sí.
+- **Exploración antes de la orden.** Al tocar un objeto por primera vez, el tutor
+  dice qué es («capa roja»). Se descubre antes de que se pida.
+- **Variedad generada** (`web/generador.py`): misma habilidad, otros objetos y
+  colores, fabricando ids como `balon-verde-3` que el dibujante ya sabe pintar.
+  Determinista por sesión y paso: recargar enseña lo mismo.
+
+Lo que aún no tenemos de Synthesis: diálogo socrático abierto (preguntar «¿por
+qué?» y escuchar la respuesta del niño), informes para el adulto más allá del
+panel, y contenido más allá de contar/clasificar/repartir/series.
+
 ## ADR-020 — Escalera de ayuda de tres peldaños, en lugar de repetir
 
 **Contexto.** Cuando un niño de 4 años no entiende algo, repetir la misma frase

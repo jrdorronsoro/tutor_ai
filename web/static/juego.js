@@ -33,10 +33,18 @@
     modo: escena.dataset.modo || 'filtrar',
     preview: escena.dataset.preview === '1',
     versionImg: escena.dataset.versionImg || '',
+    paso: Number(escena.dataset.paso || 1),
+    totalPasos: Number(escena.dataset.totalPasos || 6),
+    final: escena.dataset.final === '1',
+    companero: escena.dataset.companero || '',
+    emoji: escena.dataset.emoji || '',
+    saludo: escena.dataset.saludo || '',
+    animo: escena.dataset.animo || '',
   };
 
   let terminado = false;
   let empezado = d.inicio * 1000 || Date.now();
+  let dichoHace = 0;                 // cuándo se dijo la última frase
 
   // ------------------------------------------------------------------ audio --
   // La voz viaja como WAV del servidor y se reproduce con Web Audio. Con un
@@ -48,6 +56,7 @@
   let vozServidor = true;
   let fallosSeguidos = 0;
   let pendiente = null;        // frase que aún no ha podido sonar
+  let ultimaDuracion = 2.5;    // segundos de la última frase sonada
   let ultimoTexto = '';
   let mudo = false;
 
@@ -95,6 +104,7 @@
       cache.set(url, bufer);
     }
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } }
+    ultimaDuracion = bufer.duration || 2.5;
     fuente = ctx.createBufferSource();
     fuente.buffer = bufer;
     fuente.connect(ctx.destination);
@@ -105,6 +115,7 @@
   async function decir(texto) {
     if (!texto) return;
     ultimoTexto = texto;
+    dichoHace = Date.now();
     // Se registra aunque esté silenciado: es el guion que revisa el adulto.
     try {
       navigator.sendBeacon('/api/dicho', new Blob([JSON.stringify({
@@ -117,13 +128,14 @@
     if (mudo) return;
     if (vozServidor) {
       const resultado = await sonarServidor(texto);
-      if (resultado === 'ok') { fallosSeguidos = 0; return; }
+      if (resultado === 'ok') { fallosSeguidos = 0; return ultimaDuracion; }
       if (resultado === 'permiso') { pendiente = texto; return; }
       fallosSeguidos += 1;
       if (fallosSeguidos < 2) return;
       vozServidor = false;
     }
     decirNavegador(texto);
+    return 2.5;
   }
 
   function callar() {
@@ -171,15 +183,36 @@
     flash('bien');
     sube('⭐');
     decir(d.refuerzo);
-    enviar(true, false);
+    enviar(true, fallos >= 2 ? 2 : (fallos === 1 ? 1 : 0));
   }
 
-  function ayuda() {
+  // Equivocarse no termina la actividad: es un paso más del aprendizaje.
+  // Primero una pista; si vuelve a fallar, se le señala la respuesta y es él
+  // quien la toca. Solo entonces se pasa de pantalla, con el nivel de ayuda
+  // anotado (0 solo, 1 pista, 2 guiado).
+  let fallos = 0;
+
+  function pista() {
     if (terminado) return;
+    fallos += 1;
     flash('mal');
-    decir(d.ayuda || 'Vamos a mirarlo juntos.');
-    enviar(false, true);
+    if (fallos === 1) {
+      decir(d.ayuda || 'Vamos a mirarlo juntos.');
+      return;
+    }
+    decir(d.animo || 'Casi. Mira otra vez.');
+    senalar();
   }
+
+  function senalar() {
+    escena.classList.add('guiando');
+    const pista = d.mecanica === 'contar-y-elegir'
+      ? [...document.querySelectorAll('.numeros button')].find(b => b.textContent.trim() === String(d.maximo))
+      : (document.querySelector('.ficha[data-ok="1"]') || document.querySelector('#opciones button'));
+    if (pista) pista.classList.add('pista');
+  }
+
+  function ayuda() { pista(); }
 
   // ------------------------------------------------------------- arrastrar ---
   function arrastrar(ficha, destinos, alSoltar) {
@@ -229,7 +262,40 @@
       // cada toque pisa el refuerzo de la jugada anterior.
       const sel = ficha.classList.toggle('sel');
       ficha.style.outline = sel ? '4px solid var(--azul)' : '';
+      if (sel) nombrar(ficha);
     });
+  }
+
+  // Nombrar lo que se toca: la primera vez que coge un objeto, el tutor dice
+  // qué es. Es la parte de exploración: descubrir antes de que se lo pidan.
+  const NOMBRES = {
+    balon: 'balón', pokeball: 'pokébol', tenedor: 'tenedor', galleta: 'galleta',
+    huella: 'huella', capa: 'capa', escudo: 'escudo', plato: 'plato', huevo: 'huevo',
+  };
+  const COLORES = {
+    roja: 'roja', rojo: 'rojo', azul: 'azul', verde: 'verde',
+    amarilla: 'amarilla', amarillo: 'amarillo', blanca: 'blanca',
+  };
+  const nombrados = new Set();
+
+  function nombreDe(ident) {
+    if (!ident) return '';
+    const partes = ident.split('-');
+    const objeto = NOMBRES[partes[0]] || '';
+    const color = partes.find(p => COLORES[p]) ? COLORES[partes.find(p => COLORES[p])] : '';
+    const forma = partes.includes('circulo') ? 'redondo' : (partes.includes('cuadrado') ? 'cuadrado' : '');
+    if (!objeto) return '';
+    return [objeto, color, forma].filter(Boolean).join(' ');
+  }
+
+  function nombrar(ficha) {
+    const ident = ficha && ficha.dataset && ficha.dataset.id;
+    if (!ident || nombrados.has(ident)) return false;
+    const nombre = nombreDe(ident);
+    if (!nombre) return false;
+    nombrados.add(ident);
+    decir(nombre);
+    return true;
   }
 
   function copiarEn(destino, ficha) {
@@ -318,7 +384,7 @@
       if (ficha.dataset.ok !== '1') { ayuda(); return; }
       copiarEn(caja, ficha);
       dentro += 1;
-      decir('¡Dentro!');
+      if (Date.now() - dichoHace > 1200) decir('¡Dentro!');
       if (dentro === objetivo) setTimeout(acierto, 600);
     }
 
@@ -338,7 +404,7 @@
       if (terminado || !ficha.parentNode) return;
       copiarEn(plato, ficha);
       colocadas += 1;
-      decir('¡Una más!');
+      if (Date.now() - dichoHace > 1200) decir('¡Una más!');
       if (colocadas === fichas.length) preguntar();
     }
 
@@ -464,8 +530,15 @@
     try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; }
   })();
 
-  function hablarInstruccion() {
-    decir(d.instruccion);
+  async function hablarInstruccion() {
+    // En el primer paso se presenta el compañero y, cuando termina de hablar,
+    // se dice el reto: si se lanzan a la vez se pisan.
+    if (d.paso === 1 && d.saludo) {
+      const duracion = await decir(d.saludo);
+      setTimeout(() => { if (!terminado) decir(d.instruccion); }, (duracion || 2.5) * 1000 + 250);
+    } else {
+      decir(d.instruccion);
+    }
     empezado = Date.now();
   }
 
