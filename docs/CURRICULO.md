@@ -3,6 +3,10 @@
 Este documento traduce el currículo oficial a algo que un programa pueda usar:
 **habilidades observables** con un criterio de consolidación claro.
 
+Edad de referencia: **4 años y medio** (cumplidos en junio de 2026). En junio de
+2027 cumplirá 5, momento de revisar prioridades: conteo hasta 10 y conciencia
+fonológica pasan al primer plano.
+
 ## Marco legal
 
 - **Decreto 36/2022, de 8 de junio**, del Consejo de Gobierno, por el que se
@@ -81,8 +85,8 @@ semanas porque son las que más se refuerzan en casa con poco esfuerzo.
 
 - **Error típico**: contar recitando sin tocar («uno, dos, tres» señalando al
   aire) o repetir objeto al perder la cuenta.
-- **Actividad**: *contar y tocar* — aparecen 3–5 objetos; cada toque enciende el
-  objeto y suma uno en voz alta. Si toca dos veces el mismo, el sistema no
+- **Actividad**: *contar y tocar* — aparecen 3–5 balones (o pokéballs, o huellas);
+cada toque enciende el objeto y suma uno en voz alta. Si toca dos veces el mismo, el sistema no
   regaña: repite la cuenta con él.
 - **Escalones**: 1–3 → 1–5 → 1–5 con objetos dispersos.
 - **Misión**: poner 5 tenedores en la mesa, uno por comensal.
@@ -99,7 +103,8 @@ semanas porque son las que más se refuerzan en casa con poco esfuerzo.
 - **Error típico**: llamar «círculo» a todo lo redondeado, incluido un óvalo.
 - **Actividad**: *¿dónde está?* — buscar en una escena las formas pedidas; el
   cuadrado solo cuenta si tiene cuatro lados iguales.
-- **Misión**: buscar en casa tres cosas redondas y dos cuadradas.
+- **Misión**: buscar en casa tres cosas redondas (como una pokéball) y dos
+  cuadradas (como una ventana).
 
 ### DE-6 · Patrones y series
 
@@ -139,6 +144,24 @@ semanas porque son las que más se refuerzan en casa con poco esfuerzo.
 > CR-3 es lo más cerca que este proyecto se acerca a la lectura. No se enseña a
 > leer: se prepara la mano y se reconoce el nombre propio, que es lo que
 > corresponde a los 4 años.
+
+## Temas e intereses
+
+El niño tiene cuatro temas disponibles y el planificador los rota (ADR-016):
+fútbol, Pokémon, dinosaurios y superhéroes. A ellos se suma `casa`, el tema sin
+personaje, que aparece al menos una vez cada tres actividades para que lo
+aprendido no quede pegado al dibujo.
+
+| Tema | Vocabulario que ya tiene | Ejemplo de actividad | Ejemplo de misión |
+|---|---|---|---|
+| `futbol` | balones, jugadores, campo, portería | contar jugadores de dos equipos y decir cuál tiene más | poner 5 balones (o calcetines) en fila y contar hacia atrás |
+| `pokemon` | pokéballs, evoluciones, tipos | emparejar pokéballs por tamaño; series de dos colores | buscar tres cosas redondas como una pokéball |
+| `dinosaurios` | grande/pequeño, especies, huellas | ordenar dinosaurios por tamaño; contar huellas | hacer huellas con plastilina y contarlas |
+| `superheroes` | capas, colores, fuerza | «¿quién es el más alto?»; formas en el escudo | saltar como un superhéroe cinco veces |
+| `casa` | cucharas, platos, ropa, juguetes | contar tenedores; clasificar ropa por color | poner la mesa contando los comensales |
+
+Regla de contenido: cada actividad declara su tema en el YAML. Una actividad sin
+tema no se publica; una actividad con el mismo tema que la anterior no se elige.
 
 ## Mecánicas y qué habilidad sirve cada una
 

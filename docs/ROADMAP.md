@@ -12,19 +12,22 @@ preguntas abiertas con propuesta.
 de `ABIERTAS.md`. Sin esa revisión, no se escribe código: el riesgo de construir
 el tutor equivocado es mayor que el de esperar una semana.
 
-## Fase 1 — Sesión mínima sin voz
+## Fase 1 — Sesión mínima con voz
 
-Objetivo: que una sesión completa funcione de principio a fin, fea y sin voz.
+Objetivo: que una sesión completa funcione de principio a fin, fea pero con voz:
+el niño no lee y sin audio no hay instrucción (ADR-012).
 
 - Contenedor con FastAPI + SQLite y un único perfil de niño.
 - Banco de **8 actividades** en YAML: conteo 1–5, formas, patrones, «el que
-  sobra».
+  sobra», repartidas entre los cinco temas (ADR-016).
+- **Audio pregenerado** de todas las frases fijas y botón 🔊 de repetir.
+- **Imágenes reales** empaquetadas con manifiesto (ADR-015).
 - Dos mecánicas: *contar y tocar* y *arrastrar a la caja*.
 - Registro de intentos y cálculo de dominio por habilidad (ADR-004).
 - Cierre con **tarjeta de misión** en pantalla, sin panel del adulto todavía.
 
 **Cierre verificable**: tres sesiones seguidas con el niño, sin que el adulto
-tenga que explicar nada, y las evidencias guardadas con la habilidad correcta.
+tenga que leerle nada, y las evidencias guardadas con la habilidad correcta.
 
 ## Fase 2 — Adaptación y memoria
 

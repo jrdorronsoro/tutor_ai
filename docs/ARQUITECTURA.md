@@ -22,6 +22,8 @@ límite de pantalla que no se negocia.
 | [012](#adr-012--voz-sintetizada-con-límites-de-ritmo-y-sin-microfono-abierto) | Voz sintetizada, sin micrófono abierto | Aceptada | 2026-12-05 |
 | [013](#adr-013--arquitectura-técnica-un-contenedor-en-casa-sin-exposición-pública) | Un contenedor en casa, sin exposición pública | Aceptada | 2026-12-05 |
 | [014](#adr-014--evaluación-por-evidencia-sin-notas) | Evaluación por evidencia, sin notas | Aceptada | 2026-12-05 |
+| [015](#adr-015--imágenes-reales-empaquetadas-y-sin-llamadas-externas) | Imágenes reales empaquetadas, sin llamadas externas | Aceptada | 2026-12-05 |
+| [016](#adr-016--temas-por-interés-con-rotación-forzada) | Temas por interés, con rotación forzada | Aceptada | 2026-12-05 |
 
 ---
 
@@ -209,6 +211,9 @@ preciso.
 - Feedback inmediato y siempre positivo en la forma: el error se corrige
   mostrando, nunca con una cruz ni un sonido negativo.
 - Una sola tarea por pantalla; ni menús ni navegación libre.
+- **Acompañamiento decreciente**: al principio el adulto está presente al abrir
+  y al cerrar; la interfaz se diseña para que pueda retirarse sin que la sesión
+  se rompa (botón de repetir en lugar de «preguntar a papá»).
 
 **Consecuencias.** Limita el catálogo de mecánicas (ADR-007) y obliga a doblar
 cada actividad en audio. A cambio, el niño puede jugar solo desde la primera
@@ -340,7 +345,9 @@ infancia de un niño para enseñarle a contar hasta diez.
 - **Alias**, no nombre completo ni fecha de nacimiento exacta: basta «4 años».
 - **Sin voz del niño almacenada.** El reconocimiento de voz, si se activa, es
   efímero (transcripción en memoria, se descarta al responder) y opcional.
-- **Sin imágenes ni vídeo.** Ni cámara ni micrófono abiertos por defecto.
+- **Sin imágenes ni vídeo del niño.** Ni cámara ni micrófono abiertos. Las
+  imágenes del catálogo son objetos y personajes descargados (ADR-015), nunca
+  material del menor.
 - Datos en el servidor de casa (ADR-013), cifrado en reposo, copias cifradas.
 - Al proveedor del modelo solo viaja **texto de la actividad** y el alias; nunca
   el perfil completo ni audio.
@@ -358,31 +365,39 @@ innecesario de la voz de un menor.
 
 ---
 
-## ADR-012 — Voz sintetizada, con límites de ritmo y sin micrófono abierto
+## ADR-012 — Voz obligatoria, audio pregenerado y sin micrófono
 
-**Contexto.** La voz es el canal principal (ADR-006), pero una voz sintética
-rápida, larga o con acento raro es peor que no tener voz.
+**Contexto.** El niño tiene 4 años y medio y no lee: si no hay voz, no hay
+instrucción. Al principio estará acompañado por el adulto, pero el objetivo es
+que pueda jugar solo, y depender de que alguien le lea cada pantalla lo impide.
+El reconocimiento de voz, en cambio, añade privacidad, latencia y errores de
+transcripción para un beneficio pequeño: a esta edad responder tocando es
+natural.
 
-**Decisión.**
+**Decisión.** (Cierra Q-04.)
 
-- **TTS** para instrucciones, ánimos y narración; frases de ≤ 8 palabras,
-  velocidad lenta y pausas marcadas.
-- Preferencia por **TTS local** en el contenedor si la calidad es aceptable; si
-  no, proveedor externo enviando solo el texto de la frase.
-- El niño puede **repetir** la instrucción con un botón grande (🔊) sin coste
-  de atención.
-- **STT opcional** y apagado por defecto: si se enciende, solo escucha mientras
-  el botón de micrófono está pulsado, y no guarda audio.
-- Nada de voz que interrumpa: la narración espera a que termine la interacción.
+- **TTS obligatorio desde la fase 1**, en español de España, ritmo lento y
+  frases de ≤ 8 palabras con pausas marcadas.
+- **Audio pregenerado en el build** para todas las frases fijas (instrucciones,
+  ánimos, nombres de actividad, misiones). Se guarda como ficheros junto a la
+  actividad; cero latencia, cero coste por sesión, funciona sin red.
+- TTS en caliente solo si algún día hay texto dinámico, y siempre con caché por
+  hash del texto.
+- **Botón 🔊** grande en cada pantalla para repetir la instrucción sin gastar
+  atención ni pedir ayuda.
+- **Sin micrófono**: el niño responde tocando. El STT queda fuera de alcance
+  hasta después del piloto, y si se retoma será efímero y opcional (ADR-011).
+- Si el audio falla, subtítulo grande en pantalla y el adulto lee: la sesión no
+  se bloquea por un fichero que no carga.
 
-**Consecuencias.** Hay que medir latencia (una respuesta hablada que tarda 3 s
-rompe el juego) y elegir entre latencia y calidad. El texto de cada frase queda
-en el banco de actividades, así que se puede pregenerar audio y cachearlo.
+**Consecuencias.** El banco de actividades crece en megas de audio (mitigable con
+Opus mono a 32 kbps: unos 4 KB por segundo). Hay que fijar la voz y escucharla
+antes de generar cien frases: cambiar de voz después obliga a regenerar todo. La
+calidad de la voz deja de ser un riesgo de latencia, que era el principal.
 
-**Alternativas descartadas.** Solo texto: inviable a los 4 años. Micrófono
-siempre escuchando: problema de privacidad y de falsos positivos.
-
----
+**Alternativas descartadas.** Voz del adulto grabada para cada frase: rígida y
+mantenida por una sola persona. TTS en caliente para todo: latencia de segundos
+que rompe el turno de juego. Solo texto: inviable a esta edad.
 
 ## ADR-013 — Arquitectura técnica: un contenedor en casa, sin exposición pública
 
@@ -438,6 +453,67 @@ una carrera.
 
 ---
 
+## ADR-015 — Imágenes reales, empaquetadas y sin llamadas externas
+
+**Contexto.** A los 4 años se reconoce antes un objeto real que un dibujo
+esquemático, y los intereses del niño (fútbol, Pokémon, dinosaurios,
+superhéroes) son material concreto. El proyecto es privado y no comercial, así
+que el uso de imágenes de personajes no plantea el problema de licencias de un
+producto que se distribuye. Pero cargar imágenes de internet desde una app
+infantil es lento, frágil y filtra a terceros qué se está viendo y cuándo.
+
+**Decisión.**
+
+- Todas las imágenes viven en el repo (`assets/img/<tema>/`), optimizadas
+  (WebP, lado mayor ≤ 800 px), con un **manifiesto** que declara id, origen,
+  licencia y **texto alternativo hablado**.
+- **Nada de hotlinking ni CDN en ejecución**: cero peticiones externas.
+- Las actividades referencian imágenes **por id**, nunca por ruta, para poder
+  sustituir una imagen sin tocar contenido.
+- Preferencia por material con licencia abierta cuando exista equivalente digno;
+  para personajes y marcas, uso privado y offline, sin redistribuir el repo.
+- Objetivo de tamaño: **< 40 MB** el paquete completo.
+
+**Consecuencias.** La sesión funciona sin red y con latencia cero, y el niño no
+ve publicidad ni contenido que cambia. El repo pesa más: se controla con WebP y
+recorte. Si algún día se publicara, habría que revisar licencias imagen por
+imagen; queda anotado como condición de esa decisión futura.
+
+**Alternativas descartadas.** Ilustraciones vectoriales propias: bonitas,
+neutras y mucho más lentas de producir para 20 habilidades. Banco de imágenes
+externo por API: dependencia, coste y fuga de datos de uso.
+
+---
+
+## ADR-016 — Temas por interés, con rotación forzada
+
+**Contexto.** Fútbol, Pokémon, dinosaurios y superhéroes son el vocabulario que
+el niño ya tiene: usarlos multiplica la atención. El riesgo es el contrario,
+que todo se resuelva «contando pokémons» y el aprendizaje no transfiera a la
+mesa de la cocina.
+
+**Decisión.**
+
+- Cada actividad declara un **tema** (`futbol`, `pokemon`, `dinosaurios`,
+  `superheroes`, `casa`).
+- El planificador **no repite tema en dos actividades seguidas** y exige al
+  menos dos temas por sesión.
+- El tema es contexto, nunca la habilidad: la misma habilidad se practica con
+  dinosaurios, con cucharas y con balones.
+- Los intereses **caducan**: se revisan cada seis semanas. Uno nuevo lo propone
+  el adulto, no el sistema (ADR-005).
+- Al menos una actividad de cada tres usa objetos cotidianos sin personaje, para
+  que lo aprendido no quede pegado al tema.
+
+**Consecuencias.** El banco se multiplica por tema a partir de una plantilla
+común; el contenido se escribe una vez y se decora cuatro. Riesgo de agotar
+imágenes: se compensa con variedad de objetos reales.
+
+**Alternativas descartadas.** Un único tema dominante: engancha rápido y aburre
+en dos semanas. Sin temas: neutro y gris para un niño de 4 años.
+
+---
+
 ## Riesgos abiertos
 
 | Riesgo | Mitigación actual | Vigilar |
@@ -446,4 +522,5 @@ una carrera.
 | El adulto no hace las misiones | Panel con una sola misión y sugerencia de conversación | Si 2 semanas sin misión, replantear el formato |
 | Contenido generado con errores | Revisión humana obligatoria (ADR-002, ADR-010) | Errores repetidos en el mismo bloque |
 | Voz sintética que no se entiende | Frases cortas, botón de repetir, subtítulo | Que el niño pida repetir 3 veces seguidas |
+| Vocabulario que solo funciona con personajes | Una de cada tres actividades usa objetos cotidianos (ADR-016) | Que no cuente tenedores en la mesa |
 | Deriva a juego de recompensas | Sin puntos, sin rachas, sin monedas (ADR-001) | Aparición de mecánicas nuevas «para motivar» |

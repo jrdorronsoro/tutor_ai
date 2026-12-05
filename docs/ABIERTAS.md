@@ -20,8 +20,9 @@ seis meses; el dominio se mide por habilidad, no por edad.
 Cambia el diseño de la interfaz: si está solo, la app debe resolver dudas; si
 está acompañado, puede pedir ayuda humana.
 
-**Propuesta**: adulto al menos al empezar y al cerrar (misión). Durante la
-sesión, el niño va solo. El botón de repetir sustituye a «preguntar a papá».
+**CERRADA 2026-12-05.** Acompañado por el adulto al principio, con autonomía
+progresiva si el piloto funciona. Diseño de acompañamiento decreciente y botón
+de repetir (ADR-006).
 
 ## Q-03 · Intereses y vocabulario del niño
 
@@ -35,9 +36,8 @@ confirmación.
 
 Responder por voz es más natural a los 4 años, pero añade privacidad y errores.
 
-**Propuesta**: desactivado en la fase 1 y 2. En la fase 3, opcional, solo
-mientras se pulsa el botón, transcripción efímera y sin guardar audio
-(ADR-011, ADR-012).
+**CERRADA 2026-12-05.** Sin micrófono: el niño responde tocando. La voz es solo
+de salida, obligatoria desde la fase 1, con audio pregenerado (ADR-012).
 
 ## Q-05 · Modelo y coste
 
