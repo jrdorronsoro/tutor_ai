@@ -23,7 +23,7 @@ el niño no lee y sin audio no hay instrucción (ADR-012).
 - Contenedor con FastAPI + SQLite y un único perfil de niño.
 - Banco de **8 actividades** en YAML: conteo 1–5, formas, patrones, «el que
   sobra», repartidas entre los cinco temas (ADR-016).
-- **Audio pregenerado** de todas las frases fijas y botón 🔊 de repetir.
+- **Audio pregrabado en el servidor** (Piper es_ES, ADR-018) y botón 🔊 de repetir.
 - **Imágenes reales** empaquetadas con manifiesto (ADR-015).
 - Dos mecánicas: *contar y tocar* y *arrastrar a la caja*.
 - Registro de intentos y cálculo de dominio por habilidad (ADR-004).
