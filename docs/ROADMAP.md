@@ -12,7 +12,10 @@ preguntas abiertas con propuesta.
 de `ABIERTAS.md`. Sin esa revisión, no se escribe código: el riesgo de construir
 el tutor equivocado es mayor que el de esperar una semana.
 
-## Fase 1 — Sesión mínima con voz
+## Fase 1 — Sesión mínima con voz  ·  **en pruebas**
+
+Publicada en `tutor.jrdororsoro.com` bajo contraseña para revisar el plano visual
+y la experiencia. Voz del navegador como desviación declarada (ADR-017).
 
 Objetivo: que una sesión completa funcione de principio a fin, fea pero con voz:
 el niño no lee y sin audio no hay instrucción (ADR-012).

@@ -1,0 +1,319 @@
+/* Motor de la actividad. Tres modos: contar, filtrar/repartir y patrón.
+   Reglas de casa: nunca se dice «no», nunca se bloquea, siempre hay salida. */
+(() => {
+  const escena = document.querySelector('.escena');
+  if (!escena) return;
+
+  const d = escena.dataset;
+  const modo = d.modo;
+  const maximo = parseInt(d.maximo || '3', 10);
+  const items = (d.items || '').split(',').filter(Boolean);
+  const patron = (d.patron || '').split(',').filter(Boolean);
+  const indice = parseInt(d.indice || '0', 10);
+  const inicio = parseFloat(d.inicio || '0') * 1000;
+  const presupuesto = parseInt(d.presupuesto || '720', 10) * 1000;
+
+  let mudo = false;
+  let ultimoTexto = d.instruccion || '';
+  let empezado = Date.now();
+  let terminado = false;
+
+  // ------------------------------------------------------------------ voz --
+  const voces = [];
+  function cargarVoces() {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.getVoices().forEach(v => voces.push(v));
+  }
+  cargarVoces();
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = cargarVoces;
+
+  function vozEspanola() {
+    return voces.find(v => /es[-_]ES/i.test(v.lang)) ||
+           voces.find(v => /^es/i.test(v.lang)) || null;
+  }
+
+  function decir(texto) {
+    ultimoTexto = texto || ultimoTexto;
+    if (mudo || !('speechSynthesis' in window) || !texto) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    const v = vozEspanola();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'es-ES';
+    u.rate = 0.82; u.pitch = 1.08; u.volume = 1;
+    window.speechSynthesis.speak(u);
+  }
+
+  // --------------------------------------------------------------- efectos --
+  function flash(clase) {
+    const f = document.createElement('div');
+    f.className = 'flash ' + clase;
+    document.body.appendChild(f);
+    requestAnimationFrame(() => f.classList.add('activo'));
+    setTimeout(() => { f.remove(); }, 700);
+  }
+  function sube(texto) {
+    const s = document.createElement('div');
+    s.className = 'sube';
+    s.textContent = texto;
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1200);
+  }
+
+  // ------------------------------------------------------- control de tiempo --
+  const reloj = document.getElementById('reloj');
+  let avisado = false;
+  setInterval(() => {
+    const restante = presupuesto - (Date.now() - inicio);
+    const min = Math.max(0, Math.ceil(restante / 60000));
+    if (reloj) reloj.textContent = min + ' min';
+    if (restante <= 120000 && !avisado && !terminado) {
+      avisado = true;
+      decir('Queda poquito. Una más y jugamos a otra cosa.');
+    }
+    if (restante <= 0 && !terminado) {
+      terminado = true;
+      location.href = '/fin';
+    }
+  }, 1000);
+
+  // ---------------------------------------------------------------- envío --
+  async function enviar(acierto, ayuda) {
+    if (terminado) return;
+    terminado = true;
+    const ms = Date.now() - empezado;
+    try {
+      const r = await fetch('/api/intento', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ indice, acierto, ayuda, ms }),
+      });
+      const datos = await r.json();
+      setTimeout(() => { location.href = datos.siguiente || '/fin'; }, acierto ? 2100 : 1700);
+    } catch (e) {
+      setTimeout(() => { location.href = '/j/' + (indice + 1); }, 1500);
+    }
+  }
+
+  function acierto() {
+    flash('bien');
+    sube('¡Bien!');
+    decir(d.refuerzo || '¡Muy bien!');
+    enviar(true, ayudaUsada);
+  }
+  function ayuda() {
+    flash('mal');
+    decir(d.ayuda || 'Vamos a mirarlo juntos.');
+    ayudaUsada = true;
+  }
+
+  let ayudaUsada = false;
+
+  // ------------------------------------------------------ botones de la barra --
+  document.getElementById('repetir').addEventListener('click', () => decir(ultimoTexto));
+  const btnSilencio = document.getElementById('silencio');
+  btnSilencio.addEventListener('click', () => {
+    mudo = !mudo;
+    btnSilencio.classList.toggle('apagado', mudo);
+    btnSilencio.textContent = mudo ? '🔇' : '🔈';
+    if (mudo && 'speechSynthesis' in window) speechSynthesis.cancel();
+    else decir(ultimoTexto);
+  });
+
+  // ------------------------------------------------------------------ modos --
+  if (modo === 'patron') {
+    montarPatron();
+  } else if (modo === 'repartir') {
+    montarRepartir();
+  } else if (d.mecanica === 'contar-y-tocar') {
+    montarContar();
+  } else {
+    montarFiltrar();
+  }
+
+  decir(d.instruccion);
+
+  // -------------------------------------------------------------- contar ----
+  function montarContar() {
+    const fichas = [...document.querySelectorAll('.ficha')];
+    const cuenta = document.getElementById('cuenta');
+    let contados = 0;
+    let repetido = false;
+
+    fichas.forEach((f, i) => {
+      f.addEventListener('click', () => {
+        if (terminado) return;
+        if (f.classList.contains('contada')) {
+          repetido = true;
+          ayuda();
+          return;
+        }
+        contados++;
+        f.classList.add('contada');
+        f.classList.add('toca');
+        setTimeout(() => f.classList.remove('toca'), 140);
+        cuenta.textContent = contados;
+        decir(String(contados));
+        if (contados === fichas.length) {
+          setTimeout(() => {
+            const bien = contados === maximo && !repetido;
+            if (bien) acierto(); else ayuda();
+          }, 900);
+        }
+      });
+    });
+  }
+
+  // ------------------------------------------------------------- arrastrar ---
+  function arrastrar(ficha, destinos, alSoltar) {
+    let fantasma = null, origen = null;
+
+    const mover = (e) => {
+      if (!fantasma) return;
+      fantasma.style.left = (e.clientX - 44) + 'px';
+      fantasma.style.top = (e.clientY - 44) + 'px';
+    };
+
+    ficha.addEventListener('pointerdown', (e) => {
+      origen = { x: e.clientX, y: e.clientY };
+      ficha.setPointerCapture(e.pointerId);
+    });
+
+    ficha.addEventListener('pointermove', (e) => {
+      if (!origen) return;
+      if (!fantasma && Math.hypot(e.clientX - origen.x, e.clientY - origen.y) > 8) {
+        // Copia flotante: la ficha original se queda en la rejilla para que el
+        // tablero no se reordene mientras se arrastra.
+        fantasma = ficha.cloneNode(true);
+        fantasma.classList.add('fantasma');
+        document.body.appendChild(fantasma);
+        ficha.style.visibility = 'hidden';
+      }
+      mover(e);
+    });
+
+    ficha.addEventListener('pointerup', (e) => {
+      if (!origen) return;
+      origen = null;
+      const había = !!fantasma;
+      if (fantasma) { fantasma.remove(); fantasma = null; }
+      ficha.style.visibility = '';
+      if (!había) return;                       // ha sido un toque, no un arrastre
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const destino = el && el.closest('[data-destino]');
+      if (destino) alSoltar(destino, ficha);
+    });
+
+    // Toque sin arrastre: se selecciona y luego se toca el destino.
+    ficha.addEventListener('click', () => {
+      document.querySelectorAll('.ficha.sel').forEach(o => {
+        if (o !== ficha) { o.classList.remove('sel'); o.style.outline = ''; }
+      });
+      const sel = ficha.classList.toggle('sel');
+      ficha.style.outline = sel ? '4px solid var(--azul)' : '';
+      decir(d.instruccion);
+    });
+  }
+
+  function montarFiltrar() {
+    const caja = document.getElementById('caja');
+    const fichas = [...document.querySelectorAll('.ficha')];
+    let dentro = 0;
+    const objetivo = fichas.filter(f => f.dataset.ok === '1').length;
+
+    caja.addEventListener('click', () => {
+      const sel = document.querySelector('.ficha.sel');
+      if (sel) colocar(sel, caja);
+    });
+
+    function colocar(ficha, destino) {
+      const vale = ficha.dataset.ok === '1';
+      if (!destino.querySelector('.dentro')) {
+        const capa = document.createElement('div');
+        capa.className = 'dentro';
+        destino.appendChild(capa);
+      }
+      if (vale) {
+        destino.querySelector('.dentro').appendChild(ficha.cloneNode(true));
+        ficha.remove();
+        ficha.classList.remove('sel');
+        dentro++;
+        decir('¡Dentro!');
+        if (dentro === objetivo) acierto();
+      } else {
+        ayuda();
+        ficha.classList.remove('sel');
+      }
+    }
+    fichas.forEach(f => arrastrar(f, [caja], (destino) => colocar(f, destino)));
+  }
+
+  function montarRepartir() {
+    const platos = [...document.querySelectorAll('.plato')];
+    const fichas = [...document.querySelectorAll('.ficha.arrastrable')];
+    let colocadas = 0;
+
+    platos.forEach(p => p.addEventListener('click', () => {
+      const sel = document.querySelector('.ficha.sel');
+      if (sel) colocar(sel, p);
+    }));
+
+    function colocar(ficha, plato) {
+      if (!plato.querySelector('.dentro')) {
+        const capa = document.createElement('div');
+        capa.className = 'dentro';
+        plato.appendChild(capa);
+      }
+      plato.querySelector('.dentro').appendChild(ficha.cloneNode(true));
+      ficha.remove();
+      colocadas++;
+      decir(String(colocadas));
+      if (colocadas === fichas.length) preguntar();
+    }
+
+    fichas.forEach(f => arrastrar(f, platos, (destino) => colocar(f, destino)));
+
+    function preguntar() {
+      setTimeout(() => {
+        decir('Ahora toca el plato con más galletas.');
+        platos.forEach(p => p.classList.add('elegida'));
+        const cuenta = p => p.querySelectorAll('.dentro img').length;
+        platos.forEach(p => p.addEventListener('click', () => {
+          const a = cuenta(platos[0]), b = cuenta(platos[1]);
+          const mas = a === b ? null : (a > b ? platos[0] : platos[1]);
+          if (mas === null || p === mas) acierto(); else ayuda();
+        }, { once: true }));
+      }, 1200);
+    }
+  }
+
+  function montarPatron() {
+    const serie = document.getElementById('serie');
+    const opciones = document.getElementById('opciones');
+    const visibles = 4;
+    const secuencia = [];
+    for (let i = 0; i < visibles; i++) secuencia.push(patron[i % patron.length]);
+
+    secuencia.forEach(id => {
+      const img = document.createElement('img');
+      img.src = '/img/' + id + '.svg';
+      serie.appendChild(img);
+    });
+    const hueco = document.createElement('div');
+    hueco.className = 'hueco';
+    serie.appendChild(hueco);
+
+    const correcta = patron[visibles % patron.length];
+    const mezcla = [...new Set([correcta, ...patron])].sort(() => Math.random() - 0.5);
+
+    mezcla.forEach(id => {
+      const b = document.createElement('button');
+      b.innerHTML = '<img src="/img/' + id + '.svg" alt="">';
+      b.addEventListener('click', () => {
+        if (terminado) return;
+        if (id === correcta) acierto();
+        else ayuda();
+      });
+      opciones.appendChild(b);
+    });
+  }
+})();

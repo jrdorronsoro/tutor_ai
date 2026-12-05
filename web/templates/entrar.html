@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block clase %}entrada{% endblock %}
+{% block cuerpo %}
+<main class="centro">
+  <div class="tarjeta">
+    <h1 class="logo">Tutor</h1>
+    <p class="ayuda">Escribe la contraseña para abrir.</p>
+    <form method="post" action="/entrar">
+      <input type="password" name="clave" placeholder="contraseña" autocomplete="current-password" autofocus>
+      <button class="boton" type="submit">Abrir</button>
+    </form>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  </div>
+</main>
+{% endblock %}

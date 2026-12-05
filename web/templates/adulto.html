@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Adulto{% endblock %}
+{% block clase %}adulto{% endblock %}
+{% block cuerpo %}
+<main class="panel">
+{% if bloqueado %}
+  <h1>Panel del adulto</h1>
+  <form method="get" action="/adulto" class="pin">
+    <input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+           placeholder="PIN" autocomplete="off" autofocus>
+    <button class="boton" type="submit">Entrar</button>
+  </form>
+{% else %}
+  <h1>Panel del adulto</h1>
+  <p class="suave">{{ minutos }} minutos de juego en total · presupuesto {{ ajustes.minutos or 12 }} min/día</p>
+
+  <section class="bloque">
+    <h2>Qué se ha practicado</h2>
+    {% if habilidades %}
+      {% for h in habilidades %}
+      <div class="fila">
+        <span class="hab">{{ h.habilidad }}</span>
+        <span class="estado {{ h.estado }}">{{ h.estado }}</span>
+        <span class="detalle">{{ h.a }} de {{ h.n }}{% if h.ay %} · {{ h.ay }} con ayuda{% endif %}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="suave">Todavía no hay intentos.</p>
+    {% endif %}
+  </section>
+
+  <section class="bloque">
+    <h2>Misiones</h2>
+    {% for m in misiones %}
+      {% if m.estado == 'hecha' %}
+      <div class="fila">
+        <span class="hab">{{ m.id }}</span>
+        <span class="estado consolidada">hecha</span>
+        {% if m.nota %}<span class="detalle">{{ m.nota }}</span>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    <p class="suave">Las misiones se marcan al final de cada sesión, con el niño delante.</p>
+  </section>
+
+  <section class="bloque">
+    <h2>Presupuesto de pantalla</h2>
+    <form method="post" action="/adulto/ajustes" class="fila">
+      <label>Minutos al día
+        <input type="number" name="minutos" min="4" max="20" value="{{ ajustes.minutos or 12 }}">
+      </label>
+      <button class="boton" type="submit">Guardar</button>
+    </form>
+  </section>
+
+  <section class="bloque">
+    <h2>Últimas sesiones</h2>
+    {% for s in sesiones %}
+      <div class="fila">
+        <span class="detalle">{{ (s.inicio)|int }}</span>
+        <span class="detalle">{{ (s.segundos or 0) // 60 }} min</span>
+        <span class="estado {{ 'consolidada' if s.mision_ok else 'explorando' }}">{{ 'misión hecha' if s.mision_ok else 'sin misión' }}</span>
+      </div>
+    {% endfor %}
+  </section>
+{% endif %}
+</main>
+{% endblock %}

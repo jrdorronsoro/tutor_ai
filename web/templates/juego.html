@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block titulo %}Jugar · Tutor{% endblock %}
+{% block clase %}juego{% endblock %}
+{% block cuerpo %}
+<header class="barra">
+  <div class="puntos" aria-label="Progreso">
+    {% for i in range(total_actividades) %}
+      <span class="punto {{ 'hecho' if i < indice else ('ahora' if i == indice else '') }}"></span>
+    {% endfor %}
+  </div>
+  <div class="acciones">
+    <button class="redondo" id="repetir" aria-label="Repetir la instrucción" title="Repetir">🔊</button>
+    <button class="redondo" id="silencio" aria-label="Silenciar" title="Sonido">🔈</button>
+  </div>
+</header>
+
+<main class="escena" data-actividad="{{ actividad.id }}"
+      data-mecanica="{{ actividad.mecanica }}"
+      data-indice="{{ indice }}"
+      data-inicio="{{ inicio }}"
+      data-presupuesto="{{ presupuesto }}"
+      data-maximo="{{ total_items }}"
+      data-items="{{ (escalon.imagenes or actividad.parametros.imagenes)|join(',') }}"
+      data-patron="{{ (actividad.parametros.patron or [])|join(',') }}"
+      data-total="{{ actividad.parametros.total or 0 }}"
+      data-instruccion="{{ actividad.voz.instruccion }}"
+      data-ayuda="{{ actividad.voz.ayuda }}"
+      data-refuerzo="{{ (actividad.voz.refuerzo or [''])[0] }}"
+      data-cierre="{{ actividad.voz.cierre }}"
+      data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}">
+
+  <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
+
+  {% if actividad.mecanica == 'contar-y-tocar' %}
+    <div class="tablero" id="tablero">
+      {% for img in escalon.imagenes or actividad.parametros.imagenes %}
+        {% if loop.index <= total_items %}
+        <button class="ficha" data-id="{{ img }}" aria-label="objeto {{ loop.index }}">
+          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+        </button>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="marcador" id="marcador" aria-live="polite">
+      <span id="cuenta">0</span>
+      <span class="etiqueta">contados</span>
+    </div>
+
+  {% elif actividad.parametros.patron %}
+    <div class="serie" id="serie"></div>
+    <div class="opciones" id="opciones"></div>
+
+  {% elif actividad.parametros.total %}
+    <div class="platos" id="platos">
+      <div class="caja plato" data-destino="1"><img src="/img/plato-azul.svg" alt=""></div>
+      <div class="caja plato" data-destino="2"><img src="/img/plato-rojo.svg" alt=""></div>
+    </div>
+    <div class="tablero" id="tablero">
+      {% for img in actividad.parametros.imagenes %}
+        {% if img.startswith('galleta') %}
+        <button class="ficha arrastrable" data-id="{{ img }}">
+          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+        </button>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+  {% else %}
+    <div class="caja" id="caja" data-destino="1"><span>📦</span></div>
+    <div class="tablero" id="tablero">
+      {% for img in escalon.imagenes or actividad.parametros.imagenes %}
+        <button class="ficha arrastrable" data-id="{{ img }}"
+                data-ok="{% if 'circulo' in img or 'roja' in img %}1{% else %}0{% endif %}">
+          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+        </button>
+      {% endfor %}
+    </div>
+  {% endif %}
+</main>
+
+<footer class="pie-juego">
+  <span id="reloj" class="reloj" aria-hidden="true"></span>
+  <a href="/adulto" class="adulto">Adulto</a>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="/static/juego.js" defer></script>{% endblock %}

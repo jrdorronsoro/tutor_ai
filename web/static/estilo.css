@@ -1,0 +1,155 @@
+/* Tutor — móvil y tablet primero. Todo se mide en dvh y en dedos, no en píxeles
+   de escritorio. Sin scroll horizontal en ningún caso. */
+
+:root{
+  --crema:#fff7ec; --papel:#fffdf9; --tinta:#2b2118; --suave:#7a6a58;
+  --linea:#ecdcc6; --naranja:#ff8a3d; --naranja-osc:#e86f22;
+  --verde:#3aa76d; --verde-fondo:#e6f6ec; --rojo:#d94f4f;
+  --azul:#2f6fd0; --sombra:0 8px 24px rgba(90,60,20,.12);
+  --toque:64px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--crema); color:var(--tinta);
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;
+}
+img{display:block;max-width:100%;user-select:none;-webkit-user-drag:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+
+/* ---------------------------------------------------------------- entrada */
+.centro{min-height:100dvh;display:grid;place-items:center;padding:24px}
+.tarjeta{background:var(--papel);border-radius:22px;padding:28px 22px;box-shadow:var(--sombra);width:min(420px,100%)}
+.logo{font-size:34px;margin:0 0 4px;letter-spacing:-.5px}
+.ayuda{color:var(--suave);margin:0 0 18px;font-size:15px}
+.tarjeta input{width:100%;padding:14px 16px;font-size:18px;border:2px solid var(--linea);
+  border-radius:14px;background:#fff;margin-bottom:12px}
+.boton{display:inline-flex;align-items:center;justify-content:center;width:100%;
+  min-height:56px;padding:0 20px;border-radius:16px;background:var(--naranja);color:#fff;
+  font-weight:700;font-size:18px;box-shadow:0 4px 0 var(--naranja-osc)}
+.boton:active{transform:translateY(2px);box-shadow:0 2px 0 var(--naranja-osc)}
+.error{color:var(--rojo);font-size:15px;margin:12px 0 0}
+
+/* ------------------------------------------------------------------ juego */
+body.juego{display:flex;flex-direction:column;min-height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+.barra{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px}
+.puntos{display:flex;gap:7px;flex:1}
+.punto{width:10px;height:10px;border-radius:99px;background:var(--linea)}
+.punto.hecho{background:var(--verde)}
+.punto.ahora{background:var(--naranja);transform:scale(1.35)}
+.acciones{display:flex;gap:8px}
+.redondo{width:46px;height:46px;border-radius:99px;background:var(--papel);
+  box-shadow:var(--sombra);font-size:20px;display:grid;place-items:center}
+.redondo.apagado{opacity:.45}
+
+.escena{flex:1;display:flex;flex-direction:column;gap:14px;padding:6px 14px 0;min-height:0}
+.bocadillo{margin:0;background:var(--papel);border-radius:18px;padding:14px 18px;font-size:20px;
+  font-weight:600;box-shadow:var(--sombra);text-align:center}
+
+/* fichas: siempre cuadradas, siempre grandes, siempre en rejilla que cabe */
+.tablero{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:12px;
+  align-content:start;padding:6px 0 12px;overflow:auto}
+.ficha{aspect-ratio:1;border-radius:22px;background:var(--papel);box-shadow:var(--sombra);
+  display:grid;place-items:center;padding:10%;transition:transform .12s ease, box-shadow .12s ease;touch-action:none}
+.ficha img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.ficha.contada{outline:4px solid var(--verde);transform:scale(.96)}
+.ficha.toca{transform:scale(.92)}
+.ficha.volando{opacity:.35}
+
+.marcador{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:4px 0 8px}
+.marcador span:first-child{font-size:44px;font-weight:800;line-height:1;color:var(--naranja)}
+.marcador .etiqueta{font-size:14px;color:var(--suave)}
+
+.caja{min-height:120px;border:4px dashed var(--naranja);border-radius:22px;background:#fff8ef;
+  display:grid;place-items:center;font-size:44px;position:relative}
+.caja.encima{border-style:solid;background:#ffeedd}
+.caja .dentro{position:absolute;inset:8px;display:flex;gap:6px;flex-wrap:wrap;align-content:center;justify-content:center;pointer-events:none}
+.caja .dentro img{height:34px}
+
+/* dos platos */
+.platos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plato{min-height:132px;border:4px solid var(--linea);border-radius:22px;background:var(--papel);
+  display:grid;place-items:center;padding:6px;position:relative}
+.plato img{max-height:96px}
+.plato .dentro{position:absolute;inset:6px;display:flex;flex-wrap:wrap;gap:4px;align-content:center;justify-content:center}
+.plato .dentro img{height:30px}
+.plato.elegida{outline:4px solid var(--azul)}
+
+/* serie de patrón */
+.serie{display:flex;gap:10px;overflow-x:auto;padding:8px 2px;min-height:110px;align-items:center}
+.serie img{height:72px;flex:0 0 auto}
+.serie .hueco{width:72px;height:72px;border:3px dashed var(--naranja);border-radius:16px;flex:0 0 auto}
+.opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:auto;padding-bottom:10px}
+.opciones button{aspect-ratio:1;border-radius:24px;background:var(--papel);box-shadow:var(--sombra);
+  display:grid;place-items:center;padding:12%}
+.opciones img{width:100%;height:100%;object-fit:contain}
+
+.pie-juego{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 14px}
+.reloj{font-size:13px;color:var(--suave);font-variant-numeric:tabular-nums}
+.adulto{font-size:13px;color:var(--suave)}
+
+/* celebración y ayuda, sin ruido */
+.flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .18s}
+.flash.bien{background:radial-gradient(circle at 50% 45%,rgba(58,167,109,.28),transparent 62%);opacity:1}
+.flash.mal{background:radial-gradient(circle at 50% 45%,rgba(255,138,61,.22),transparent 62%);opacity:1}
+.sube{position:fixed;left:50%;top:42%;transform:translate(-50%,0);font-size:64px;pointer-events:none;
+  animation:sube 1.1s ease forwards}
+@keyframes sube{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}
+  25%{opacity:1;transform:translate(-50%,-10px) scale(1.05)}
+  100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+
+/* -------------------------------------------------------------------- fin */
+.fin-escena{align-items:center;text-align:center;gap:18px;padding-top:18px}
+.fin-titulo{font-size:30px;margin:6px 0 0}
+.mision{background:var(--papel);border-radius:24px;padding:20px;box-shadow:var(--sombra);width:100%;max-width:460px}
+.mision-icono{font-size:52px;display:block;margin-bottom:6px}
+.mision-texto{font-size:22px;font-weight:700;margin:0 0 14px}
+.mision-hecha{color:var(--verde);font-weight:700;margin:0}
+.mision-form{margin:0}
+.resumen{width:100%;max-width:460px}
+.linea{margin:2px 0;font-size:15px}
+.suave{color:var(--suave)}
+.despedida{color:var(--suave);font-size:16px;margin:6px 0 20px}
+
+/* ----------------------------------------------------------------- adulto */
+body.adulto{background:var(--papel)}
+.panel{padding:22px 18px 40px;max-width:720px;margin:0 auto}
+.panel h1{font-size:24px;margin:0 0 6px}
+.panel h2{font-size:17px;margin:0 0 10px}
+.bloque{border-top:1px solid var(--linea);padding:16px 0}
+.pin{display:flex;gap:10px;margin-top:14px}
+.pin input{flex:1;padding:14px;font-size:20px;letter-spacing:.3em;border:2px solid var(--linea);border-radius:14px}
+.pin .boton{width:auto}
+.fila{display:flex;align-items:baseline;gap:10px;padding:7px 0;flex-wrap:wrap}
+.hab{font-weight:700;font-variant-numeric:tabular-nums}
+.detalle{color:var(--suave);font-size:14px}
+.estado{font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:99px;background:#f0e8db;color:var(--suave)}
+.estado.consolidada{background:var(--verde-fondo);color:var(--verde)}
+.estado.practicando{background:#fff1e0;color:var(--naranja-osc)}
+.estado.explorando{background:#eef2f7;color:var(--azul)}
+.fila input[type=number]{width:80px;padding:8px;border:2px solid var(--linea);border-radius:10px;font-size:16px}
+.fila .boton{width:auto;min-height:44px;font-size:15px}
+
+/* paisaje en tablet: más sitio para el tablero, menos para el texto */
+@media (min-width:900px){
+  .tablero{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:16px}
+  .escena{padding:10px 40px 0}
+  .bocadillo{font-size:24px}
+  .caja{min-height:150px}
+  .serie img,.serie .hueco{height:96px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .bocadillo{font-size:17px;padding:8px 14px}
+  .marcador span:first-child{font-size:32px}
+  .caja{min-height:84px;font-size:32px}
+  .ficha{border-radius:16px}
+}
+
+.fantasma{position:fixed;width:88px;height:88px;border-radius:20px;background:var(--papel);
+  box-shadow:0 12px 28px rgba(90,60,20,.28);display:grid;place-items:center;padding:10px;
+  pointer-events:none;z-index:999;transform:rotate(-4deg) scale(1.08)}
+.fantasma img{width:100%;height:100%;object-fit:contain}

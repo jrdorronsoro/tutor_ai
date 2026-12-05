@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Fin · Tutor{% endblock %}
+{% block clase %}fin{% endblock %}
+{% block cuerpo %}
+<main class="escena fin-escena">
+  <h1 class="fin-titulo">¡Se acabó por hoy!</h1>
+
+  {% if mision %}
+  <div class="mision" id="mision">
+    <span class="mision-icono">🏠</span>
+    <p class="mision-texto" id="mision-texto">{{ mision.texto_nino }}</p>
+    {% if mision_ok %}
+      <p class="mision-hecha">✓ Misión hecha</p>
+    {% else %}
+      <form method="post" action="/fin/mision" class="mision-form">
+        <input type="hidden" name="nota" value="">
+        <button class="boton" type="submit">La hemos hecho</button>
+      </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="resumen">
+    {% for h in habilidades %}
+    <p class="linea">{{ h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
+    {% endfor %}
+    <p class="linea suave">{{ (segundos // 60) }} min {{ segundos % 60 }} s de juego</p>
+  </div>
+
+  <p class="despedida">Hasta otro día.</p>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const t = document.getElementById('mision-texto');
+  if (t && 'speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(t.textContent.trim());
+    u.lang = 'es-ES'; u.rate = 0.85; u.pitch = 1.1;
+    speechSynthesis.speak(u);
+  }
+})();
+</script>
+{% endblock %}

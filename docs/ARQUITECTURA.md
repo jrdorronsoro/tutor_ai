@@ -24,6 +24,7 @@ límite de pantalla que no se negocia.
 | [014](#adr-014--evaluación-por-evidencia-sin-notas) | Evaluación por evidencia, sin notas | Aceptada | 2026-12-05 |
 | [015](#adr-015--imágenes-reales-empaquetadas-y-sin-llamadas-externas) | Imágenes reales empaquetadas, sin llamadas externas | Aceptada | 2026-12-05 |
 | [016](#adr-016--temas-por-interés-con-rotación-forzada) | Temas por interés, con rotación forzada | Aceptada | 2026-12-05 |
+| [017](#adr-017--voz-del-navegador-en-la-fase-1-desviación-con-salida) | Voz del navegador en la fase 1 (desviación con salida) | Aceptada | 2026-12-05 |
 
 ---
 
@@ -511,6 +512,33 @@ imágenes: se compensa con variedad de objetos reales.
 
 **Alternativas descartadas.** Un único tema dominante: engancha rápido y aburre
 en dos semanas. Sin temas: neutro y gris para un niño de 4 años.
+
+---
+
+## ADR-017 — Voz del navegador en la fase 1 (desviación con salida)
+
+**Contexto.** ADR-012 pide audio pregenerado en el build. Se decide publicar una
+versión para juzgar el plano visual y la experiencia antes de montar el pipeline
+de voz: elegir voz, generar decenas de ficheros y escucharlos uno a uno es
+trabajo de una fase, no de una tarde. Sin voz, la aplicación no se puede probar
+con un niño de 4 años.
+
+**Decisión.** La fase 1 usa `speechSynthesis` del navegador en español
+(`es-ES`, ritmo 0,82) con botón de repetir y de silencio. El guion ya está en el
+YAML con su forma definitiva, así que el audio pregrabado lo reutilizará sin
+reescribir contenido.
+
+**Consecuencias.** La voz depende del dispositivo (Android decente, iOS mejor) y
+no hay control fino de timbre ni pausas. No hay audio si el navegador no trae
+voces. Sirve para validar la experiencia, no para el piloto.
+
+**Criterios de salida (cuándo deja de valer esta desviación).** Antes de la fase
+4 el audio debe ser pregrabado; y si en dos sesiones seguidas el niño pulsa
+«repetir» más de dos veces por actividad, se adelanta el pipeline.
+
+**Alternativas descartadas.** Grabar la voz de un adulto de la casa: cálida, pero
+atada a una sola persona y a un micrófono. Servicio TTS en la nube para todo:
+latencia y dependencia de red en una app que debe funcionar en casa.
 
 ---
 
