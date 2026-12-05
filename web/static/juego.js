@@ -32,25 +32,32 @@
     cierre: escena.dataset.cierre || '',
     modo: escena.dataset.modo || 'filtrar',
     preview: escena.dataset.preview === '1',
+    versionImg: escena.dataset.versionImg || '',
   };
 
   let terminado = false;
-  let mudo = false;
-  let ultimoTexto = '';
   let empezado = d.inicio * 1000 || Date.now();
 
   // ------------------------------------------------------------------ audio --
-  const reproductor = new Audio();
-  reproductor.preload = 'auto';
-  let audioListo = false;
+  // La voz viaja como WAV del servidor y se reproduce con Web Audio. Con un
+  // elemento <audio> había dos problemas: el móvil bloqueaba algunas locuciones
+  // (y caíamos al TTS latinoamericano) y cambiar de src cortaba la anterior.
+  const cache = new Map();
+  let ctx = null;
+  let fuente = null;
   let vozServidor = true;
   let fallosSeguidos = 0;
+  let pendiente = null;        // frase que aún no ha podido sonar
+  let ultimoTexto = '';
+  let mudo = false;
 
   function desbloquearAudio() {
-    if (audioListo) return;
-    // Un WAV en silencio basta para que el sistema dé permiso de reproducción.
-    reproductor.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
-    reproductor.play().then(() => { audioListo = true; }).catch(() => {});
+    if (!ctx) {
+      const Creador = window.AudioContext || window.webkitAudioContext;
+      if (!Creador) return;
+      ctx = new Creador();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
   }
 
   function vozEspanola() {
@@ -62,7 +69,7 @@
 
   function decirNavegador(texto) {
     const v = vozEspanola();
-    if (!v) return;                       // sin castellano, silencio: mejor que acento ajeno
+    if (!v) return;                       // sin castellano, silencio
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texto);
     u.voice = v;
@@ -72,7 +79,30 @@
     window.speechSynthesis.speak(u);
   }
 
-  function decir(texto) {
+  async function sonarServidor(texto) {
+    if (!ctx) return 'permiso';
+    if (ctx.state !== 'running') {
+      try { await ctx.resume(); } catch (e) { /* sigue abajo */ }
+      if (ctx.state !== 'running') return 'permiso';
+    }
+    const url = '/api/voz?t=' + encodeURIComponent(texto);
+    let bufer = cache.get(url);
+    if (!bufer) {
+      const r = await fetch(url);
+      if (!r.ok) return 'fallo';
+      bufer = await ctx.decodeAudioData(await r.arrayBuffer());
+      if (cache.size > 60) cache.clear();
+      cache.set(url, bufer);
+    }
+    if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } }
+    fuente = ctx.createBufferSource();
+    fuente.buffer = bufer;
+    fuente.connect(ctx.destination);
+    fuente.start();
+    return 'ok';
+  }
+
+  async function decir(texto) {
     if (!texto) return;
     ultimoTexto = texto;
     // Se registra aunque esté silenciado: es el guion que revisa el adulto.
@@ -86,23 +116,19 @@
 
     if (mudo) return;
     if (vozServidor) {
-      try {
-        reproductor.pause();
-        reproductor.src = '/api/voz?t=' + encodeURIComponent(texto);
-        reproductor.currentTime = 0;
-        const p = reproductor.play();
-        if (p && p.catch) {
-          p.then(() => { fallosSeguidos = 0; }).catch((err) => {
-            if (err && err.name === 'AbortError') return;   // la cortamos nosotros
-            fallosSeguidos += 1;
-            if (fallosSeguidos >= 2) vozServidor = false;
-            decirNavegador(texto);
-          });
-        }
-        return;
-      } catch (e) { /* sigue abajo */ }
+      const resultado = await sonarServidor(texto);
+      if (resultado === 'ok') { fallosSeguidos = 0; return; }
+      if (resultado === 'permiso') { pendiente = texto; return; }
+      fallosSeguidos += 1;
+      if (fallosSeguidos < 2) return;
+      vozServidor = false;
     }
     decirNavegador(texto);
+  }
+
+  function callar() {
+    if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } fuente = null; }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }
 
   // --------------------------------------------------------------- efectos --
@@ -365,7 +391,7 @@
 
     for (let i = 0; i < visibles; i += 1) {
       const img = document.createElement('img');
-      img.src = '/img/' + patron[i % patron.length] + '.svg';
+      img.src = '/img/' + patron[i % patron.length] + '.svg?v=' + d.versionImg;
       img.alt = '';
       serie.appendChild(img);
     }
@@ -379,7 +405,7 @@
 
     candidatas.forEach(id => {
       const b = document.createElement('button');
-      b.innerHTML = '<img src="/img/' + id + '.svg" alt="">';
+      b.innerHTML = '<img src="/img/' + id + '.svg?v=' + d.versionImg + '" alt="">';
       b.addEventListener('click', () => {
         if (terminado) return;
         if (id === correcta) { acierto(); return; }
@@ -400,6 +426,14 @@
   escena.classList.add('listo');
   document.addEventListener('pointerdown', desbloquearAudio, { once: true });
 
+  // Si una frase quedó esperando permiso, suena en cuanto el niño toca algo.
+  document.addEventListener('pointerdown', () => {
+    if (!pendiente) return;
+    const texto = pendiente;
+    pendiente = null;
+    decir(texto);
+  }, { capture: true });
+
   // ------------------------------------------------------------ cabecera ----
   document.getElementById('repetir').addEventListener('click', () => decir(ultimoTexto || d.instruccion));
 
@@ -407,8 +441,7 @@
     mudo = !mudo;
     e.currentTarget.textContent = mudo ? '🔇' : '🔈';
     if (mudo) {
-      try { reproductor.pause(); } catch (err) { /* nada */ }
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      callar();
     } else {
       decir(ultimoTexto || d.instruccion);
     }
@@ -449,8 +482,5 @@
     hablarInstruccion();
   }
 
-  window.addEventListener('pagehide', () => {
-    try { reproductor.pause(); } catch (e) { /* nada */ }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  });
+  window.addEventListener('pagehide', callar);
 })();

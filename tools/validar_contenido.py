@@ -137,6 +137,24 @@ def validar() -> list[str]:
                 fallos.append(f"{where} pregunta «cuál tiene más» en un reparto: "
                               f"lo que se aprende es a dejar lo mismo")
 
+        # El criterio de «qué va dentro» sale del contenido, y tiene que casar
+        # con lo que dice la instrucción: si pide «rojas», lo válido es rojo.
+        validos = parametros.get("validos") or []
+        for v in validos:
+            if v not in imagenes:
+                fallos.append(f"{where} «validos» con id inexistente: {v}")
+        if validos and inst:
+            colores = ("roja", "rojo", "azul", "verde", "amarilla", "amarillo", "blanca", "blanco")
+            pedidos = [c for c in colores if re.search(r"\b" + c + r"s?\b", inst.lower())]
+            for color in pedidos:
+                if not all(color in v for v in validos):
+                    fallos.append(f"{where} la instrucción pide «{color}» pero lo válido es "
+                                  f"{validos}: el niño vería otra cosa")
+            for v in validos:
+                otros = [c for c in pedidos if c not in v]
+                if otros:
+                    fallos.append(f"{where} «{v}» no es {otros[0]} y está marcado como válido")
+
         # Lo que se nombra tiene que estar en pantalla.
         for e in activo(act):
             ids = e.get("imagenes") or parametros.get("imagenes") or []

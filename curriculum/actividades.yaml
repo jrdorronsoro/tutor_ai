@@ -146,6 +146,7 @@ actividades:
       cierre: ¡La caja está llena! Buen trabajo.
     parametros:
       imagenes: [capa-roja-1, capa-roja-2, capa-roja-3, capa-azul-1, capa-azul-2]
+      validos: [capa-roja-1, capa-roja-2, capa-roja-3]
       criterio: las tres rojas dentro y ninguna azul dentro
       tolerancia: una azul fuera es acierto; una azul dentro, error
     escalones:
@@ -206,6 +207,7 @@ actividades:
       cierre: La caja está llena. ¡A descansar!
     parametros:
       imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1, huevo-triangulo-1]
+      validos: [huevo-circulo-1, huevo-circulo-2]
       criterio: los círculos dentro de la caja; cuadrado y triángulo fuera
     escalones:
       - {nivel: 1, formas: [circulo, cuadrado], circulos: 2}

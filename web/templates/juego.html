@@ -31,6 +31,7 @@
       data-cierre="{{ actividad.voz.cierre }}"
       data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}"
       data-preview="{{ '1' if preview is defined and preview else '' }}"
+      data-version-img="{{ version_img() }}"
       data-pronuncia="{{ pronuncia|tojson|forceescape }}">
 
   <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
@@ -40,7 +41,7 @@
       {% for img in escalon.imagenes or actividad.parametros.imagenes %}
         {% if loop.index <= total_items %}
         <div class="ficha quieta" data-id="{{ img }}">
-          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+          <img src="/img/{{ img }}.svg?v={{ version_img() }}" alt="" draggable="false">
         </div>
         {% endif %}
       {% endfor %}
@@ -52,7 +53,7 @@
       {% for img in escalon.imagenes or actividad.parametros.imagenes %}
         {% if loop.index <= total_items %}
         <button class="ficha" data-id="{{ img }}" aria-label="objeto {{ loop.index }}">
-          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+          <img src="/img/{{ img }}.svg?v={{ version_img() }}" alt="" draggable="false">
         </button>
         {% endif %}
       {% endfor %}
@@ -75,7 +76,7 @@
       {% for img in actividad.parametros.imagenes %}
         {% if img.startswith('galleta') %}
         <button class="ficha arrastrable" data-id="{{ img }}">
-          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+          <img src="/img/{{ img }}.svg?v={{ version_img() }}" alt="" draggable="false">
         </button>
         {% endif %}
       {% endfor %}
@@ -86,8 +87,8 @@
     <div class="tablero" id="tablero">
       {% for img in escalon.imagenes or actividad.parametros.imagenes %}
         <button class="ficha arrastrable" data-id="{{ img }}"
-                data-ok="{% if 'circulo' in img or 'roja' in img %}1{% else %}0{% endif %}">
-          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+                data-ok="{% if img in (escalon.validos or actividad.parametros.validos or []) %}1{% else %}0{% endif %}">
+          <img src="/img/{{ img }}.svg?v={{ version_img() }}" alt="" draggable="false">
         </button>
       {% endfor %}
     </div>

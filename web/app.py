@@ -57,6 +57,8 @@ app = FastAPI(title="Tutor")
 app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
 plantillas = Jinja2Templates(directory=str(RAIZ / "templates"))
 plantillas.env.globals["version"] = VERSION
+# se resuelve al pintar la primera plantilla: figura() se define más abajo
+plantillas.env.globals["version_img"] = lambda: version_imagenes()
 
 
 # ------------------------------------------------------------------ datos ----
@@ -591,6 +593,20 @@ def api_voz(t: str = ""):
 @app.get("/api/voz/estado")
 def api_voz_estado():
     return {"disponible": tts.disponible(), "ritmo": tts.LENTO}
+
+
+_VERSION_IMG: str | None = None
+
+
+def version_imagenes() -> str:
+    """Hash del generador de figuras: el móvil cachea el SVG y un cambio de
+    color sin cambiar la URL se queda un día entero en el teléfono."""
+    global _VERSION_IMG
+    if _VERSION_IMG is None:
+        import inspect
+        fuente = inspect.getsource(figura) + inspect.getsource(_color) + str(sorted(COLORES.items()))
+        _VERSION_IMG = hashlib.sha256(fuente.encode()).hexdigest()[:8]
+    return _VERSION_IMG
 
 
 @app.get("/img/{ident}.svg")
