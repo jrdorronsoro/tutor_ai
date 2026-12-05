@@ -658,6 +658,13 @@ tutor predecible, micro-lecciones de una sola idea, exploración primero):
   colores, fabricando ids como `balon-verde-3` que el dibujante ya sabe pintar.
   Determinista por sesión y paso: recargar enseña lo mismo.
 
+**Una sola página por sesión.** Al terminar un paso se pide el fragmento
+siguiente a `/api/paso` y se sustituye la escena, sin recargar. No es estética:
+cada recarga crea un `AudioContext` nuevo y el móvil exige un toque para volver a
+permitir el sonido — el síntoma era «solo suena en la primera prueba y luego tras
+responder». Con una sola página, el contexto se desbloquea una vez y la
+instrucción suena sola en los cinco pasos.
+
 Lo que aún no tenemos de Synthesis: diálogo socrático abierto (preguntar «¿por
 qué?» y escuchar la respuesta del niño), informes para el adulto más allá del
 panel, y contenido más allá de contar/clasificar/repartir/series.

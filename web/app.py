@@ -302,10 +302,10 @@ def ajustes() -> dict:
         return {f["clave"]: f["valor"] for f in c.execute("SELECT * FROM ajustes")}
 
 
-def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: str = ""):
+def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     plan = json.loads(fila["plan"])
     if indice >= len(plan):
-        return RedirectResponse("/fin", status_code=303)
+        return None
     act = plan[indice]
     nivel = act.get("_nivel", 1)
     escalon = dict(act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)])
@@ -341,13 +341,39 @@ def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: 
             print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
 
     total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
-    return plantillas.TemplateResponse(request, "juego.html", {
+    return {
         "actividad": act, "escalon": escalon, "indice": indice,
         "total_actividades": len(plan), "presupuesto": minutos_de(ajustes()) * 60,
         "companero": companero_de(fila), "paso": act.get("_paso", indice + 1),
         "final": bool(act.get("_final")), "habilidad_foco": act.get("_habilidad_foco", ""),
-        "inicio": fila["inicio"], "mensaje": mensaje, "total_items": total,
-        "pronuncia": cargar_pronunciacion(),
+        "inicio": fila["inicio"], "total_items": total,
+        "pronuncia": cargar_pronunciacion(), "preview": False,
+    }
+
+
+def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: str = ""):
+    contexto = _contexto_juego(fila, indice)
+    if contexto is None:
+        return RedirectResponse("/fin", status_code=303)
+    return plantillas.TemplateResponse(request, "juego.html", contexto)
+
+
+@app.get("/api/paso")
+def api_paso(request: Request, i: int = 0):
+    """Fragmento de la escena: la sesión se juega sin recargar la página, para
+    que el audio no pida un toque de permiso en cada paso."""
+    fila = _exige(request)
+    contexto = _contexto_juego(fila, i)
+    if contexto is None:
+        return JSONResponse({"fin": True})
+    html = plantillas.get_template("_escena.html").render(contexto)
+    return JSONResponse({
+        "html": html,
+        "indice": i,
+        "paso": contexto["paso"],
+        "total": contexto["total_actividades"],
+        "final": contexto["final"],
+        "companero": contexto["companero"]["nombre"],
     })
 
 
