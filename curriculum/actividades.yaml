@@ -1,0 +1,250 @@
+# Actividades de la fase 1 (ADR-002)
+# Ocho actividades, dos mecánicas, cuatro habilidades y los cinco temas.
+# Todas nacen en `estado: propuesto`: no se sirven hasta que el adulto las aprueba.
+
+version: 1
+fase: 1
+
+actividades:
+
+  # ------------------------------------------------------------------ DE-1 · 3
+  - id: act-de1-futbol-3
+    habilidad: DE-1
+    tema: futbol
+    mecanica: contar-y-tocar
+    estado: propuesto
+    objetivo: contar 3 balones señalando uno a uno, sin repetir ni saltarse
+    voz:
+      instruccion: Toca los balones y cuenta.
+      ejemplo: Mira, toco uno y digo uno.
+      refuerzo:
+        - ¡Tres balones! Muy bien.
+        - Has contado despacio. ¡Genial!
+      ayuda: Mira. Uno, dos, tres.
+      cierre: Ya están todos. ¡A por otra cosa!
+    parametros:
+      imagenes: [balon-rojo, balon-azul, balon-verde]
+      maximo: 3
+      disposicion: agrupada
+      criterio: un toque por objeto, en orden, sin repetir
+    escalones:
+      - {nivel: 1, maximo: 3, disposicion: agrupada, distractores: 0}
+      - {nivel: 2, maximo: 3, disposicion: dispersa, distractores: 0}
+      - {nivel: 3, maximo: 4, disposicion: agrupada, distractores: 1}
+    errores:
+      - tipo: repite-objeto
+        respuesta: repetir la cuenta en voz alta con él, despacio
+      - tipo: recita-sin-tocar
+        respuesta: coger su dedo y tocar el primer objeto juntos
+    mision: mision-de1-futbol
+
+  # ------------------------------------------------------------------ DE-1 · 5
+  - id: act-de1-pokemon-5
+    habilidad: DE-1
+    tema: pokemon
+    mecanica: contar-y-tocar
+    estado: propuesto
+    objetivo: contar 5 pokéballs señalando cada una, sin perder la cuenta
+    voz:
+      instruccion: Cuenta las pokéballs, una a una.
+      ejemplo: Toco una, y digo uno.
+      refuerzo:
+        - ¡Cinco pokéballs! Qué bien.
+        - Las has contado todas. ¡Bravo!
+      ayuda: Vamos juntos. Uno, dos, tres...
+      cierre: Se acabaron las pokéballs. ¡Buen trabajo!
+    parametros:
+      imagenes: [pokeball-1, pokeball-2, pokeball-3, pokeball-4, pokeball-5]
+      maximo: 5
+      disposicion: agrupada
+      criterio: un toque por objeto, en orden, sin repetir
+    escalones:
+      - {nivel: 1, maximo: 3, disposicion: agrupada, distractores: 0}
+      - {nivel: 2, maximo: 5, disposicion: agrupada, distractores: 0}
+      - {nivel: 3, maximo: 5, disposicion: dispersa, distractores: 1}
+    errores:
+      - tipo: pierde-la-cuenta
+        respuesta: agruparlas de nuevo y contar despacio desde el principio
+      - tipo: salta-objeto
+        respuesta: contar señalando cada una con el dedo del niño
+    mision: mision-de1-pokeballs
+
+  # ------------------------------------------------------------------ DE-1 · casa
+  - id: act-de1-casa-5
+    habilidad: DE-1
+    tema: casa
+    mecanica: contar-y-tocar
+    estado: propuesto
+    objetivo: contar 5 tenedores (objetos cotidianos) sin apoyo de color
+    voz:
+      instruccion: Cuenta los tenedores de la mesa.
+      ejemplo: Uno para ti, uno para mí.
+      refuerzo:
+        - Cinco tenedores. ¡Perfecto!
+        - Has contado sin prisa. Muy bien.
+      ayuda: Mira mis dedos. Uno, dos, tres...
+      cierre: La mesa está lista. ¡Vamos a comer!
+    parametros:
+      imagenes: [tenedor-1, tenedor-2, tenedor-3, tenedor-4, tenedor-5]
+      maximo: 5
+      disposicion: fila
+      criterio: un toque por objeto, en orden, sin repetir
+    escalones:
+      - {nivel: 1, maximo: 3, disposicion: fila, distractores: 0}
+      - {nivel: 2, maximo: 5, disposicion: fila, distractores: 1}
+      - {nivel: 3, maximo: 5, disposicion: monton, distractores: 2}
+    errores:
+      - tipo: cuenta-cubiertos-que-no-son
+        respuesta: señalar solo los tenedores y repetir la palabra tenedor
+    mision: mision-de1-mesa
+
+  # ------------------------------------------------------------------ DE-2 · 8
+  - id: act-de2-dino-8
+    habilidad: DE-2
+    tema: dinosaurios
+    mecanica: contar-y-tocar
+    estado: propuesto
+    objetivo: contar hasta 8 huellas y decir cuántas hay sin volver a contar
+    voz:
+      instruccion: Cuenta las huellas del dinosaurio.
+      ejemplo: Cada huella, un número.
+      refuerzo:
+        - ¡Ocho huellas! Has llegado hasta el final.
+        - Has llegado hasta ocho. ¡Qué bien!
+      ayuda: Vamos despacio. Uno, dos, tres...
+      cierre: El dinosaurio se ha ido. ¡Hasta mañana!
+    parametros:
+      imagenes: [huella-1, huella-2, huella-3, huella-4, huella-5, huella-6, huella-7, huella-8]
+      maximo: 8
+      disposicion: camino
+      criterio: un toque por huella; al terminar, dice el número sin contar otra vez
+    escalones:
+      - {nivel: 1, maximo: 5, disposicion: fila, distractores: 0}
+      - {nivel: 2, maximo: 7, disposicion: camino, distractores: 0}
+      - {nivel: 3, maximo: 8, disposicion: camino, distractores: 1}
+    errores:
+      - tipo: pierde-la-cuenta
+        respuesta: volver a empezar marcando cada huella ya contada
+      - tipo: recuenta-al-final
+        respuesta: preguntar cuántas hay y aceptar la respuesta sin repetir
+    mision: mision-de2-huellas
+
+  # --------------------------------------------------------------- DE-10 · arrastrar
+  - id: act-de10-super-capas
+    habilidad: DE-10
+    tema: superheroes
+    mecanica: arrastrar-a-la-caja
+    estado: propuesto
+    objetivo: meter en la caja solo las capas rojas, dejando fuera las azules
+    voz:
+      instruccion: Mete en la caja las capas rojas.
+      ejemplo: Esta es roja. A la caja.
+      refuerzo:
+        - Todas las rojas dentro. ¡Genial!
+        - Te has fijado en el color. Muy bien.
+      ayuda: Mira esta. ¿Es roja? Entonces va dentro.
+      cierre: ¡La caja está llena! Buen trabajo.
+    parametros:
+      imagenes: [capa-roja-1, capa-roja-2, capa-roja-3, capa-azul-1, capa-azul-2]
+      criterio: las tres rojas dentro y ninguna azul dentro
+      tolerancia: una azul fuera es acierto; una azul dentro, error
+    escalones:
+      - {nivel: 1, rojas: 2, azules: 1, distractores: 0}
+      - {nivel: 2, rojas: 3, azules: 2, distractores: 0}
+      - {nivel: 3, rojas: 3, azules: 3, distractores: 1}
+    errores:
+      - tipo: mete-todas
+        respuesta: sacar una azul y preguntar de qué color es
+      - tipo: mete-por-forma-no-color
+        respuesta: comparar dos capas del mismo color en voz alta
+    mision: mision-de10-capas
+
+  # --------------------------------------------------------------- DE-3 · arrastrar
+  - id: act-de3-casa-galletas
+    habilidad: DE-3
+    tema: casa
+    mecanica: arrastrar-a-la-caja
+    estado: propuesto
+    objetivo: repartir 4 galletas en dos platos y decir en cuál hay más
+    voz:
+      instruccion: Pon las galletas en dos platos.
+      ejemplo: Una aquí, otra aquí.
+      refuerzo:
+        - Dos y dos. ¡Los platos están iguales!
+        - Has repartido con cuidado. Muy bien.
+      ayuda: Pon una en cada plato, por turnos.
+      cierre: ¡A merendar! Buen trabajo.
+    parametros:
+      imagenes: [galleta-1, galleta-2, galleta-3, galleta-4, plato-azul, plato-rojo]
+      total: 4
+      criterio: reparte las cuatro galletas y responde cuál tiene más (o que hay lo mismo)
+    escalones:
+      - {nivel: 1, total: 2, pregunta: cuantas-hay}
+      - {nivel: 2, total: 4, pregunta: cual-tiene-mas}
+      - {nivel: 3, total: 5, pregunta: cuantas-mas}
+    errores:
+      - tipo: amontona-todas
+        respuesta: dar una galleta a cada plato alternando, en voz alta
+      - tipo: compara-por-posicion
+        respuesta: alinear una galleta con otra para que se vea la pareja
+    mision: mision-de3-galletas
+
+  # --------------------------------------------------------------- DE-5 · arrastrar
+  - id: act-de5-dino-nido
+    habilidad: DE-5
+    tema: dinosaurios
+    mecanica: arrastrar-a-la-caja
+    estado: propuesto
+    objetivo: arrastrar al nido solo los huevos con forma de círculo
+    voz:
+      instruccion: Lleva los círculos al nido.
+      ejemplo: Esto es un círculo. Redondo.
+      refuerzo:
+        - Todos los círculos en el nido. ¡Muy bien!
+        - Te has fijado en la forma. ¡Genial!
+      ayuda: Toca el borde. ¿Es redondo por todas partes?
+      cierre: El nido está lleno. ¡A descansar!
+    parametros:
+      imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1, huevo-triangulo-1, nido]
+      criterio: los círculos dentro; cuadrado y triángulo fuera
+    escalones:
+      - {nivel: 1, formas: [circulo, cuadrado], circulos: 2}
+      - {nivel: 2, formas: [circulo, cuadrado, triangulo], circulos: 2}
+      - {nivel: 3, formas: [circulo, cuadrado, triangulo, rectangulo], circulos: 3}
+    errores:
+      - tipo: confunde-ovalo
+        respuesta: mostrar círculo y óvalo juntos y girar el óvalo
+      - tipo: mete-todas
+        respuesta: pedir que nombre la forma antes de arrastrar
+    mision: mision-de5-circulos
+
+  # --------------------------------------------------------------- DE-6 · arrastrar
+  - id: act-de6-pokemon-patron
+    habilidad: DE-6
+    tema: pokemon
+    mecanica: arrastrar-a-la-caja
+    estado: propuesto
+    objetivo: continuar una serie rojo-azul-rojo-azul arrastrando la pieza que toca
+    voz:
+      instruccion: ¿Qué pokéball viene ahora?
+      ejemplo: Roja, azul, roja... ¿y ahora?
+      refuerzo:
+        - ¡Roja! Has visto el patrón.
+        - Sigues la serie sin ayuda. ¡Muy bien!
+      ayuda: Mira la de antes y la de antes de esa.
+      cierre: Serie terminada. ¡Buen ojo!
+    parametros:
+      imagenes: [pokeball-roja, pokeball-azul]
+      patron: [roja, azul]
+      repeticiones: 3
+      criterio: coloca la pieza del color que toca, no el que le gusta
+    escalones:
+      - {nivel: 1, patron: [roja, azul], visibles: 2}
+      - {nivel: 2, patron: [roja, azul], visibles: 4}
+      - {nivel: 3, patron: [roja, roja, azul], visibles: 4}
+    errores:
+      - tipo: copia-el-ultimo
+        respuesta: tapar la última pieza y señalar la serie completa
+      - tipo: alterna-por-suerte
+        respuesta: repetir el patrón en voz alta con palmadas
+    mision: mision-de6-collar

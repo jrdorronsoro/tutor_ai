@@ -1,0 +1,102 @@
+# Misiones del mundo real (ADR-008)
+# Cada sesión termina con una. `texto_nino` se locuta (≤ 8 palabras);
+# `texto_adulto` es la ficha del panel, no se lee al niño.
+
+version: 1
+misiones:
+
+  - id: mision-de1-futbol
+    habilidad: DE-1
+    tema: futbol
+    texto_nino: Haz una fila con cinco calcetines.
+    texto_adulto: >
+      Pídele que ponga cinco calcetines en fila como jugadores. Que los cuente
+      señalando y que diga cuántos hay al final sin volver a contar.
+    materiales: calcetines
+    duracion_min: 3
+    criterio: cuenta hasta cinco sin saltarse ninguno y dice el total
+    observa: si toca dos veces el mismo o recita sin señalar
+
+  - id: mision-de1-pokeballs
+    habilidad: DE-1
+    tema: pokemon
+    texto_nino: Busca cinco cosas redondas por casa.
+    texto_adulto: >
+      Que encuentre y traiga cinco objetos redondos (tapas, platos, pelotas).
+      Después, que los cuente otra vez al devolverlos a su sitio.
+    materiales: objetos de casa
+    duracion_min: 4
+    criterio: encuentra y cuenta cinco objetos redondos
+    observa: si incluye ovalados y cómo los justifica
+
+  - id: mision-de1-mesa
+    habilidad: DE-1
+    tema: casa
+    texto_nino: Pon cinco tenedores en la mesa.
+    texto_adulto: >
+      Que ponga un tenedor por comensal contando en voz alta. Al terminar,
+      pregúntale cuántos tenedores hay y cuántas personas van a comer.
+    materiales: cubertería
+    duracion_min: 3
+    criterio: un tenedor por persona, contando sin ayuda
+    observa: si reparte de uno en uno o amontona
+
+  - id: mision-de2-huellas
+    habilidad: DE-2
+    tema: dinosaurios
+    texto_nino: Haz cinco huellas y cuéntalas.
+    texto_adulto: >
+      Con plastilina o pintura de dedos, que haga huellas y las cuente. Si va
+      bien, pídele siete u ocho y que diga el total sin volver a contar.
+    materiales: plastilina o pintura
+    duracion_min: 5
+    criterio: cuenta hasta ocho y dice el cardinal sin recuento
+    observa: si pierde la cuenta al pasar de cinco
+
+  - id: mision-de10-capas
+    habilidad: DE-10
+    tema: superheroes
+    texto_nino: Separa la ropa roja y la azul.
+    texto_adulto: >
+      Dos montones: ropa roja y ropa azul. Cuando estén hechos, pídele que
+      señale qué montón tiene más prendas.
+    materiales: ropa
+    duracion_min: 5
+    criterio: clasifica por color sin mezclar y compara los montones
+    observa: si cambia el criterio a mitad (por tipo de prenda)
+
+  - id: mision-de3-galletas
+    habilidad: DE-3
+    tema: casa
+    texto_nino: Reparte cuatro galletas en dos platos.
+    texto_adulto: >
+      Que reparta cuatro galletas entre dos platos y diga cuántas hay en cada
+      uno. Después, retira una y pregúntale dónde hay más.
+    materiales: galletas o fruta troceada
+    duracion_min: 4
+    criterio: reparte y compara; distingue igual y más
+    observa: si compara por tamaño aparente del montón
+
+  - id: mision-de5-circulos
+    habilidad: DE-5
+    tema: dinosaurios
+    texto_nino: Busca tres cosas redondas en la cocina.
+    texto_adulto: >
+      En la cocina, que traiga tres objetos redondos y nombre la forma. Luego
+      pídele uno cuadrado (una caja, una servilleta).
+    materiales: objetos de cocina
+    duracion_min: 4
+    criterio: distingue círculo de cuadrado en objetos reales
+    observa: si llama círculo a cualquier cosa redondeada
+
+  - id: mision-de6-collar
+    habilidad: DE-6
+    tema: pokemon
+    texto_nino: Haz un collar de dos colores.
+    texto_adulto: >
+      Con pasta o cuentas de dos colores, que alterne: rojo, azul, rojo, azul.
+      Que diga en voz alta qué color toca antes de ensartar.
+    materiales: pasta, cuentas o tapones
+    duracion_min: 6
+    criterio: mantiene la alternancia al menos seis piezas
+    observa: si copia el color anterior en vez de la regla

@@ -1,0 +1,153 @@
+# Habilidades observables (ADR-003)
+# Traducción propia del Decreto 36/2022 (Comunidad de Madrid) a términos medibles.
+# `consolidada` es el criterio de ADR-014: dos sesiones distintas, sin ayuda,
+# con actividad diferente y con la misión física cumplida al menos una vez.
+
+version: 1
+edad_referencia: 4.5
+
+habilidades:
+
+  # ------------------------------------------------ Área I · Crecimiento en armonía
+  - id: CA-1
+    nombre: Rutinas y autonomía
+    area: I
+    observable: ordena una secuencia de 3 pasos de una rutina diaria
+    consolidada: lo hace sin ayuda dos días distintos y lo cuenta él
+    prioridad: 3
+
+  - id: CA-2
+    nombre: Emociones y espera
+    area: I
+    observable: nombra contento, triste y enfadado; espera su turno
+    consolidada: nombra las tres en contexto real y espera turno en el juego
+    prioridad: 3
+
+  - id: CA-3
+    nombre: Motricidad fina
+    area: I
+    observable: pinza estable; sigue un camino curvo sin salirse del margen
+    consolidada: traza tres caminos seguidos sin salirse y coge el lápiz con pinza
+    prioridad: 2
+
+  - id: CA-4
+    nombre: Motricidad gruesa
+    area: I
+    observable: salta con los dos pies y se mantiene a la pata coja 2 segundos
+    consolidada: encadena salto y equilibrio en una misión de casa
+    prioridad: 3
+
+  # ------------------------------- Área II · Descubrimiento y exploración del entorno
+  - id: DE-1
+    nombre: Conteo hasta 5
+    area: II
+    observable: cuenta 5 objetos señalando cada uno, sin saltarse ni repetir
+    consolidada: cuenta 5 objetos distintos en dos sesiones, sin ayuda
+    prioridad: 1
+
+  - id: DE-2
+    nombre: Conteo hasta 10
+    area: II
+    observable: cuenta 10 objetos y dice cuántos hay sin volver a contar
+    consolidada: dice el cardinal de un grupo de 7-10 sin contarlo dos veces
+    prioridad: 2
+
+  - id: DE-3
+    nombre: Cardinalidad y comparación
+    area: II
+    observable: ante dos grupos, dice cuál tiene más y cuántos más
+    consolidada: acierta con grupos de hasta 6 y explica por qué
+    prioridad: 1
+
+  - id: DE-4
+    nombre: Cuantificadores y medida
+    area: II
+    observable: usa lleno/vacío, grande/pequeño y largo/corto con criterio
+    consolidada: usa los tres pares correctamente en objetos nuevos
+    prioridad: 2
+
+  - id: DE-5
+    nombre: Formas geométricas
+    area: II
+    observable: reconoce círculo, cuadrado, triángulo y rectángulo en objetos
+    consolidada: señala las cuatro formas en una escena con distractores
+    prioridad: 1
+
+  - id: DE-6
+    nombre: Patrones y series
+    area: II
+    observable: continúa una serie AB y AAB de dos o tres elementos
+    consolidada: continúa una serie AAB de cuatro pasos sin pista
+    prioridad: 1
+
+  - id: DE-7
+    nombre: Nociones espaciales
+    area: II
+    observable: coloca y describe con arriba/abajo, dentro/fuera, delante/detrás
+    consolidada: coloca un objeto según tres órdenes distintas seguidas
+    prioridad: 2
+
+  - id: DE-8
+    nombre: Nociones temporales
+    area: II
+    observable: ordena 3 escenas por antes/después y distingue día/noche
+    consolidada: ordena 3 secuencias cotidianas y justifica el orden
+    prioridad: 2
+
+  - id: DE-9
+    nombre: Entorno natural
+    area: II
+    observable: nombra 6 animales y 3 plantas; asocia estación y ropa
+    consolidada: nombra 8 animales y asocia tres estaciones con su ropa
+    prioridad: 3
+
+  - id: DE-10
+    nombre: Clasificación y color
+    area: II
+    observable: agrupa por un criterio y señala el elemento que no pertenece
+    consolidada: agrupa por dos criterios alternos y acierta el intruso
+    prioridad: 1
+
+  # -------------------------------- Área III · Comunicación y representación
+  - id: CR-1
+    nombre: Vocabulario y expresión
+    area: III
+    observable: describe una imagen con una frase de 5-6 palabras
+    consolidada: describe tres imágenes distintas sin apoyo de pregunta
+    prioridad: 1
+
+  - id: CR-2
+    nombre: Conciencia fonológica
+    area: III
+    observable: cuenta sílabas de palabras de 2-3 y encuentra una rima
+    consolidada: cuenta sílabas de 5 palabras y empareja dos rimas
+    prioridad: 1
+
+  - id: CR-3
+    nombre: Grafomotricidad y nombre
+    area: III
+    observable: traza su nombre con guía y copia 2-3 letras
+    consolidada: escribe su nombre con guía punteada sin salirse
+    prioridad: 2
+
+  - id: CR-4
+    nombre: Expresión plástica
+    area: III
+    observable: usa el color con intención y explica lo que ha dibujado
+    consolidada: dibuja y cuenta una historia de dos frases sobre su dibujo
+    prioridad: 3
+
+  - id: CR-5
+    nombre: Música y ritmo
+    area: III
+    observable: sigue el pulso con palmadas y distingue rápido/lento
+    consolidada: mantiene el pulso 15 segundos y cambia a lento a la orden
+    prioridad: 3
+
+  - id: CR-6
+    nombre: Inglés inicial
+    area: III
+    observable: saluda, nombra 4 colores y cuenta hasta 5 en inglés
+    consolidada: cuenta hasta 5 y nombra cuatro colores sin apoyo
+    prioridad: 3
+    estado: aplazado   # Q-07: se decide tras el piloto

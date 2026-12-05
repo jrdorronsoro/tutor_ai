@@ -14,12 +14,24 @@ de tiempo de pantalla: la mitad del trabajo ocurre fuera de la tablet.
 | [`docs/CURRICULO.md`](docs/CURRICULO.md) | Marco legal, bloques de habilidad y catálogo de actividades |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fases con criterio de cierre verificable |
 | [`docs/ABIERTAS.md`](docs/ABIERTAS.md) | Preguntas pendientes con propuesta para confirmar |
+| [`curriculum/`](curriculum/) | Banco de contenido: esquema, 20 habilidades, 8 actividades y 8 misiones |
+| [`assets/img/manifest.yaml`](assets/img/manifest.yaml) | Imágenes necesarias, con texto hablado y licencia |
 
 ## Regla de registro
 
 Toda decisión de arquitectura vive en `docs/ARQUITECTURA.md`, no en el chat ni en
 la memoria del asistente. La numeración es correlativa y no se reescribe: una
 decisión superada se marca como tal y se añade una nueva que la sustituye.
+
+## Validar el contenido
+
+```bash
+python3 tools/validar_contenido.py
+```
+
+Comprueba instrucciones de más de 8 palabras, negaciones en la ayuda, imágenes
+que no están en el manifiesto, misiones huérfanas, temas repetidos seguidos y
+actividades sin errores previstos. Si falla, no se construye.
 
 ## Principios
 

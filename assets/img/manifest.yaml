@@ -1,0 +1,66 @@
+# Manifiesto de imágenes (ADR-015)
+# Las actividades referencian estos ids, nunca rutas. Si falta un id que una
+# actividad pide, el build falla: mejor un build roto que un hueco gris.
+#
+# licencia: propia | wikimedia-cc | openverse-cc0 | uso-privado
+# alt: lo que dirá el TTS si hay que nombrar la imagen.
+
+version: 1
+carpeta: assets/img
+formato: webp
+lado_max: 800
+
+imagenes:
+
+  # ------------------------------------------------------------------ fútbol
+  balon-rojo:      {tema: futbol, archivo: futbol/balon-rojo.webp, alt: un balón de fútbol rojo, licencia: uso-privado, origen: por definir}
+  balon-azul:      {tema: futbol, archivo: futbol/balon-azul.webp, alt: un balón de fútbol azul, licencia: uso-privado, origen: por definir}
+  balon-verde:     {tema: futbol, archivo: futbol/balon-verde.webp, alt: un balón de fútbol verde, licencia: uso-privado, origen: por definir}
+  balon-blanco:    {tema: futbol, archivo: futbol/balon-blanco.webp, alt: un balón de fútbol blanco, licencia: uso-privado, origen: por definir}
+  guantes-portero: {tema: futbol, archivo: futbol/guantes.webp, alt: unos guantes de portero, licencia: uso-privado, origen: por definir}
+
+  # ------------------------------------------------------------------ pokémon
+  pokeball-1:      {tema: pokemon, archivo: pokemon/pokeball-1.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
+  pokeball-2:      {tema: pokemon, archivo: pokemon/pokeball-2.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
+  pokeball-3:      {tema: pokemon, archivo: pokemon/pokeball-3.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
+  pokeball-4:      {tema: pokemon, archivo: pokemon/pokeball-4.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
+  pokeball-5:      {tema: pokemon, archivo: pokemon/pokeball-5.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
+  pokeball-roja:   {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-azul:   {tema: pokemon, archivo: pokemon/pokeball-azul.webp, alt: una pokéball azul, licencia: uso-privado, origen: por definir}
+
+  # ------------------------------------------------------------------ dinosaurios
+  huella-1:          {tema: dinosaurios, archivo: dino/huella-1.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-2:          {tema: dinosaurios, archivo: dino/huella-2.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-3:          {tema: dinosaurios, archivo: dino/huella-3.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-4:          {tema: dinosaurios, archivo: dino/huella-4.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-5:          {tema: dinosaurios, archivo: dino/huella-5.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-6:          {tema: dinosaurios, archivo: dino/huella-6.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-7:          {tema: dinosaurios, archivo: dino/huella-7.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huella-8:          {tema: dinosaurios, archivo: dino/huella-8.webp, alt: una huella de dinosaurio, licencia: uso-privado, origen: por definir}
+  huevo-circulo-1:   {tema: dinosaurios, archivo: dino/huevo-circulo-1.webp, alt: un huevo redondo, licencia: uso-privado, origen: por definir}
+  huevo-circulo-2:   {tema: dinosaurios, archivo: dino/huevo-circulo-2.webp, alt: un huevo redondo, licencia: uso-privado, origen: por definir}
+  huevo-cuadrado-1:  {tema: dinosaurios, archivo: dino/huevo-cuadrado-1.webp, alt: un huevo cuadrado, licencia: uso-privado, origen: por definir}
+  huevo-triangulo-1: {tema: dinosaurios, archivo: dino/huevo-triangulo-1.webp, alt: un huevo de tres picos, licencia: uso-privado, origen: por definir}
+  nido:              {tema: dinosaurios, archivo: dino/nido.webp, alt: un nido, licencia: uso-privado, origen: por definir}
+
+  # ------------------------------------------------------------------ superhéroes
+  capa-roja-1: {tema: superheroes, archivo: super/capa-roja-1.webp, alt: una capa roja, licencia: uso-privado, origen: por definir}
+  capa-roja-2: {tema: superheroes, archivo: super/capa-roja-2.webp, alt: una capa roja, licencia: uso-privado, origen: por definir}
+  capa-roja-3: {tema: superheroes, archivo: super/capa-roja-3.webp, alt: una capa roja, licencia: uso-privado, origen: por definir}
+  capa-azul-1: {tema: superheroes, archivo: super/capa-azul-1.webp, alt: una capa azul, licencia: uso-privado, origen: por definir}
+  capa-azul-2: {tema: superheroes, archivo: super/capa-azul-2.webp, alt: una capa azul, licencia: uso-privado, origen: por definir}
+  escudo-1:    {tema: superheroes, archivo: super/escudo.webp, alt: un escudo, licencia: uso-privado, origen: por definir}
+
+  # ------------------------------------------------------------------ casa
+  tenedor-1:  {tema: casa, archivo: casa/tenedor-1.webp, alt: un tenedor, licencia: uso-privado, origen: por definir}
+  tenedor-2:  {tema: casa, archivo: casa/tenedor-2.webp, alt: un tenedor, licencia: uso-privado, origen: por definir}
+  tenedor-3:  {tema: casa, archivo: casa/tenedor-3.webp, alt: un tenedor, licencia: uso-privado, origen: por definir}
+  tenedor-4:  {tema: casa, archivo: casa/tenedor-4.webp, alt: un tenedor, licencia: uso-privado, origen: por definir}
+  tenedor-5:  {tema: casa, archivo: casa/tenedor-5.webp, alt: un tenedor, licencia: uso-privado, origen: por definir}
+  galleta-1:  {tema: casa, archivo: casa/galleta-1.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-2:  {tema: casa, archivo: casa/galleta-2.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-3:  {tema: casa, archivo: casa/galleta-3.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-4:  {tema: casa, archivo: casa/galleta-4.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-5:  {tema: casa, archivo: casa/galleta-5.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  plato-azul: {tema: casa, archivo: casa/plato-azul.webp, alt: un plato azul, licencia: uso-privado, origen: por definir}
+  plato-rojo: {tema: casa, archivo: casa/plato-rojo.webp, alt: un plato rojo, licencia: uso-privado, origen: por definir}
