@@ -91,6 +91,9 @@ def crear_bd() -> None:
               clave TEXT PRIMARY KEY, actividad TEXT, habilidad TEXT, tema TEXT,
               nivel INTEGER, json TEXT, origen TEXT, estado TEXT,
               usos INTEGER DEFAULT 0, aciertos INTEGER DEFAULT 0, creado REAL);
+            CREATE TABLE IF NOT EXISTS dichos(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, creado REAL,
+              actividad TEXT, indice INTEGER, texto TEXT);
             """
         )
         for m in cargar_misiones():
@@ -428,10 +431,24 @@ def _panel() -> dict:
         p = f["a"] / f["n"] if f["n"] else 0
         f["estado"] = "consolidada" if p >= 0.8 and f["n"] >= 4 else ("practicando" if f["n"] >= 2 else "explorando")
         f["pct"] = round(100 * p)
-    return {"bloqueado": False, "habilidades": filas, "misiones": misiones,
+    with bd() as c:
+        dichos = [dict(r) for r in c.execute(
+            "SELECT creado, actividad, texto FROM dichos ORDER BY id DESC LIMIT 80")]
+    for d in dichos:
+        d["hora"] = time.strftime("%H:%M:%S", time.localtime(d["creado"] or 0))
+    return {"bloqueado": False, "dichos": dichos, "habilidades": filas, "misiones": misiones,
             "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes(),
             "actividades": cargar_actividades(),
             "variantes": _variantes()}
+
+
+@app.get("/adulto/textos")
+def adulto_textos(request: Request):
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        return plantillas.TemplateResponse(request, "adulto.html", {"bloqueado": True})
+    misiones = {m["id"]: m for m in cargar_misiones()}
+    return plantillas.TemplateResponse(request, "textos.html", {
+        "actividades": cargar_actividades(), "variantes": _variantes(), "misiones": misiones})
 
 
 @app.post("/adulto/reset")
@@ -544,6 +561,21 @@ def _para_voz(texto: str) -> str:
     for r in cargar_pronunciacion():
         texto = texto.replace(r["de"], r["a"])
     return texto
+
+
+@app.post("/api/dicho")
+async def api_dicho(request: Request):
+    """Registra lo que el tutor acaba de decir, para poder leerlo después."""
+    try:
+        datos = await request.json()
+    except Exception:
+        return {"ok": False}
+    texto = (datos.get("texto") or "").strip()[:400]
+    if texto:
+        with bd() as c:
+            c.execute("INSERT INTO dichos(creado, actividad, indice, texto) VALUES(?,?,?,?)",
+                      (time.time(), datos.get("actividad"), datos.get("indice"), texto))
+    return {"ok": True}
 
 
 @app.get("/api/voz")

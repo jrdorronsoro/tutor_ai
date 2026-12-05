@@ -77,6 +77,23 @@
   </section>
 
   <section class="bloque">
+    <h2>Lo que se ha dicho</h2>
+    {% if dichos %}
+      <p class="suave">El guion real de las últimas pantallas, en orden. Si algo no cuadra
+      con lo que se ve, aquí se lee. <a class="enlace" href="/adulto/textos">Guion completo</a>.</p>
+      {% for d in dichos %}
+      <div class="fila">
+        <span class="detalle">{{ d.hora }}</span>
+        <span class="detalle">{{ d.actividad or '' }}</span>
+        <span class="detalle">«{{ d.texto }}»</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="suave">Todavía no se ha dicho nada. <a class="enlace" href="/adulto/textos">Ver el guion completo</a>.</p>
+    {% endif %}
+  </section>
+
+  <section class="bloque">
     <h2>Presupuesto de pantalla</h2>
     <form method="post" action="/adulto/ajustes" class="fila">
       <label>Minutos al día

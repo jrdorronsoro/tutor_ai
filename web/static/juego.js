@@ -1,68 +1,90 @@
-/* Motor de la actividad. Tres modos: contar, filtrar/repartir y patrón.
-   Reglas de casa: nunca se dice «no», nunca se bloquea, siempre hay salida. */
+/* Motor de la actividad.
+ *
+ * Reglas que este archivo hace cumplir, aprendidas a base de fallos reales:
+ *  · Una sola voz, la del servidor, con un único reproductor desbloqueado.
+ *    Crear un Audio por frase hacía que algunas cayeran al TTS del móvil
+ *    (latinoamericano) y otras no sonaran.
+ *  · Todo lo que se dice se registra en /api/dicho para poder leerlo después.
+ *  · Nunca se corrige con un «no»: se ayuda mostrando.
+ *  · Los objetos no aceptan toques hasta que están montados (clase `listo`).
+ *  · Al colocar un objeto se copia solo la imagen, sin clases: el clon de la
+ *    ficha arrastraba la selección y el siguiente toque movía la copia.
+ */
 (() => {
+  'use strict';
+
   const escena = document.querySelector('.escena');
   if (!escena) return;
 
-  const d = escena.dataset;
-  const modo = d.modo;
-  const maximo = parseInt(d.maximo || '3', 10);
-  const items = (d.items || '').split(',').filter(Boolean);
-  const patron = (d.patron || '').split(',').filter(Boolean);
-  const indice = parseInt(d.indice || '0', 10);
-  const inicio = parseFloat(d.inicio || '0') * 1000;
-  const presupuesto = parseInt(d.presupuesto || '720', 10) * 1000;
+  const d = {
+    actividad: escena.dataset.actividad,
+    mecanica: escena.dataset.mecanica,
+    indice: Number(escena.dataset.indice || 0),
+    inicio: Number(escena.dataset.inicio || 0),
+    presupuesto: Number(escena.dataset.presupuesto || 0),
+    maximo: Number(escena.dataset.maximo || 0),
+    total: Number(escena.dataset.total || 0),
+    items: (escena.dataset.items || '').split(',').filter(Boolean),
+    patron: (escena.dataset.patron || '').split(',').filter(Boolean),
+    instruccion: escena.dataset.instruccion || '',
+    ayuda: escena.dataset.ayuda || '',
+    refuerzo: escena.dataset.refuerzo || '¡Muy bien!',
+    cierre: escena.dataset.cierre || '',
+    modo: escena.dataset.modo || 'filtrar',
+    preview: escena.dataset.preview === '1',
+  };
 
-  const PRON = (() => { try { return JSON.parse(d.pronuncia || '[]'); } catch (e) { return []; } })();
-
-  // El TTS dice «pokeballi»: se sustituye solo en el audio, no en pantalla.
-  function paraVoz(texto) {
-    let t = texto || '';
-    PRON.forEach(r => { t = t.split(r.de).join(r.a); });
-    return t;
-  }
-
-  let mudo = false;
-  let ultimoTexto = d.instruccion || '';
-  let empezado = Date.now();
   let terminado = false;
+  let mudo = false;
+  let ultimoTexto = '';
+  let empezado = d.inicio * 1000 || Date.now();
 
-  // ------------------------------------------------------------------ voz --
-  const voces = [];
-  function cargarVoces() {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.getVoices().forEach(v => voces.push(v));
-  }
-  cargarVoces();
-  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = cargarVoces;
-
-  function vozEspanola() {
-    const esES = voces.filter(v => /es[-_]ES/i.test(v.lang));
-    // En Android la de Google es la que mejor entona; si no, cualquiera de España.
-    return esES.find(v => /google/i.test(v.name)) || esES[0] ||
-           voces.find(v => /^es/i.test(v.lang)) || null;
-  }
-
-  // Un solo reproductor para toda la sesión: en Android, crear un Audio nuevo
-  // por frase provoca que algunas no suenen y otras caigan al TTS del sistema
-  // (que puede ser latinoamericano). Con un elemento desbloqueado, siempre suena
-  // la voz del servidor.
+  // ------------------------------------------------------------------ audio --
   const reproductor = new Audio();
   reproductor.preload = 'auto';
   let audioListo = false;
-  let vozServidor = true;          // si el servidor falla dos veces, se deja de intentar
-  let fallos = 0;
+  let vozServidor = true;
+  let fallosSeguidos = 0;
 
   function desbloquearAudio() {
     if (audioListo) return;
-    // Un WAV mudo de 1 muestra basta para tener permiso de reproducción.
+    // Un WAV en silencio basta para que el sistema dé permiso de reproducción.
     reproductor.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
     reproductor.play().then(() => { audioListo = true; }).catch(() => {});
   }
 
+  function vozEspanola() {
+    if (!('speechSynthesis' in window)) return null;
+    const voces = window.speechSynthesis.getVoices() || [];
+    const esES = voces.filter(v => /es[-_]ES/i.test(v.lang));
+    return esES.find(v => /google/i.test(v.name)) || esES[0] || null;
+  }
+
+  function decirNavegador(texto) {
+    const v = vozEspanola();
+    if (!v) return;                       // sin castellano, silencio: mejor que acento ajeno
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.voice = v;
+    u.lang = v.lang;
+    u.rate = 0.9;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  }
+
   function decir(texto) {
-    ultimoTexto = texto || ultimoTexto;
-    if (mudo || !texto) return;
+    if (!texto) return;
+    ultimoTexto = texto;
+    // Se registra aunque esté silenciado: es el guion que revisa el adulto.
+    try {
+      navigator.sendBeacon('/api/dicho', new Blob([JSON.stringify({
+        texto: texto,
+        actividad: d.actividad,
+        indice: d.indice,
+      })], { type: 'application/json' }));
+    } catch (e) { /* sin registro se sigue jugando */ }
+
+    if (mudo) return;
     if (vozServidor) {
       try {
         reproductor.pause();
@@ -70,10 +92,10 @@
         reproductor.currentTime = 0;
         const p = reproductor.play();
         if (p && p.catch) {
-          p.then(() => { fallos = 0; }).catch((err) => {
-            if (err && err.name === 'AbortError') return;   // la hemos cortado nosotros
-            fallos++;
-            if (fallos >= 2) vozServidor = false;           // servidor caído: navegador
+          p.then(() => { fallosSeguidos = 0; }).catch((err) => {
+            if (err && err.name === 'AbortError') return;   // la cortamos nosotros
+            fallosSeguidos += 1;
+            if (fallosSeguidos >= 2) vozServidor = false;
             decirNavegador(texto);
           });
         }
@@ -83,154 +105,139 @@
     decirNavegador(texto);
   }
 
-  function decirNavegador(texto) {
-    const v = vozEspanola();
-    if (!('speechSynthesis' in window) || !v) return;   // sin castellano, silencio
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
-    u.voice = v; u.lang = v.lang; u.rate = 0.9; u.pitch = 1.0;
-    window.speechSynthesis.speak(u);
-  }
-
   // --------------------------------------------------------------- efectos --
   function flash(clase) {
     const f = document.createElement('div');
     f.className = 'flash ' + clase;
     document.body.appendChild(f);
     requestAnimationFrame(() => f.classList.add('activo'));
-    setTimeout(() => { f.remove(); }, 700);
+    setTimeout(() => f.remove(), 700);
   }
+
   function sube(texto) {
     const s = document.createElement('div');
     s.className = 'sube';
     s.textContent = texto;
     document.body.appendChild(s);
-    setTimeout(() => s.remove(), 1200);
+    setTimeout(() => s.remove(), 900);
   }
 
-  // ------------------------------------------------------- control de tiempo --
-  const reloj = document.getElementById('reloj');
-  let avisado = false;
-  setInterval(() => {
-    const restante = presupuesto - (Date.now() - inicio);
-    const min = Math.max(0, Math.ceil(restante / 60000));
-    if (reloj) reloj.textContent = d.preview ? 'vista previa' : min + ' min';
-    if (restante <= 120000 && !avisado && !terminado) {
-      avisado = true;
-      decir('Queda poquito. Una más y jugamos a otra cosa.');
-    }
-    if (restante <= 0 && !terminado) {
-      terminado = true;
-      location.href = '/fin';
-    }
-  }, 1000);
-
-  // ---------------------------------------------------------------- envío --
-  async function enviar(acierto, ayuda) {
+  // ------------------------------------------------------------ progreso ----
+  function enviar(acierto, ayuda) {
     if (terminado) return;
     terminado = true;
-    if (d.preview) {                    // vista previa del adulto: no se guarda
-      setTimeout(() => { location.href = '/adulto'; }, 1400);
-      return;
-    }
     const ms = Date.now() - empezado;
-    try {
-      const r = await fetch('/api/intento', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ indice, acierto, ayuda, ms }),
-      });
-      const datos = await r.json();
-      setTimeout(() => { location.href = datos.siguiente || '/fin'; }, acierto ? 2100 : 1700);
-    } catch (e) {
-      setTimeout(() => { location.href = '/j/' + (indice + 1); }, 1500);
-    }
+    fetch('/api/intento', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ indice: d.indice, acierto: acierto, ayuda: !!ayuda, ms: ms }),
+    })
+      .then(r => r.json())
+      .then(res => {
+        const destino = d.preview ? '/adulto' : (res.siguiente || '/fin');
+        setTimeout(() => { window.location.href = destino; }, acierto ? 1900 : 1500);
+      })
+      .catch(() => { window.location.href = d.preview ? '/adulto' : '/fin'; });
   }
 
   function acierto() {
+    if (terminado) return;
     flash('bien');
-    sube('¡Bien!');
-    decir(d.refuerzo || '¡Muy bien!');
-    enviar(true, ayudaUsada);
+    sube('⭐');
+    decir(d.refuerzo);
+    enviar(true, false);
   }
+
   function ayuda() {
+    if (terminado) return;
     flash('mal');
     decir(d.ayuda || 'Vamos a mirarlo juntos.');
-    ayudaUsada = true;
+    enviar(false, true);
   }
 
-  let ayudaUsada = false;
+  // ------------------------------------------------------------- arrastrar ---
+  function arrastrar(ficha, destinos, alSoltar) {
+    let fantasma = null;
+    let origen = null;
 
-  // ------------------------------------------------------ botones de la barra --
-  document.getElementById('repetir').addEventListener('click', () => decir(ultimoTexto));
-  const btnSilencio = document.getElementById('silencio');
-  btnSilencio.addEventListener('click', () => {
-    mudo = !mudo;
-    btnSilencio.classList.toggle('apagado', mudo);
-    btnSilencio.textContent = mudo ? '🔇' : '🔈';
-    if (mudo && 'speechSynthesis' in window) speechSynthesis.cancel();
-    else decir(ultimoTexto);
-  });
+    ficha.addEventListener('pointerdown', (e) => {
+      if (terminado) return;
+      origen = { x: e.clientX, y: e.clientY };
+      try { ficha.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+    });
 
-  // ------------------------------------------------------------------ modos --
-  if (modo === 'patron') {
-    montarPatron();
-  } else if (modo === 'repartir') {
-    montarRepartir();
-  } else if (d.mecanica === 'contar-y-elegir') {
-    montarElegir();
-  } else if (d.mecanica === 'contar-y-tocar') {
-    montarContar();
-  } else {
-    montarFiltrar();
+    ficha.addEventListener('pointermove', (e) => {
+      if (!origen) return;
+      if (!fantasma && Math.hypot(e.clientX - origen.x, e.clientY - origen.y) > 8) {
+        // Copia flotante: la ficha original se queda para que el tablero no baile.
+        fantasma = ficha.cloneNode(true);
+        fantasma.classList.add('fantasma');
+        document.body.appendChild(fantasma);
+        ficha.style.visibility = 'hidden';
+      }
+      if (fantasma) {
+        fantasma.style.left = (e.clientX - 44) + 'px';
+        fantasma.style.top = (e.clientY - 44) + 'px';
+      }
+    });
+
+    ficha.addEventListener('pointerup', (e) => {
+      if (!origen) return;
+      origen = null;
+      const habia = !!fantasma;
+      if (fantasma) { fantasma.remove(); fantasma = null; }
+      ficha.style.visibility = '';
+      if (!habia) return;                    // ha sido un toque, no un arrastre
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const destino = el && el.closest('[data-destino]');
+      if (destino && destinos.includes(destino)) alSoltar(destino);
+    });
+
+    // Toque sin arrastre: se selecciona y luego se toca el destino.
+    ficha.addEventListener('click', () => {
+      if (terminado) return;
+      document.querySelectorAll('.ficha.sel').forEach(o => {
+        if (o !== ficha) { o.classList.remove('sel'); o.style.outline = ''; }
+      });
+      // Sin locución al seleccionar: el contorno azul ya lo dice y hablar en
+      // cada toque pisa el refuerzo de la jugada anterior.
+      const sel = ficha.classList.toggle('sel');
+      ficha.style.outline = sel ? '4px solid var(--azul)' : '';
+    });
   }
 
-  // A partir de aquí los objetos ya tienen sus manejadores: se pueden tocar.
-  // Antes de este punto un toque no haría nada y el niño insistiría sin saber por qué.
-  escena.classList.add('listo');
-
-  document.addEventListener('pointerdown', desbloquearAudio, { once: true });
-
-  window.addEventListener('pagehide', () => {
-    try { reproductor.pause(); } catch (e) {}
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-  });
-
-  const pantallaInicio = document.getElementById('inicio');
-  // El botón sale solo la primera vez de la sesión: una vez desbloqueado el
-  // audio, las siguientes actividades hablan solas.
-  const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
-  if (pantallaInicio && !desbloqueado) {
-    pantallaInicio.querySelector('button').addEventListener('click', () => {
-      desbloquearAudio();
-      pantallaInicio.classList.add('fuera');
-      setTimeout(() => pantallaInicio.remove(), 250);
-      try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
-      decir(d.instruccion);
-      empezado = Date.now();
-    }, { once: true });
-  } else {
-    if (pantallaInicio) { pantallaInicio.remove(); }
-    decir(d.instruccion);
+  function copiarEn(destino, ficha) {
+    if (!destino.querySelector('.dentro')) {
+      const capa = document.createElement('div');
+      capa.className = 'dentro';
+      destino.appendChild(capa);
+    }
+    // Solo la imagen: copiar la ficha entera metía su clase .sel dentro de la
+    // caja y el siguiente toque agarraba la copia.
+    const img = document.createElement('img');
+    img.src = ficha.querySelector('img').getAttribute('src');
+    img.alt = '';
+    destino.querySelector('.dentro').appendChild(img);
+    ficha.classList.remove('sel');
+    ficha.style.outline = '';
+    ficha.remove();
   }
 
-  // -------------------------------------------------- contar y elegir número --
+  // ----------------------------------------------------------------- modos ---
   function montarElegir() {
     const fichas = [...document.querySelectorAll('.ficha.quieta')];
-    const total = fichas.length;
+    const total = fichas.length || d.maximo;
     const contenedor = document.getElementById('numeros');
 
-    // Tres opciones: la correcta y dos vecinas, sin repetir ni bajar de 1.
     const opciones = new Set([total]);
     let delta = 1;
-    while (opciones.size < 3) {
+    while (opciones.size < 3 && delta < 7) {
       if (total - delta >= 1) opciones.add(total - delta);
       if (opciones.size < 3 && total + delta <= 10) opciones.add(total + delta);
-      delta++;
-      if (delta > 6) break;
+      delta += 1;
     }
-    const barajadas = [...opciones].sort(() => Math.random() - 0.5);
 
-    barajadas.forEach(n => {
+    [...opciones].sort(() => Math.random() - 0.5).forEach(n => {
       const b = document.createElement('button');
       b.textContent = n;
       b.setAttribute('aria-label', n + ' elementos');
@@ -240,17 +247,16 @@
         b.classList.add('mal');
         setTimeout(() => b.classList.remove('mal'), 320);
         ayuda();
-        // Le enseña a contar sin decirle que se ha equivocado.
+        // Se le cuenta señalando, sin decirle que se ha equivocado.
         fichas.forEach((f, i) => setTimeout(() => {
           f.classList.add('destacada');
           decir(String(i + 1));
           setTimeout(() => f.classList.remove('destacada'), 550);
-        }, 900 + i * 650));
+        }, 700 + i * 620));
       });
       contenedor.appendChild(b);
     });
 
-    // Tocar un objeto lo resalta y dice su número: ayuda disponible, no obligatoria.
     fichas.forEach((f, i) => f.addEventListener('click', () => {
       f.classList.add('destacada');
       decir(String(i + 1));
@@ -258,152 +264,43 @@
     }));
   }
 
-  // -------------------------------------------------------------- contar ----
   function montarContar() {
     const fichas = [...document.querySelectorAll('.ficha')];
     const cuenta = document.getElementById('cuenta');
     let contados = 0;
-    let repetido = false;
 
-    fichas.forEach((f, i) => {
+    fichas.forEach(f => {
       f.addEventListener('click', () => {
-        if (terminado) return;
-        if (f.classList.contains('contada')) {
-          repetido = true;
-          ayuda();
-          return;
-        }
-        contados++;
+        if (terminado || f.classList.contains('contada')) return;
         f.classList.add('contada');
-        f.classList.add('toca');
-        setTimeout(() => f.classList.remove('toca'), 140);
-        cuenta.textContent = contados;
-        decir(String(contados) + '.');
-        if (contados === fichas.length) {
-          setTimeout(() => {
-            const bien = contados === maximo && !repetido;
-            if (bien) acierto(); else ayuda();
-          }, 900);
-        }
+        contados += 1;
+        cuenta.textContent = String(contados);
+        decir(String(contados));
+        if (contados === fichas.length) acierto();
       });
-    });
-  }
-
-  // ------------------------------------------------------------- arrastrar ---
-  function arrastrar(ficha, destinos, alSoltar) {
-    let fantasma = null, origen = null;
-
-    const mover = (e) => {
-      if (!fantasma) return;
-      fantasma.style.left = (e.clientX - 44) + 'px';
-      fantasma.style.top = (e.clientY - 44) + 'px';
-    };
-
-    ficha.addEventListener('pointerdown', (e) => {
-      origen = { x: e.clientX, y: e.clientY };
-      ficha.setPointerCapture(e.pointerId);
-    });
-
-    ficha.addEventListener('pointermove', (e) => {
-      if (!origen) return;
-      if (!fantasma && Math.hypot(e.clientX - origen.x, e.clientY - origen.y) > 8) {
-        // Copia flotante: la ficha original se queda en la rejilla para que el
-        // tablero no se reordene mientras se arrastra.
-        fantasma = ficha.cloneNode(true);
-        fantasma.classList.add('fantasma');
-        document.body.appendChild(fantasma);
-        ficha.style.visibility = 'hidden';
-      }
-      mover(e);
-    });
-
-    ficha.addEventListener('pointerup', (e) => {
-      if (!origen) return;
-      origen = null;
-      const había = !!fantasma;
-      if (fantasma) { fantasma.remove(); fantasma = null; }
-      ficha.style.visibility = '';
-      if (!había) return;                       // ha sido un toque, no un arrastre
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const destino = el && el.closest('[data-destino]');
-      if (destino) alSoltar(destino, ficha);
-    });
-
-    // Toque sin arrastre: se selecciona y luego se toca el destino.
-    ficha.addEventListener('click', () => {
-      document.querySelectorAll('.ficha.sel').forEach(o => {
-        if (o !== ficha) { o.classList.remove('sel'); o.style.outline = ''; }
-      });
-      const sel = ficha.classList.toggle('sel');
-      ficha.style.outline = sel ? '4px solid var(--azul)' : '';
-      document.addEventListener('pointerdown', desbloquearAudio, { once: true });
-
-  window.addEventListener('pagehide', () => {
-    try { reproductor.pause(); } catch (e) {}
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-  });
-
-  const pantallaInicio = document.getElementById('inicio');
-  // El botón sale solo la primera vez de la sesión: una vez desbloqueado el
-  // audio, las siguientes actividades hablan solas.
-  const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
-  if (pantallaInicio && !desbloqueado) {
-    pantallaInicio.querySelector('button').addEventListener('click', () => {
-      desbloquearAudio();
-      pantallaInicio.classList.add('fuera');
-      setTimeout(() => pantallaInicio.remove(), 250);
-      try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
-      decir(d.instruccion);
-      empezado = Date.now();
-    }, { once: true });
-  } else {
-    if (pantallaInicio) { pantallaInicio.remove(); }
-    decir(d.instruccion);
-  }
     });
   }
 
   function montarFiltrar() {
     const caja = document.getElementById('caja');
-    const fichas = [...document.querySelectorAll('.ficha')];
-    let dentro = 0;
+    const fichas = [...document.querySelectorAll('.ficha.arrastrable')];
     const objetivo = fichas.filter(f => f.dataset.ok === '1').length;
+    let dentro = 0;
 
+    function colocar(ficha) {
+      if (terminado || !ficha.parentNode) return;
+      if (ficha.dataset.ok !== '1') { ayuda(); return; }
+      copiarEn(caja, ficha);
+      dentro += 1;
+      decir('¡Dentro!');
+      if (dentro === objetivo) setTimeout(acierto, 600);
+    }
+
+    fichas.forEach(f => arrastrar(f, [caja], () => colocar(f)));
     caja.addEventListener('click', () => {
       const sel = document.querySelector('.ficha.sel');
-      if (sel) colocar(sel, caja);
+      if (sel) colocar(sel);
     });
-
-    function colocar(ficha, destino) {
-      const vale = ficha.dataset.ok === '1';
-      if (!destino.querySelector('.dentro')) {
-        const capa = document.createElement('div');
-        capa.className = 'dentro';
-        destino.appendChild(capa);
-      }
-      const quitarSeleccion = () => {
-        ficha.classList.remove('sel');
-        ficha.style.outline = '';
-      };
-      if (vale) {
-        // Se copia solo la imagen: un clon de la ficha arrastraría sus clases
-        // (incluida `.sel`) dentro de la caja y la siguiente pulsación movería
-        // la copia en lugar del objeto real.
-        const img = document.createElement('img');
-        img.src = ficha.querySelector('img').getAttribute('src');
-        img.alt = '';
-        destino.querySelector('.dentro').appendChild(img);
-        quitarSeleccion();
-        ficha.remove();
-        dentro++;
-        decir('¡Dentro!');
-        if (dentro === objetivo) acierto();
-      } else {
-        ayuda();
-        quitarSeleccion();
-      }
-    }
-    fichas.forEach(f => arrastrar(f, [caja], (destino) => colocar(f, destino)));
   }
 
   function montarRepartir() {
@@ -411,41 +308,48 @@
     const fichas = [...document.querySelectorAll('.ficha.arrastrable')];
     let colocadas = 0;
 
+    function colocar(ficha, plato) {
+      if (terminado || !ficha.parentNode) return;
+      copiarEn(plato, ficha);
+      colocadas += 1;
+      decir('¡Una más!');
+      if (colocadas === fichas.length) preguntar();
+    }
+
+    fichas.forEach(f => arrastrar(f, platos, (destino) => colocar(f, destino)));
     platos.forEach(p => p.addEventListener('click', () => {
       const sel = document.querySelector('.ficha.sel');
       if (sel) colocar(sel, p);
     }));
 
-    function colocar(ficha, plato) {
-      if (!plato.querySelector('.dentro')) {
-        const capa = document.createElement('div');
-        capa.className = 'dentro';
-        plato.appendChild(capa);
-      }
-      const img = document.createElement('img');
-      img.src = ficha.querySelector('img').getAttribute('src');
-      img.alt = '';
-      plato.querySelector('.dentro').appendChild(img);
-      ficha.classList.remove('sel');
-      ficha.style.outline = '';
-      ficha.remove();
-      colocadas++;
-      decir(String(colocadas));
-      if (colocadas === fichas.length) preguntar();
-    }
-
-    fichas.forEach(f => arrastrar(f, platos, (destino) => colocar(f, destino)));
-
     function preguntar() {
       setTimeout(() => {
-        decir('Ahora toca el plato con más galletas.');
-        platos.forEach(p => p.classList.add('elegida'));
         const cuenta = p => p.querySelectorAll('.dentro img').length;
-        platos.forEach(p => p.addEventListener('click', () => {
-          const a = cuenta(platos[0]), b = cuenta(platos[1]);
-          const mas = a === b ? null : (a > b ? platos[0] : platos[1]);
-          if (mas === null || p === mas) acierto(); else ayuda();
-        }, { once: true }));
+        if (cuenta(platos[0]) === cuenta(platos[1])) {
+          // Repartir es dejar lo mismo: si ya está, se acabó.
+          decir('Los dos platos tienen lo mismo. ¡Genial!');
+          acierto();
+          return;
+        }
+        // Reparto desigual: no se pregunta «¿cuál tiene más?», se pide arreglarlo.
+        const lleno = cuenta(platos[0]) > cuenta(platos[1]) ? platos[0] : platos[1];
+        const vacio = lleno === platos[0] ? platos[1] : platos[0];
+        platos.forEach(p => p.classList.add('elegida'));
+        decir('Hay más en un plato. Pasa una galleta al otro.');
+        lleno.querySelectorAll('.dentro img').forEach(img => {
+          img.style.pointerEvents = 'auto';
+          img.addEventListener('click', () => {
+            if (terminado) return;
+            vacio.querySelector('.dentro').appendChild(img);
+            img.style.pointerEvents = 'none';
+            if (cuenta(platos[0]) === cuenta(platos[1])) {
+              decir('Los dos platos tienen lo mismo. ¡Genial!');
+              acierto();
+            } else {
+              preguntar();
+            }
+          }, { once: true });
+        });
       }, 1200);
     }
   }
@@ -453,31 +357,100 @@
   function montarPatron() {
     const serie = document.getElementById('serie');
     const opciones = document.getElementById('opciones');
-    const visibles = 4;
-    const secuencia = [];
-    for (let i = 0; i < visibles; i++) secuencia.push(patron[i % patron.length]);
+    const patron = d.patron;
+    if (!patron.length) { montarFiltrar(); return; }
 
-    secuencia.forEach(id => {
+    const visibles = 4;
+    const correcta = patron[visibles % patron.length];
+
+    for (let i = 0; i < visibles; i += 1) {
       const img = document.createElement('img');
-      img.src = '/img/' + id + '.svg';
+      img.src = '/img/' + patron[i % patron.length] + '.svg';
+      img.alt = '';
       serie.appendChild(img);
-    });
+    }
     const hueco = document.createElement('div');
     hueco.className = 'hueco';
+    hueco.innerHTML = '<span>?</span>';
     serie.appendChild(hueco);
 
-    const correcta = patron[visibles % patron.length];
-    const mezcla = [...new Set([correcta, ...patron])].sort(() => Math.random() - 0.5);
+    const candidatas = [...new Set([correcta, ...patron.filter(p => p !== correcta)])].slice(0, 3);
+    candidatas.sort(() => Math.random() - 0.5);
 
-    mezcla.forEach(id => {
+    candidatas.forEach(id => {
       const b = document.createElement('button');
       b.innerHTML = '<img src="/img/' + id + '.svg" alt="">';
       b.addEventListener('click', () => {
         if (terminado) return;
-        if (id === correcta) acierto();
-        else ayuda();
+        if (id === correcta) { acierto(); return; }
+        b.classList.add('mal');
+        setTimeout(() => b.classList.remove('mal'), 320);
+        ayuda();
       });
       opciones.appendChild(b);
     });
   }
+
+  if (d.modo === 'patron') montarPatron();
+  else if (d.modo === 'repartir') montarRepartir();
+  else if (d.mecanica === 'contar-y-elegir') montarElegir();
+  else if (d.mecanica === 'contar-y-tocar') montarContar();
+  else montarFiltrar();
+
+  escena.classList.add('listo');
+  document.addEventListener('pointerdown', desbloquearAudio, { once: true });
+
+  // ------------------------------------------------------------ cabecera ----
+  document.getElementById('repetir').addEventListener('click', () => decir(ultimoTexto || d.instruccion));
+
+  document.getElementById('silencio').addEventListener('click', (e) => {
+    mudo = !mudo;
+    e.currentTarget.textContent = mudo ? '🔇' : '🔈';
+    if (mudo) {
+      try { reproductor.pause(); } catch (err) { /* nada */ }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } else {
+      decir(ultimoTexto || d.instruccion);
+    }
+  });
+
+  const reloj = document.getElementById('reloj');
+  function tic() {
+    if (!reloj) return;
+    if (d.preview) { reloj.textContent = 'vista previa'; return; }
+    const transcurrido = (Date.now() - empezado) / 1000;
+    const quedan = Math.max(0, Math.round((d.presupuesto - transcurrido) / 60));
+    reloj.textContent = quedan + ' min';
+  }
+  tic();
+  setInterval(tic, 20000);
+
+  // --------------------------------------------------------------- arranque --
+  const pantallaInicio = document.getElementById('inicio');
+  const yaDesbloqueado = (() => {
+    try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; }
+  })();
+
+  function hablarInstruccion() {
+    decir(d.instruccion);
+    empezado = Date.now();
+  }
+
+  if (pantallaInicio && !yaDesbloqueado) {
+    pantallaInicio.querySelector('button').addEventListener('click', () => {
+      desbloquearAudio();
+      pantallaInicio.classList.add('fuera');
+      setTimeout(() => pantallaInicio.remove(), 250);
+      try { sessionStorage.setItem('voz-ok', '1'); } catch (e) { /* modo privado */ }
+      hablarInstruccion();
+    }, { once: true });
+  } else {
+    if (pantallaInicio) pantallaInicio.remove();
+    hablarInstruccion();
+  }
+
+  window.addEventListener('pagehide', () => {
+    try { reproductor.pause(); } catch (e) { /* nada */ }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  });
 })();

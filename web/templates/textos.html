@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block cuerpo %}
+<main class="panel">
+  <header class="cabecera">
+    <h1>Guion de las actividades</h1>
+    <a class="enlace" href="/adulto">← Volver al panel</a>
+  </header>
+
+  <p class="suave">Todo lo que el tutor puede decir, por escrito y sin audio. Sirve para
+  revisar si lo que se pide cuadra con lo que se ve en pantalla.</p>
+
+  {% for a in actividades %}
+  <section class="bloque">
+    <h2>{{ a.id }}</h2>
+    <p class="detalle"><strong>{{ a.tema }}</strong> · {{ a.mecanica }} · {{ a.habilidad }}</p>
+    <p class="detalle">Objetivo: {{ a.objetivo }}</p>
+    <ul class="guion">
+      <li><b>Dice:</b> «{{ a.voz.instruccion }}»</li>
+      {% if a.voz.ejemplo %}<li><b>Ejemplo:</b> «{{ a.voz.ejemplo }}»</li>{% endif %}
+      {% for r in a.voz.refuerzo or [] %}<li><b>Refuerzo:</b> «{{ r }}»</li>{% endfor %}
+      <li><b>Ayuda:</b> «{{ a.voz.ayuda }}»</li>
+      <li><b>Cierre:</b> «{{ a.voz.cierre }}»</li>
+      {% if a.mision and misiones.get(a.mision) %}<li><b>Misión:</b> «{{ misiones[a.mision].texto_nino }}» <span class="detalle">({{ misiones[a.mision].materiales }}, {{ misiones[a.mision].duracion_min }} min)</span></li>{% endif %}
+      <li><b>Objetos:</b> {{ (a.parametros.imagenes or [])|join(', ') }}</li>
+    </ul>
+    {% set propias = variantes|selectattr('actividad', 'equalto', a.id)|list %}
+    {% if propias %}
+    <p class="detalle"><b>Variantes propuestas:</b></p>
+    <ul class="guion">
+      {% for v in propias %}<li>[{{ v.estado }}] «{{ v.texto }}»</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

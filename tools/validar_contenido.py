@@ -17,6 +17,8 @@ from pathlib import Path
 import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "web"))
+import lexico  # noqa: E402
 CURRICULO = RAIZ / "curriculum"
 MANIFIESTO = RAIZ / "assets" / "img" / "manifest.yaml"
 
@@ -28,6 +30,23 @@ PALABRAS_MAX = 8
 # tolera una frase larga, pero no un juicio negativo sobre el niño.
 NEGACION = re.compile(r"\b(no|mal|error|incorrecto|equivocado)\b", re.I)
 DESCALIFICACION = re.compile(r"\b(tonto|torpe|castigo|penalizaci\w+)\b", re.I)
+# Cifras escritas: sirven para detectar refuerzos que se quedan clavados en un
+# nivel mientras el escalón cambia la cantidad de objetos.
+CIFRAS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5,
+          "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
+
+
+# «en los dos», «dos platos», «dos veces» no cuentan objetos: son determinantes.
+DETERMINANTES = re.compile(r"(?:\b(?:los|las|en|de|a|con|entre)\s+)?\b(un|una|uno|dos|tres|cuatro|cinco|"
+                           r"seis|siete|ocho|nueve|diez)\s+(?:platos?|mitades?|veces|lados?|partes?|grupos?)\b"
+                           r"|\b(?:los|las|en|de|a|con|entre)\s+(un|una|uno|dos|tres|cuatro|cinco|seis|"
+                           r"siete|ocho|nueve|diez)\b", re.I)
+
+
+def cifras_en(texto: str) -> set[int]:
+    """Cifras que cuentan objetos, no determinantes («en los dos platos»)."""
+    limpio = DETERMINANTES.sub(" ", texto)
+    return {CIFRAS[p] for p in re.findall(r"[\wáéíóúüñ]+", limpio.lower()) if p in CIFRAS}
 
 
 def cargar(ruta: Path) -> dict:
@@ -37,6 +56,10 @@ def cargar(ruta: Path) -> dict:
 
 def palabras(texto: str) -> int:
     return len(re.findall(r"[\wáéíóúüñÁÉÍÓÚÜÑ]+", texto))
+
+
+def activo(act: dict) -> list[dict]:
+    return act.get("escalones") or []
 
 
 def validar() -> list[str]:
@@ -68,6 +91,7 @@ def validar() -> list[str]:
             fallos.append(f"{where} misión inexistente: {act.get('mision')}")
 
         voz = act.get("voz") or {}
+        parametros = act.get("parametros") or {}
         inst = voz.get("instruccion", "")
         if inst and palabras(inst) > PALABRAS_MAX:
             fallos.append(f"{where} instrucción de {palabras(inst)} palabras (máx {PALABRAS_MAX}): «{inst}»")
@@ -91,6 +115,34 @@ def validar() -> list[str]:
         for img in (parametros.get("patron") or []):
             if img not in imagenes:
                 fallos.append(f"{where} patrón con id inexistente: {img}")
+
+        # Un refuerzo con cifra fija miente en cuanto el escalón cambia la cantidad.
+        maximos = {e.get("maximo") or e.get("total") for e in activo(act)}
+        maximos.discard(None)
+        if len(maximos) > 1:
+            for refuerzo in voz.get("refuerzo", []) or []:
+                cifras = cifras_en(refuerzo)
+                if cifras:
+                    fallos.append(f"{where} refuerzo con cifra fija {sorted(cifras)} y escalones con "
+                                  f"cantidades distintas {sorted(maximos)}: «{refuerzo}»")
+
+        # Repartir es dejar lo mismo: el total tiene que ser par y no se pregunta «¿cuál tiene más?».
+        if act.get("parametros", {}).get("destino") == "platos" or "galletas" in ident:
+            for e in activo(act):
+                total = e.get("total")
+                if isinstance(total, int) and total % 2:
+                    fallos.append(f"{where} nivel {e.get('nivel')}: {total} objetos no se pueden "
+                                  f"repartir en dos platos iguales")
+            if re.search(r"cu[aá]l (tiene|hay) m[aá]s", f"{act.get('objetivo','')} {inst}", re.I):
+                fallos.append(f"{where} pregunta «cuál tiene más» en un reparto: "
+                              f"lo que se aprende es a dejar lo mismo")
+
+        # Lo que se nombra tiene que estar en pantalla.
+        for e in activo(act):
+            ids = e.get("imagenes") or parametros.get("imagenes") or []
+            ok, motivo = lexico.coherencia(inst, ids)
+            if not ok:
+                fallos.append(f"{where} {motivo}")
 
         if not act.get("escalones"):
             fallos.append(f"{where} sin escalones: el motor de dominio no puede ajustar dificultad")

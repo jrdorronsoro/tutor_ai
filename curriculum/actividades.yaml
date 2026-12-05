@@ -18,7 +18,7 @@ actividades:
       instruccion: ¿Cuántos balones hay?
       ejemplo: Los cuento con el dedo, uno a uno.
       refuerzo:
-        - ¡Tres balones! Muy bien.
+        - ¡Los has contado todos! Muy bien.
         - Has contado despacio. ¡Genial!
       ayuda: Mira. Uno, dos, tres.
       cierre: Ya están todos. ¡A por otra cosa!
@@ -49,7 +49,7 @@ actividades:
       instruccion: ¿Cuántas pokéballs hay?
       ejemplo: Los cuento con el dedo, uno a uno.
       refuerzo:
-        - ¡Cinco pokéballs! Qué bien.
+        - ¡Las has contado todas! Qué bien.
         - Las has contado todas. ¡Bravo!
       ayuda: Vamos juntos. Uno, dos, tres...
       cierre: Se acabaron las pokéballs. ¡Buen trabajo!
@@ -80,7 +80,7 @@ actividades:
       instruccion: ¿Cuántos tenedores hay?
       ejemplo: Uno para ti, uno para mí. Y ya está.
       refuerzo:
-        - Cinco tenedores. ¡Perfecto!
+        - Los has contado sin prisa. ¡Perfecto!
         - Has contado sin prisa. Muy bien.
       ayuda: Mira mis dedos. Uno, dos, tres...
       cierre: La mesa está lista. ¡Vamos a comer!
@@ -109,8 +109,8 @@ actividades:
       instruccion: ¿Cuántas huellas hay?
       ejemplo: Cada huella, un número.
       refuerzo:
-        - ¡Ocho huellas! Has llegado hasta el final.
-        - Has llegado hasta ocho. ¡Qué bien!
+        - ¡Hasta la última huella! Muy bien.
+        - Has contado hasta el final. ¡Qué bien!
       ayuda: Vamos despacio. Uno, dos, tres...
       cierre: El dinosaurio se ha ido. ¡Hasta mañana!
     parametros:
@@ -165,12 +165,12 @@ actividades:
     tema: casa
     mecanica: arrastrar-a-la-caja
     estado: propuesto
-    objetivo: repartir 4 galletas en dos platos y decir en cuál hay más
+    objetivo: repartir las galletas entre dos platos dejando lo mismo en cada uno
     voz:
-      instruccion: Pon las galletas en dos platos.
+      instruccion: Reparte las galletas en los dos platos.
       ejemplo: Una aquí, otra aquí.
       refuerzo:
-        - Dos y dos. ¡Los platos están iguales!
+        - Queda justo en los dos. ¡Bien repartido!
         - Has repartido con cuidado. Muy bien.
       ayuda: Pon una en cada plato, por turnos.
       cierre: ¡A merendar! Buen trabajo.
@@ -179,9 +179,9 @@ actividades:
       total: 4
       criterio: reparte las cuatro galletas y responde cuál tiene más (o que hay lo mismo)
     escalones:
-      - {nivel: 1, total: 2, pregunta: cuantas-hay}
-      - {nivel: 2, total: 4, pregunta: cual-tiene-mas}
-      - {nivel: 3, total: 5, pregunta: cuantas-mas}
+      - {nivel: 1, total: 2, pregunta: reparto-igual}
+      - {nivel: 2, total: 4, pregunta: reparto-igual}
+      - {nivel: 3, total: 6, pregunta: reparto-igual}
     errores:
       - tipo: amontona-todas
         respuesta: dar una galleta a cada plato alternando, en voz alta
@@ -197,10 +197,10 @@ actividades:
     estado: propuesto
     objetivo: arrastrar a la caja solo los huevos con forma de círculo
     voz:
-      instruccion: Lleva los círculos a la caja.
+      instruccion: Mete en la caja los huevos redondos.
       ejemplo: Esto es un círculo. Redondo.
       refuerzo:
-        - Todos los círculos en la caja. ¡Muy bien!
+        - Todos los redondos en la caja. ¡Muy bien!
         - Te has fijado en la forma. ¡Genial!
       ayuda: Toca el borde. ¿Es redondo por todas partes?
       cierre: La caja está llena. ¡A descansar!

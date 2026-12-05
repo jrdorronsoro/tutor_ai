@@ -253,11 +253,18 @@ def prefetch(actividades: list[dict], escalones: dict, imagenes: dict,
             escalon = act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)]
             tema = act["tema"]
             with conectar() as bd:
-                ya = bd.execute("SELECT COUNT(*) FROM variantes WHERE actividad=? AND tema=? AND nivel=?",
-                                (act["id"], tema, nivel)).fetchone()[0]
-            if ya >= por_actividad:
+                filas = [r[0] for r in bd.execute(
+                    "SELECT json FROM variantes WHERE actividad=? AND tema=? AND nivel=? AND estado!='descartada'",
+                    (act["id"], tema, nivel))]
+            if len(filas) >= por_actividad:
                 return
-            cand = pedir_variante(act, escalon, imagenes, tema, list(evitar))
+            dichas = list(evitar)
+            for crudo in filas:
+                try:
+                    dichas.append(json.loads(crudo).get("instruccion", ""))
+                except Exception:
+                    pass
+            cand = pedir_variante(act, escalon, imagenes, tema, dichas)
             if cand:
                 with conectar() as bd:
                     guardar(bd, act, tema, nivel, cand)
