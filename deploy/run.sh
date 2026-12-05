@@ -2,7 +2,7 @@
 # Construye y levanta el contenedor del tutor. Sin sudo: usa sg docker.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
-ENV_FILE="${ENV_FILE:-/home/hermes/.hermes/tutor.env}"
+ENV_FILE="${ENV_FILE:-/home/hermes/servicios/tutor_ai/tutor.env}"
 NOMBRE="${NOMBRE:-tutor-ai}"
 PUERTO="${PUERTO:-8032}"
 
@@ -14,7 +14,7 @@ sg docker -c "docker run -d --name $NOMBRE --restart unless-stopped \
   -p 127.0.0.1:$PUERTO:8000 \
   --env-file '$ENV_FILE' \
   -v tutor-datos:/data \
-  -v /home/hermes/.hermes/voces:/app/voces:ro \
+  -v tutor-voz:/app/voces:ro \
   --memory 384m --cpus 0.4 --pids-limit 128 \
   --security-opt no-new-privileges:true --cap-drop ALL \
   tutor-ai:latest" >/dev/null

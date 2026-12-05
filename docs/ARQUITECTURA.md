@@ -561,8 +561,9 @@ audio pregrabado «antes del piloto»; la prueba ha adelantado el plazo.
   (instrucciones, refuerzos, ayudas, misiones y los números).
 - La tabla `curriculum/pronunciacion.yaml` se aplica **antes** de sintetizar, en
   el servidor, así que todos los clientes dicen lo mismo.
-- El modelo (61 MB) **no va en el repo**: vive en `/home/hermes/.hermes/voces` y
-  se monta en solo lectura. `deploy/bajar_voz.sh` lo descarga una vez.
+- El modelo (61 MB) **no va en el repo**: vive en el volumen Docker `tutor-voz`,
+  montado en solo lectura. `deploy/instalar_voz.sh` lo descarga una vez. Así el
+  servicio no depende del home del asistente.
 - El navegador queda solo como último recurso y **únicamente** con voz `es-ES`;
   si no la hay, no se habla: mejor silencio que acento equivocado.
 

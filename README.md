@@ -41,3 +41,17 @@ actividades sin errores previstos. Si falla, no se construye.
 4. **Nada de leer para jugar.** El niño de 4 años no lee: voz, imagen y gesto.
 5. **Sin enganche.** Ni recompensas variables, ni rachas, ni «un nivel más».
 6. **Datos mínimos.** Alias, sin voz grabada, todo en el servidor de casa.
+
+## Desplegar
+
+```bash
+./deploy/instalar_voz.sh    # una vez: voz castellana en el volumen tutor-voz
+./deploy/run.sh             # construye y levanta en 127.0.0.1:8032
+sudo bash deploy/publicar.sh   # nginx + TLS en tutor.jrdorronsoro.com
+```
+
+Contraseña y PIN: `/home/hermes/servicios/tutor_ai/tutor.env` (0600),
+fuera del directorio del asistente a propósito.
+
+El servicio no ejecuta Hermes: es un contenedor propio (`tutor-ai`) con su
+imagen, su volumen de datos (`tutor-datos`) y el de voz (`tutor-voz`).
