@@ -24,6 +24,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+try:
+    from .lexico import coherencia, nombres_para
+except ImportError:
+    from lexico import coherencia, nombres_para
+
 NAN_URL = os.environ.get("TUTOR_LLM_URL", "https://api.nan.builders/v1/chat/completions")
 NAN_KEY = os.environ.get("TUTOR_LLM_KEY", "")
 MODELO = os.environ.get("TUTOR_MODELO", "qwen4-35b-a3b")
@@ -107,7 +112,9 @@ def validar(candidata: dict, act: dict, escalon: dict, imagenes: dict) -> tuple[
     # sistema pone las de la plantilla. La pedagogía está en el texto.
     if candidata.get("imagenes") is not None:
         ids = candidata["imagenes"]
-        if not isinstance(ids, list) or any(i not in imagenes for i in ids):
+        if not imagenes:
+            candidata.pop("imagenes", None)
+        elif not isinstance(ids, list) or any(i not in imagenes for i in ids):
             candidata.pop("imagenes", None)
         elif not (2 <= len(ids) <= 6):
             candidata.pop("imagenes", None)
@@ -119,6 +126,12 @@ def validar(candidata: dict, act: dict, escalon: dict, imagenes: dict) -> tuple[
 
     if inst.lower().strip() == str(act["voz"]["instruccion"]).lower().strip():
         return False, "repite la instrucción original"
+
+    # Lo que se nombra tiene que existir en la pantalla: nada de «cucharas» con tenedores.
+    ids_pantalla = candidata.get("imagenes") or escalon.get("imagenes") or act["parametros"].get("imagenes") or []
+    ok_obj, motivo_obj = coherencia(f"{inst} {candidata.get('ayuda','')}", ids_pantalla)
+    if not ok_obj:
+        return False, motivo_obj
 
     # La orden tiene que encajar con lo que se hace con el dedo: si dice
     # «arrastra» pero se toca un número, el niño (y el adulto) se desconciertan.
@@ -152,7 +165,8 @@ def pedir_variante(act: dict, escalon: dict, imagenes: dict, tema: str,
         "mecanica": act["mecanica"], "ejemplo": act["voz"]["instruccion"],
         "ids_permitidos": permitidas,
     }
-    mensajes = [{"role": "system", "content": SISTEMA},
+    objetos = nombres_para(permitidas)
+    mensajes = [{"role": "system", "content": SISTEMA + f"\nEn esta pantalla solo hay: {objetos}. Nombra únicamente esos objetos."},
                 {"role": "user", "content": json.dumps(
                     {"plantilla": plantilla, "evitar": evitar[-4:]}, ensure_ascii=False)}]
     modelos = [MODELO] + ([MODELO_RESERVA] if MODELO_RESERVA != MODELO else [])
@@ -196,18 +210,31 @@ def guardar(bd: sqlite3.Connection, act: dict, tema: str, nivel: int,
                 json.dumps(candidata, ensure_ascii=False), origen, "propuesta", time.time()))
 
 
-def elegir(bd: sqlite3.Connection, act: dict, tema: str, nivel: int) -> dict | None:
-    fila = bd.execute(
+def elegir(bd: sqlite3.Connection, act: dict, tema: str, nivel: int,
+           escalon: dict | None = None, imagenes: dict | None = None) -> dict | None:
+    """Devuelve una variante solo si sigue cumpliendo las reglas de hoy.
+
+    Las reglas cambian; lo guardado ayer puede ser hoy incoherente (pasó con
+    «¿Cuántas cucharas?» sobre tenedores). Se revalida al leer, no solo al crear.
+    """
+    escalon = escalon or act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)]
+    filas = bd.execute(
         "SELECT * FROM variantes WHERE actividad=? AND tema=? AND nivel=? AND estado!='descartada' "
-        "ORDER BY usos ASC, creado ASC LIMIT 1", (act["id"], tema, nivel)).fetchone()
-    if not fila:
-        return None
-    bd.execute("UPDATE variantes SET usos=usos+1 WHERE clave=?", (fila["clave"],))
-    return json.loads(fila["json"])
+        "ORDER BY usos ASC, creado ASC LIMIT 5", (act["id"], tema, nivel)).fetchall()
+    for fila in filas:
+        cand = json.loads(fila["json"])
+        ok, motivo = validar(cand, act, escalon, imagenes or {})
+        if not ok:
+            print(f"[variante] retirada al leer ({motivo}): {str(cand.get('instruccion'))[:50]}")
+            bd.execute("UPDATE variantes SET estado='descartada' WHERE clave=?", (fila["clave"],))
+            continue
+        bd.execute("UPDATE variantes SET usos=usos+1 WHERE clave=?", (fila["clave"],))
+        return cand
+    return None
 
 
 def prefetch(actividades: list[dict], escalones: dict, imagenes: dict,
-             evitar: list[str], por_actividad: int = 1) -> None:
+             evitar: list[str], por_actividad: int = 2) -> None:
     """Genera en segundo plano; no bloquea la sesión."""
     if not disponible():
         return
@@ -234,6 +261,16 @@ def prefetch(actividades: list[dict], escalones: dict, imagenes: dict,
             if cand:
                 with conectar() as bd:
                     guardar(bd, act, tema, nivel, cand)
+                # el audio se deja listo: la variante no debe esperar a Piper
+                try:
+                    try:
+                        from . import voz as tts
+                    except ImportError:
+                        import voz as tts
+                    for frase in [cand["instruccion"], cand["ayuda"], cand["cierre"], *cand.get("refuerzo", [])]:
+                        tts.hablar(frase)
+                except Exception:
+                    pass
 
         # tres a la vez: el modelo tarda, pero no bloquea la sesión
         with ThreadPoolExecutor(max_workers=3) as ex:

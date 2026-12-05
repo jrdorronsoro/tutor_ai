@@ -43,28 +43,52 @@
            voces.find(v => /^es/i.test(v.lang)) || null;
   }
 
-  let audioActual = null;
+  // Un solo reproductor para toda la sesión: en Android, crear un Audio nuevo
+  // por frase provoca que algunas no suenen y otras caigan al TTS del sistema
+  // (que puede ser latinoamericano). Con un elemento desbloqueado, siempre suena
+  // la voz del servidor.
+  const reproductor = new Audio();
+  reproductor.preload = 'auto';
+  let audioListo = false;
+  let vozServidor = true;          // si el servidor falla dos veces, se deja de intentar
+  let fallos = 0;
 
-  // Voz del servidor (Piper, castellano). Si falla, se cae al navegador.
-  async function decir(texto) {
+  function desbloquearAudio() {
+    if (audioListo) return;
+    // Un WAV mudo de 1 muestra basta para tener permiso de reproducción.
+    reproductor.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+    reproductor.play().then(() => { audioListo = true; }).catch(() => {});
+  }
+
+  function decir(texto) {
     ultimoTexto = texto || ultimoTexto;
     if (mudo || !texto) return;
-    try {
-      if (audioActual) { audioActual.pause(); audioActual = null; }
-      const a = new Audio('/api/voz?t=' + encodeURIComponent(texto));
-      audioActual = a;
-      await a.play();
-      return;
-    } catch (e) {
-      /* sin servidor de voz o sin permiso aún: se intenta con el navegador */
+    if (vozServidor) {
+      try {
+        reproductor.pause();
+        reproductor.src = '/api/voz?t=' + encodeURIComponent(texto);
+        reproductor.currentTime = 0;
+        const p = reproductor.play();
+        if (p && p.catch) {
+          p.then(() => { fallos = 0; }).catch((err) => {
+            if (err && err.name === 'AbortError') return;   // la hemos cortado nosotros
+            fallos++;
+            if (fallos >= 2) vozServidor = false;           // servidor caído: navegador
+            decirNavegador(texto);
+          });
+        }
+        return;
+      } catch (e) { /* sigue abajo */ }
     }
+    decirNavegador(texto);
+  }
+
+  function decirNavegador(texto) {
     const v = vozEspanola();
-    if (!('speechSynthesis' in window) || !v) return;   // sin castellano, no se habla
+    if (!('speechSynthesis' in window) || !v) return;   // sin castellano, silencio
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texto);
-    u.voice = v;
-    u.lang = v.lang;
-    u.rate = 0.9; u.pitch = 1.0;
+    u.voice = v; u.lang = v.lang; u.rate = 0.9; u.pitch = 1.0;
     window.speechSynthesis.speak(u);
   }
 
@@ -160,8 +184,14 @@
     montarFiltrar();
   }
 
+  // A partir de aquí los objetos ya tienen sus manejadores: se pueden tocar.
+  // Antes de este punto un toque no haría nada y el niño insistiría sin saber por qué.
+  escena.classList.add('listo');
+
+  document.addEventListener('pointerdown', desbloquearAudio, { once: true });
+
   window.addEventListener('pagehide', () => {
-    if (audioActual) audioActual.pause();
+    try { reproductor.pause(); } catch (e) {}
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   });
 
@@ -171,6 +201,7 @@
   const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
   if (pantallaInicio && !desbloqueado) {
     pantallaInicio.querySelector('button').addEventListener('click', () => {
+      desbloquearAudio();
       pantallaInicio.classList.add('fuera');
       setTimeout(() => pantallaInicio.remove(), 250);
       try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
@@ -305,8 +336,10 @@
       });
       const sel = ficha.classList.toggle('sel');
       ficha.style.outline = sel ? '4px solid var(--azul)' : '';
-      window.addEventListener('pagehide', () => {
-    if (audioActual) audioActual.pause();
+      document.addEventListener('pointerdown', desbloquearAudio, { once: true });
+
+  window.addEventListener('pagehide', () => {
+    try { reproductor.pause(); } catch (e) {}
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   });
 
@@ -316,6 +349,7 @@
   const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
   if (pantallaInicio && !desbloqueado) {
     pantallaInicio.querySelector('button').addEventListener('click', () => {
+      desbloquearAudio();
       pantallaInicio.classList.add('fuera');
       setTimeout(() => pantallaInicio.remove(), 250);
       try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
@@ -347,16 +381,26 @@
         capa.className = 'dentro';
         destino.appendChild(capa);
       }
-      if (vale) {
-        destino.querySelector('.dentro').appendChild(ficha.cloneNode(true));
-        ficha.remove();
+      const quitarSeleccion = () => {
         ficha.classList.remove('sel');
+        ficha.style.outline = '';
+      };
+      if (vale) {
+        // Se copia solo la imagen: un clon de la ficha arrastraría sus clases
+        // (incluida `.sel`) dentro de la caja y la siguiente pulsación movería
+        // la copia en lugar del objeto real.
+        const img = document.createElement('img');
+        img.src = ficha.querySelector('img').getAttribute('src');
+        img.alt = '';
+        destino.querySelector('.dentro').appendChild(img);
+        quitarSeleccion();
+        ficha.remove();
         dentro++;
         decir('¡Dentro!');
         if (dentro === objetivo) acierto();
       } else {
         ayuda();
-        ficha.classList.remove('sel');
+        quitarSeleccion();
       }
     }
     fichas.forEach(f => arrastrar(f, [caja], (destino) => colocar(f, destino)));
@@ -378,7 +422,12 @@
         capa.className = 'dentro';
         plato.appendChild(capa);
       }
-      plato.querySelector('.dentro').appendChild(ficha.cloneNode(true));
+      const img = document.createElement('img');
+      img.src = ficha.querySelector('img').getAttribute('src');
+      img.alt = '';
+      plato.querySelector('.dentro').appendChild(img);
+      ficha.classList.remove('sel');
+      ficha.style.outline = '';
       ficha.remove();
       colocadas++;
       decir(String(colocadas));

@@ -183,16 +183,14 @@ def elegir_plan() -> list[dict]:
     tema_previo = None
     candidatas = sorted(acts, key=valor, reverse=True)
     while len(elegidas) < ACTIVIDADES_POR_SESION and candidatas:
-        for a in list(candidatas):
-            if a["tema"] != tema_previo:
-                elegidas.append(a)
-                tema_previo = a["tema"]
-                candidatas.remove(a)
-                break
-        else:                          # no quedan temas distintos: se permite repetir
-            a = candidatas.pop(0)
-            elegidas.append(a)
-            tema_previo = a["tema"]
+        # primera con tema distinto al anterior…
+        elegida = next((a for a in candidatas if a["tema"] != tema_previo), None)
+        # …y si no queda, la primera que no se haya usado ya en esta sesión
+        if elegida is None:
+            elegida = candidatas[0]
+        elegidas.append(elegida)
+        candidatas.remove(elegida)      # nunca la misma actividad dos veces
+        tema_previo = elegida["tema"]
     return elegidas
 
 
@@ -239,7 +237,7 @@ def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: 
     # Variante generada (ADR-019). Si no hay o no cuadra, se juega la original.
     try:
         with bd() as c:
-            var = compositor.elegir(c, act, act["tema"], nivel)
+            var = compositor.elegir(c, act, act["tema"], nivel, escalon, cargar_imagenes())
         if var:
             act = dict(act)
             act["voz"] = {**act["voz"], **{k: var[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre")}}

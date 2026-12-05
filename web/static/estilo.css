@@ -188,3 +188,9 @@ body.adulto{background:var(--papel)}
   padding:9px 12px;border-radius:0 10px 10px 0;font-size:14px;margin:0 0 10px}
 .boton.sec{background:transparent;color:var(--tinta);border:2px solid var(--linea);box-shadow:none}
 .boton.sec:active{transform:translateY(1px);box-shadow:none}
+
+/* Antes de que el guion esté montado, los objetos no responden: mejor un toque
+   ignorado que un toque que parece no hacer nada. */
+.escena:not(.listo) .ficha,
+.escena:not(.listo) .plato,
+.escena:not(.listo) .numeros { pointer-events: none; }

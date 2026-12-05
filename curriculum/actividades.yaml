@@ -195,18 +195,18 @@ actividades:
     tema: dinosaurios
     mecanica: arrastrar-a-la-caja
     estado: propuesto
-    objetivo: arrastrar al nido solo los huevos con forma de círculo
+    objetivo: arrastrar a la caja solo los huevos con forma de círculo
     voz:
-      instruccion: Lleva los círculos al nido.
+      instruccion: Lleva los círculos a la caja.
       ejemplo: Esto es un círculo. Redondo.
       refuerzo:
-        - Todos los círculos en el nido. ¡Muy bien!
+        - Todos los círculos en la caja. ¡Muy bien!
         - Te has fijado en la forma. ¡Genial!
       ayuda: Toca el borde. ¿Es redondo por todas partes?
-      cierre: El nido está lleno. ¡A descansar!
+      cierre: La caja está llena. ¡A descansar!
     parametros:
-      imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1, huevo-triangulo-1, nido]
-      criterio: los círculos dentro; cuadrado y triángulo fuera
+      imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1, huevo-triangulo-1]
+      criterio: los círculos dentro de la caja; cuadrado y triángulo fuera
     escalones:
       - {nivel: 1, formas: [circulo, cuadrado], circulos: 2}
       - {nivel: 2, formas: [circulo, cuadrado, triangulo], circulos: 2}
