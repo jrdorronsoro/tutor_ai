@@ -250,6 +250,24 @@ def portada(request: Request):
     return RedirectResponse(f"/j/{fila['pos']}", status_code=303)
 
 
+@app.get("/ver/{ident}", response_class=HTMLResponse)
+def ver(request: Request, ident: str):
+    """Vista previa de una actividad, para que el adulto la revise sin jugar."""
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        return RedirectResponse("/adulto", status_code=303)
+    act = next((a for a in cargar_actividades() if a["id"] == ident), None)
+    if act is None:
+        raise HTTPException(404)
+    act = dict(act)
+    act["_nivel"] = 1
+    escalon = act["escalones"][0]
+    total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
+    return plantillas.TemplateResponse(request, "juego.html", {
+        "actividad": act, "escalon": escalon, "indice": 0,
+        "total_actividades": 1, "presupuesto": 3600,
+        "inicio": time.time(), "mensaje": "", "total_items": total, "preview": True})
+
+
 @app.get("/j/{indice}", response_class=HTMLResponse)
 def jugar(request: Request, indice: int):
     fila = _exige(request)
@@ -335,7 +353,8 @@ def _panel() -> dict:
         f["estado"] = "consolidada" if p >= 0.8 and f["n"] >= 4 else ("practicando" if f["n"] >= 2 else "explorando")
         f["pct"] = round(100 * p)
     return {"bloqueado": False, "habilidades": filas, "misiones": misiones,
-            "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes()}
+            "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes(),
+            "actividades": cargar_actividades()}
 
 
 @app.post("/adulto/ajustes")

@@ -81,6 +81,10 @@
   async function enviar(acierto, ayuda) {
     if (terminado) return;
     terminado = true;
+    if (d.preview) {                    // vista previa del adulto: no se guarda
+      setTimeout(() => { location.href = '/adulto'; }, 1400);
+      return;
+    }
     const ms = Date.now() - empezado;
     try {
       const r = await fetch('/api/intento', {

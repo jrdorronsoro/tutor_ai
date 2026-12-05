@@ -27,7 +27,8 @@
       data-ayuda="{{ actividad.voz.ayuda }}"
       data-refuerzo="{{ (actividad.voz.refuerzo or [''])[0] }}"
       data-cierre="{{ actividad.voz.cierre }}"
-      data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}">
+      data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}"
+      data-preview="{{ '1' if preview is defined and preview else '' }}">
 
   <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
 

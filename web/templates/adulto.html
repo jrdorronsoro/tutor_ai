@@ -44,6 +44,15 @@
   </section>
 
   <section class="bloque">
+    <h2>Ver actividades</h2>
+    <p class="suave">Vista previa sin guardar nada.</p>
+    {% for act in actividades %}
+      <div class="fila"><span class="hab"><a href="/ver/{{ act.id }}">{{ act.id }}</a></span>
+      <span class="detalle">{{ act.tema }} · {{ act.mecanica }}</span></div>
+    {% endfor %}
+  </section>
+
+  <section class="bloque">
     <h2>Presupuesto de pantalla</h2>
     <form method="post" action="/adulto/ajustes" class="fila">
       <label>Minutos al día
