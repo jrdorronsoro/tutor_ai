@@ -175,3 +175,11 @@ body.adulto{background:var(--papel)}
 @media (orientation:landscape) and (max-height:520px){
   .numeros button{font-size:clamp(30px,7vh,52px);aspect-ratio:auto;height:64px}
 }
+
+/* arranque: el primer toque desbloquea el sonido (los navegadores lo exigen) */
+.inicio{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+  background:rgba(255,247,236,.92);backdrop-filter:blur(3px);transition:opacity .22s}
+.inicio.fuera{opacity:0;pointer-events:none}
+.inicio button{width:min(46vw,190px);aspect-ratio:1;border-radius:50%;background:var(--naranja);
+  color:#fff;font-size:64px;display:grid;place-items:center;box-shadow:0 10px 0 var(--naranja-osc)}
+.inicio button:active{transform:translateY(3px);box-shadow:0 6px 0 var(--naranja-osc)}

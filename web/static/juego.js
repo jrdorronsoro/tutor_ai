@@ -43,17 +43,28 @@
            voces.find(v => /^es/i.test(v.lang)) || null;
   }
 
-  function decir(texto) {
+  let audioActual = null;
+
+  // Voz del servidor (Piper, castellano). Si falla, se cae al navegador.
+  async function decir(texto) {
     ultimoTexto = texto || ultimoTexto;
-    if (mudo || !('speechSynthesis' in window) || !texto) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(paraVoz(texto));
+    if (mudo || !texto) return;
+    try {
+      if (audioActual) { audioActual.pause(); audioActual = null; }
+      const a = new Audio('/api/voz?t=' + encodeURIComponent(texto));
+      audioActual = a;
+      await a.play();
+      return;
+    } catch (e) {
+      /* sin servidor de voz o sin permiso aún: se intenta con el navegador */
+    }
     const v = vozEspanola();
-    if (v) u.voice = v;
-    u.lang = v ? v.lang : 'es-ES';
-    u.rate = 0.68;      // despacio: a 0,82 todavía atropellaba
-    u.pitch = 1.0;
-    u.volume = 1;
+    if (!('speechSynthesis' in window) || !v) return;   // sin castellano, no se habla
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.voice = v;
+    u.lang = v.lang;
+    u.rate = 0.9; u.pitch = 1.0;
     window.speechSynthesis.speak(u);
   }
 
@@ -79,7 +90,7 @@
   setInterval(() => {
     const restante = presupuesto - (Date.now() - inicio);
     const min = Math.max(0, Math.ceil(restante / 60000));
-    if (reloj) reloj.textContent = min + ' min';
+    if (reloj) reloj.textContent = d.preview ? 'vista previa' : min + ' min';
     if (restante <= 120000 && !avisado && !terminado) {
       avisado = true;
       decir('Queda poquito. Una más y jugamos a otra cosa.');
@@ -150,10 +161,26 @@
   }
 
   window.addEventListener('pagehide', () => {
+    if (audioActual) audioActual.pause();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   });
 
-  decir(d.instruccion);
+  const pantallaInicio = document.getElementById('inicio');
+  // El botón sale solo la primera vez de la sesión: una vez desbloqueado el
+  // audio, las siguientes actividades hablan solas.
+  const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
+  if (pantallaInicio && !desbloqueado) {
+    pantallaInicio.querySelector('button').addEventListener('click', () => {
+      pantallaInicio.classList.add('fuera');
+      setTimeout(() => pantallaInicio.remove(), 250);
+      try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
+      decir(d.instruccion);
+      empezado = Date.now();
+    }, { once: true });
+  } else {
+    if (pantallaInicio) { pantallaInicio.remove(); }
+    decir(d.instruccion);
+  }
 
   // -------------------------------------------------- contar y elegir número --
   function montarElegir() {
@@ -279,10 +306,26 @@
       const sel = ficha.classList.toggle('sel');
       ficha.style.outline = sel ? '4px solid var(--azul)' : '';
       window.addEventListener('pagehide', () => {
+    if (audioActual) audioActual.pause();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   });
 
-  decir(d.instruccion);
+  const pantallaInicio = document.getElementById('inicio');
+  // El botón sale solo la primera vez de la sesión: una vez desbloqueado el
+  // audio, las siguientes actividades hablan solas.
+  const desbloqueado = (() => { try { return sessionStorage.getItem('voz-ok') === '1'; } catch (e) { return false; } })();
+  if (pantallaInicio && !desbloqueado) {
+    pantallaInicio.querySelector('button').addEventListener('click', () => {
+      pantallaInicio.classList.add('fuera');
+      setTimeout(() => pantallaInicio.remove(), 250);
+      try { sessionStorage.setItem('voz-ok', '1'); } catch (e) {}
+      decir(d.instruccion);
+      empezado = Date.now();
+    }, { once: true });
+  } else {
+    if (pantallaInicio) { pantallaInicio.remove(); }
+    decir(d.instruccion);
+  }
     });
   }
 

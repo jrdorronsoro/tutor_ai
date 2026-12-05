@@ -14,6 +14,7 @@ sg docker -c "docker run -d --name $NOMBRE --restart unless-stopped \
   -p 127.0.0.1:$PUERTO:8000 \
   --env-file '$ENV_FILE' \
   -v tutor-datos:/data \
+  -v /home/hermes/.hermes/voces:/app/voces:ro \
   --memory 384m --cpus 0.4 --pids-limit 128 \
   --security-opt no-new-privileges:true --cap-drop ALL \
   tutor-ai:latest" >/dev/null

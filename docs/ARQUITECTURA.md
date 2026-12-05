@@ -24,7 +24,8 @@ límite de pantalla que no se negocia.
 | [014](#adr-014--evaluación-por-evidencia-sin-notas) | Evaluación por evidencia, sin notas | Aceptada | 2026-12-05 |
 | [015](#adr-015--imágenes-reales-empaquetadas-y-sin-llamadas-externas) | Imágenes reales empaquetadas, sin llamadas externas | Aceptada | 2026-12-05 |
 | [016](#adr-016--temas-por-interés-con-rotación-forzada) | Temas por interés, con rotación forzada | Aceptada | 2026-12-05 |
-| [017](#adr-017--voz-del-navegador-en-la-fase-1-desviación-con-salida) | Voz del navegador en la fase 1 (desviación con salida) | Aceptada | 2026-12-05 |
+| [017](#adr-017--voz-del-navegador-en-la-fase-1-desviación-con-salida) | Voz del navegador en la fase 1 (desviación con salida) | Sustituida por 018 | 2026-12-05 |
+| [018](#adr-018--voz-castellana-sintetizada-en-el-servidor) | Voz castellana sintetizada en el servidor | Aceptada | 2026-12-05 |
 
 ---
 
@@ -542,6 +543,37 @@ voces. Sirve para validar la experiencia, no para el piloto.
 **Alternativas descartadas.** Grabar la voz de un adulto de la casa: cálida, pero
 atada a una sola persona y a un micrófono. Servicio TTS en la nube para todo:
 latencia y dependencia de red en una app que debe funcionar en casa.
+
+---
+
+## ADR-018 — Voz castellana sintetizada en el servidor
+
+**Contexto.** La primera prueba en la tablet dejó claro que la voz del navegador
+no sirve: solo traía voces latinoamericanas, y decía «pokeballi». ADR-017 pedía
+audio pregrabado «antes del piloto»; la prueba ha adelantado el plazo.
+
+**Decisión.** La voz la sintetiza el servidor con **Piper**, modelo
+`es_ES-davefx-medium` (castellano), a ritmo 1,12 (más lento que el natural).
+
+- Endpoint `GET /api/voz?t=…` devuelve el WAV de la frase; se genera la primera
+  vez y queda cacheado en `/data/voz` por hash del texto.
+- Al arrancar se precalientan en segundo plano todas las frases fijas del banco
+  (instrucciones, refuerzos, ayudas, misiones y los números).
+- La tabla `curriculum/pronunciacion.yaml` se aplica **antes** de sintetizar, en
+  el servidor, así que todos los clientes dicen lo mismo.
+- El modelo (61 MB) **no va en el repo**: vive en `/home/hermes/.hermes/voces` y
+  se monta en solo lectura. `deploy/bajar_voz.sh` lo descarga una vez.
+- El navegador queda solo como último recurso y **únicamente** con voz `es-ES`;
+  si no la hay, no se habla: mejor silencio que acento equivocado.
+
+**Consecuencias.** Se acaba el problema de acento y de latencia de red al hablar.
+El contenedor crece (onnxruntime + modelo) y tarda algo más en arrancar, pero la
+síntesis es de ~0,1 s por frase y después es lectura de disco. Si se cambia el
+ritmo o el modelo, hay que vaciar `/data/voz` (el hash incluye el ritmo).
+
+**Alternativas descartadas.** Servicios TTS en la nube: dependencia, coste y voz
+fuera de casa. `espeak-ng`: robótico. Grabar a un adulto: rígido y atado a una
+persona.
 
 ---
 

@@ -18,9 +18,14 @@ from pathlib import Path
 
 import yaml
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
+try:
+    from . import voz as tts
+except ImportError:      # ejecución suelta (python web/app.py)
+    import voz as tts
 
 RAIZ = Path(__file__).resolve().parent
 # El contenido vive en la raíz del repo en desarrollo y junto a `web` en la
@@ -391,7 +396,9 @@ def cambiar_ajustes(request: Request, minutos: int = Form(12)):
 
 # ---------------------------------------------------------------- imágenes ----
 
-COLORES = {"rojo": "#e23b3b", "azul": "#2f6fd0", "verde": "#2fa060", "blanco": "#f4f4f4"}
+COLORES = {"rojo": "#e23b3b", "roja": "#e23b3b", "azul": "#2f6fd0",
+           "verde": "#2fa060", "blanco": "#f4f4f4", "blanca": "#f4f4f4",
+           "amarillo": "#f2c53d", "amarilla": "#f2c53d"}
 
 
 def _color(ident: str, por_defecto: str = "#e8b23a") -> str:
@@ -446,6 +453,28 @@ def figura(ident: str) -> str:
     return '''<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#cfd6dd"/></svg>'''
 
 
+def _para_voz(texto: str) -> str:
+    """Aplica la tabla de pronunciación antes de sintetizar."""
+    for r in cargar_pronunciacion():
+        texto = texto.replace(r["de"], r["a"])
+    return texto
+
+
+@app.get("/api/voz")
+def api_voz(t: str = ""):
+    """WAV de la frase. Se genera la primera vez y se cachea en disco."""
+    ruta = tts.hablar(_para_voz(t))
+    if ruta is None:
+        raise HTTPException(503, "voz no disponible")
+    return FileResponse(ruta, media_type="audio/wav",
+                        headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/api/voz/estado")
+def api_voz_estado():
+    return {"disponible": tts.disponible(), "ritmo": tts.LENTO}
+
+
 @app.get("/img/{ident}.svg")
 def imagen(ident: str):
     svg = figura(ident)
@@ -458,5 +487,21 @@ def imagen(ident: str):
                     headers={"Cache-Control": "public, max-age=86400"})
 
 
+def _frases_fijas() -> list[str]:
+    salida = ["Uno.", "Dos.", "Tres.", "Cuatro.", "Cinco.", "Seis.", "Siete.", "Ocho.",
+              "Nueve.", "Diez.", "¡Dentro!", "Ahora toca el plato con más galletas."]
+    for a in cargar_actividades():
+        v = a.get("voz") or {}
+        for campo in ("instruccion", "ejemplo", "ayuda", "cierre"):
+            if v.get(campo):
+                salida.append(v[campo])
+        salida.extend(v.get("refuerzo") or [])
+    for m in cargar_misiones():
+        if m.get("texto_nino"):
+            salida.append(m["texto_nino"])
+    return [_para_voz(x) for x in salida]
+
+
 crear_bd()
-print(f"[tutor] {len(cargar_actividades())} actividades · base {BD}")
+tts.precalentar(_frases_fijas())
+print(f"[tutor] {len(cargar_actividades())} actividades · base {BD} · voz {'sí' if tts.disponible() else 'NO'}")
