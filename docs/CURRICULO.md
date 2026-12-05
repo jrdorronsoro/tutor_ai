@@ -169,7 +169,7 @@ tema no se publica; una actividad con el mismo tema que la anterior no se elige.
 |---|---|---|
 | Emparejar | DE-5, DE-10, CR-2 | Dos mitades de una forma, dos palabras que riman |
 | Arrastrar a la caja | DE-1, DE-10, DE-3 | Meter 4 manzanas en la cesta |
-| Contar y tocar | DE-1, DE-2 | Tocar cada objeto y contar en voz alta |
+| Contar y elegir | DE-1, DE-2, DE-3 | Ver los objetos y elegir el número entre tres |
 | Señalar la que sobra | DE-10, DE-5, CR-1 | Tres animales y una silla |
 | Ordenar por tamaño | DE-4, DE-6 | Tres torres de distinta altura |
 | Seguir el patrón | DE-6, DE-10 | Continuar la tira de cuentas |

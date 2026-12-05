@@ -11,12 +11,12 @@ actividades:
   - id: act-de1-futbol-3
     habilidad: DE-1
     tema: futbol
-    mecanica: contar-y-tocar
+    mecanica: contar-y-elegir
     estado: propuesto
-    objetivo: contar 3 balones señalando uno a uno, sin repetir ni saltarse
+    objetivo: decir cuántos balones hay eligiendo el número, sin contarlos dos veces
     voz:
-      instruccion: Toca los balones y cuenta.
-      ejemplo: Mira, toco uno y digo uno.
+      instruccion: ¿Cuántos balones hay?
+      ejemplo: Los cuento con el dedo, uno a uno.
       refuerzo:
         - ¡Tres balones! Muy bien.
         - Has contado despacio. ¡Genial!
@@ -26,7 +26,7 @@ actividades:
       imagenes: [balon-rojo, balon-azul, balon-verde]
       maximo: 3
       disposicion: agrupada
-      criterio: un toque por objeto, en orden, sin repetir
+      criterio: elige el número que dice cuántos hay, sin contarlos dos veces
     escalones:
       - {nivel: 1, maximo: 3, disposicion: agrupada, distractores: 0}
       - {nivel: 2, maximo: 3, disposicion: dispersa, distractores: 0}
@@ -42,12 +42,12 @@ actividades:
   - id: act-de1-pokemon-5
     habilidad: DE-1
     tema: pokemon
-    mecanica: contar-y-tocar
+    mecanica: contar-y-elegir
     estado: propuesto
-    objetivo: contar 5 pokéballs señalando cada una, sin perder la cuenta
+    objetivo: decir cuántas pokéballs hay entre tres números posibles
     voz:
-      instruccion: Cuenta las pokéballs, una a una.
-      ejemplo: Toco una, y digo uno.
+      instruccion: ¿Cuántas pokéballs hay?
+      ejemplo: Los cuento con el dedo, uno a uno.
       refuerzo:
         - ¡Cinco pokéballs! Qué bien.
         - Las has contado todas. ¡Bravo!
@@ -57,7 +57,7 @@ actividades:
       imagenes: [pokeball-1, pokeball-2, pokeball-3, pokeball-4, pokeball-5]
       maximo: 5
       disposicion: agrupada
-      criterio: un toque por objeto, en orden, sin repetir
+      criterio: elige el número que dice cuántos hay, sin contarlos dos veces
     escalones:
       - {nivel: 1, maximo: 3, disposicion: agrupada, distractores: 0}
       - {nivel: 2, maximo: 5, disposicion: agrupada, distractores: 0}
@@ -73,12 +73,12 @@ actividades:
   - id: act-de1-casa-5
     habilidad: DE-1
     tema: casa
-    mecanica: contar-y-tocar
+    mecanica: contar-y-elegir
     estado: propuesto
-    objetivo: contar 5 tenedores (objetos cotidianos) sin apoyo de color
+    objetivo: decir cuántos tenedores hay, con objetos cotidianos y sin apoyo de color
     voz:
-      instruccion: Cuenta los tenedores de la mesa.
-      ejemplo: Uno para ti, uno para mí.
+      instruccion: ¿Cuántos tenedores hay?
+      ejemplo: Uno para ti, uno para mí. Y ya está.
       refuerzo:
         - Cinco tenedores. ¡Perfecto!
         - Has contado sin prisa. Muy bien.
@@ -88,7 +88,7 @@ actividades:
       imagenes: [tenedor-1, tenedor-2, tenedor-3, tenedor-4, tenedor-5]
       maximo: 5
       disposicion: fila
-      criterio: un toque por objeto, en orden, sin repetir
+      criterio: elige el número que dice cuántos hay, sin contarlos dos veces
     escalones:
       - {nivel: 1, maximo: 3, disposicion: fila, distractores: 0}
       - {nivel: 2, maximo: 5, disposicion: fila, distractores: 1}
@@ -102,11 +102,11 @@ actividades:
   - id: act-de2-dino-8
     habilidad: DE-2
     tema: dinosaurios
-    mecanica: contar-y-tocar
+    mecanica: contar-y-elegir
     estado: propuesto
-    objetivo: contar hasta 8 huellas y decir cuántas hay sin volver a contar
+    objetivo: contar hasta 8 huellas y elegir el total sin volver a contar
     voz:
-      instruccion: Cuenta las huellas del dinosaurio.
+      instruccion: ¿Cuántas huellas hay?
       ejemplo: Cada huella, un número.
       refuerzo:
         - ¡Ocho huellas! Has llegado hasta el final.

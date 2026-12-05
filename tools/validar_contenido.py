@@ -21,7 +21,7 @@ CURRICULO = RAIZ / "curriculum"
 MANIFIESTO = RAIZ / "assets" / "img" / "manifest.yaml"
 
 TEMAS = {"futbol", "pokemon", "dinosaurios", "superheroes", "casa"}
-MECANICAS = {"contar-y-tocar", "arrastrar-a-la-caja"}
+MECANICAS = {"contar-y-elegir", "contar-y-tocar", "arrastrar-a-la-caja"}
 ESTADOS = {"propuesto", "aprobado", "retirado"}
 PALABRAS_MAX = 8
 # En la ayuda no se corrige con negaciones: se muestra. En los refuerzos se

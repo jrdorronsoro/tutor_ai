@@ -19,7 +19,7 @@ imágenes.
 - id: act-de1-futbol-contar-3
   habilidad: DE-1            # una principal; `habilidades_secundarias` si toca más
   tema: futbol               # futbol | pokemon | dinosaurios | superheroes | casa
-  mecanica: contar-y-tocar    # contar-y-tocar | arrastrar-a-la-caja
+  mecanica: contar-y-elegir   # contar-y-elegir | arrastrar-a-la-caja
   objetivo: contar 3 objetos señalando uno a uno, sin repetir ni saltarse
   voz:
     instruccion: Toca y cuenta conmigo.

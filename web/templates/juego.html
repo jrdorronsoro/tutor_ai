@@ -33,7 +33,19 @@
 
   <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
 
-  {% if actividad.mecanica == 'contar-y-tocar' %}
+  {% if actividad.mecanica == 'contar-y-elegir' %}
+    <div class="tablero solo-ver" id="tablero">
+      {% for img in escalon.imagenes or actividad.parametros.imagenes %}
+        {% if loop.index <= total_items %}
+        <div class="ficha quieta" data-id="{{ img }}">
+          <img src="/img/{{ img }}.svg" alt="" draggable="false">
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="numeros" id="numeros"></div>
+
+  {% elif actividad.mecanica == 'contar-y-tocar' %}
     <div class="tablero" id="tablero">
       {% for img in escalon.imagenes or actividad.parametros.imagenes %}
         {% if loop.index <= total_items %}

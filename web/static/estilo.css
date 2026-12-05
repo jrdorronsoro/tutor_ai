@@ -160,3 +160,18 @@ body.adulto{background:var(--papel)}
 @media (orientation:landscape) and (max-height:520px){
   .escena[data-modo="patron"]{gap:12px}
 }
+
+/* contar y elegir el número: tres botones grandes, sin prisa */
+.tablero.solo-ver .ficha{box-shadow:none;background:transparent}
+.tablero.solo-ver .ficha.quieta{cursor:default}
+.numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:6px 0 12px}
+.numeros button{aspect-ratio:1;border-radius:24px;background:var(--papel);box-shadow:var(--sombra);
+  font-size:clamp(42px,9vh,74px);font-weight:800;color:var(--naranja);display:grid;place-items:center;
+  font-variant-numeric:tabular-nums;line-height:1}
+.numeros button:active{transform:scale(.96)}
+.numeros button.mal{animation:temblor .3s}
+@keyframes temblor{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.ficha.destacada{background:#fff2e0;box-shadow:0 0 0 4px var(--naranja) inset}
+@media (orientation:landscape) and (max-height:520px){
+  .numeros button{font-size:clamp(30px,7vh,52px);aspect-ratio:auto;height:64px}
+}

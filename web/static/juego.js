@@ -141,13 +141,64 @@
     montarPatron();
   } else if (modo === 'repartir') {
     montarRepartir();
+  } else if (d.mecanica === 'contar-y-elegir') {
+    montarElegir();
   } else if (d.mecanica === 'contar-y-tocar') {
     montarContar();
   } else {
     montarFiltrar();
   }
 
+  window.addEventListener('pagehide', () => {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  });
+
   decir(d.instruccion);
+
+  // -------------------------------------------------- contar y elegir número --
+  function montarElegir() {
+    const fichas = [...document.querySelectorAll('.ficha.quieta')];
+    const total = fichas.length;
+    const contenedor = document.getElementById('numeros');
+
+    // Tres opciones: la correcta y dos vecinas, sin repetir ni bajar de 1.
+    const opciones = new Set([total]);
+    let delta = 1;
+    while (opciones.size < 3) {
+      if (total - delta >= 1) opciones.add(total - delta);
+      if (opciones.size < 3 && total + delta <= 10) opciones.add(total + delta);
+      delta++;
+      if (delta > 6) break;
+    }
+    const barajadas = [...opciones].sort(() => Math.random() - 0.5);
+
+    barajadas.forEach(n => {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.setAttribute('aria-label', n + ' elementos');
+      b.addEventListener('click', () => {
+        if (terminado) return;
+        if (n === total) { acierto(); return; }
+        b.classList.add('mal');
+        setTimeout(() => b.classList.remove('mal'), 320);
+        ayuda();
+        // Le enseña a contar sin decirle que se ha equivocado.
+        fichas.forEach((f, i) => setTimeout(() => {
+          f.classList.add('destacada');
+          decir(String(i + 1));
+          setTimeout(() => f.classList.remove('destacada'), 550);
+        }, 900 + i * 650));
+      });
+      contenedor.appendChild(b);
+    });
+
+    // Tocar un objeto lo resalta y dice su número: ayuda disponible, no obligatoria.
+    fichas.forEach((f, i) => f.addEventListener('click', () => {
+      f.classList.add('destacada');
+      decir(String(i + 1));
+      setTimeout(() => f.classList.remove('destacada'), 500);
+    }));
+  }
 
   // -------------------------------------------------------------- contar ----
   function montarContar() {
@@ -227,7 +278,11 @@
       });
       const sel = ficha.classList.toggle('sel');
       ficha.style.outline = sel ? '4px solid var(--azul)' : '';
-      decir(d.instruccion);
+      window.addEventListener('pagehide', () => {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  });
+
+  decir(d.instruccion);
     });
   }
 
