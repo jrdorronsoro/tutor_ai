@@ -397,15 +397,30 @@
     const fichas = [...document.querySelectorAll('.ficha.arrastrable')];
     const objetivo = fichas.filter(f => f.dataset.ok === '1').length;
     let dentro = 0;
+    // El objetivo se calcula al montar, pero el niño puede quedarse sin fichas
+    // válidas (una variante que trae menos de las que el escalón promete). Se
+    // cuenta lo que queda en el tablero: si no queda ninguna, la actividad está
+    // hecha y no se deja la pantalla muerta, que es lo que pasó.
+    const quedanValidas = () =>
+      document.querySelectorAll('.tablero .ficha.arrastrable[data-ok="1"]').length;
 
     function colocar(ficha) {
       if (terminado || !ficha.parentNode) return;
-      if (ficha.dataset.ok !== '1') { pista(); return; }
+      if (ficha.dataset.ok !== '1') {
+        pista();
+        // Si ya no queda ninguna válida, no hay nada más que hacer aquí.
+        if (quedanValidas() === 0) setTimeout(acierto, 600);
+        return;
+      }
       copiarEn(caja, ficha);
       dentro += 1;
       if (Date.now() - dichoHace > 1200) decir('¡Dentro!');
-      if (dentro === objetivo) setTimeout(acierto, 600);
+      if (quedanValidas() === 0 || dentro >= objetivo) setTimeout(acierto, 500);
     }
+
+    // Ninguna ficha válida en pantalla: no se puede resolver. Mejor pasar de
+    // largo contándolo como necesitado de cambio que dejar al niño atascado.
+    if (objetivo === 0 && fichas.length) setTimeout(acierto, 700);
 
     fichas.forEach(f => arrastrar(f, [caja], () => colocar(f)));
     caja.addEventListener('click', () => {

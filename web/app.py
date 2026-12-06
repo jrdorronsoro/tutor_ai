@@ -213,6 +213,12 @@ def _nivel_para(p: float) -> int:
     return 3 if p > 0.8 else (1 if p < 0.55 else 2)
 
 
+# Sube cuando cambia la forma del plan (orden de escalones, número de pasos).
+# Las sesiones guardan su plan en la base: sin esto, un plan viejo se arrastra
+# para siempre y el niño ve la misma pantalla tres veces.
+PLAN_VERSION = 2
+
+
 def elegir_plan() -> list[dict]:
     """Una idea por sesión, como las micro-lecciones de Synthesis.
 
@@ -249,7 +255,12 @@ def elegir_plan() -> list[dict]:
     if len(disponibles) > 1 or varía:
         escalera = [base, base, min(3, base + 1), min(3, base + 1), 3]
     else:
-        escalera = [base, min(3, base + 1), 3]
+        # Una sola actividad y sin cambio de objetos: el escalón es lo único que
+        # cambia la pantalla, así que no puede repetirse. Antes salía [1, 2, 1]
+        # y el niño veía tres veces seguidas lo mismo.
+        escalera = sorted({base, max(base, 2), 3})
+        if len(escalera) == 1:
+            escalera = [escalera[0], escalera[0]]
 
     pasos: list[dict] = []
     for i, nivel in enumerate(escalera):
@@ -259,6 +270,7 @@ def elegir_plan() -> list[dict]:
         paso["_paso"] = i + 1
         paso["_final"] = i == len(escalera) - 1
         paso["_habilidad_foco"] = enfocada
+        paso["_plan"] = PLAN_VERSION
         pasos.append(paso)
     return pasos
 
@@ -304,11 +316,35 @@ def ajustes() -> dict:
 
 def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     plan = json.loads(fila["plan"])
+    if plan and plan[0].get("_plan") != PLAN_VERSION:
+        # Plan de una versión anterior: se rehace y se guarda. El niño pierde
+        # el punto en el que estaba, pero deja de ver la misma pantalla
+        # repetida y de quedarse sin salida.
+        plan = elegir_plan()
+        try:
+            with bd() as c:
+                c.execute("UPDATE sesiones SET plan=? WHERE id=?",
+                          (json.dumps(plan, ensure_ascii=False), fila["id"]))
+        except Exception as exc:
+            print(f"[tutor] plan no guardado: {type(exc).__name__}: {exc}")
+        indice = min(indice, len(plan) - 1)
     if indice >= len(plan):
         return None
     act = plan[indice]
     nivel = act.get("_nivel", 1)
     escalon = dict(act["escalones"][min(nivel - 1, len(act["escalones"]) - 1)])
+
+    # Los escalones de formas traen «cuántos círculos» y «qué formas», pero no
+    # la lista de dibujos: el YAML de la actividad tiene una fija de cuatro y
+    # por eso los tres niveles salían idénticos. Aquí se compone la lista del
+    # escalón, que es lo que hace que subir de nivel se note en pantalla.
+    if escalon.get("formas") and not escalon.get("imagenes"):
+        circulos = int(escalon.get("circulos") or 1)
+        otras = [f for f in escalon["formas"] if f != "circulo"]
+        imgs = [f"huevo-circulo-{i + 1}" for i in range(circulos)]
+        imgs += [f"huevo-{f}-1" for f in otras]
+        escalon["imagenes"] = imgs
+        escalon["validos"] = [i for i in imgs if i.startswith("huevo-circulo")]
 
     # Variante generada (ADR-019). Si no hay o no cuadra, se juega la original.
     try:
