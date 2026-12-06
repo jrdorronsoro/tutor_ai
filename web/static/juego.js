@@ -81,6 +81,18 @@
   }
 
   async function decir(texto) {
+    // El bocadillo late mientras el compañero habla: da la sensación de que la
+    // frase sale de él y no de la nada.
+    const globo = document.getElementById('bocadillo');
+    if (globo) globo.classList.add('hablando');
+    try {
+      return await decirCrudo(texto);
+    } finally {
+      if (globo) globo.classList.remove('hablando');
+    }
+  }
+
+  async function decirCrudo(texto) {
     if (!texto) return;
     ultimoTexto = texto;
     dichoHace = Date.now();
@@ -109,6 +121,12 @@
   }
 
   // --------------------------------------------------------------- efectos --
+  // Un toque sin respuesta física en la mano se siente muerto. Donde el
+  // navegador lo permite, el móvil vibra: 12 ms al tocar, un patrón al acertar.
+  function zumba(patron) {
+    try { navigator.vibrate && navigator.vibrate(patron); } catch (e) { /* sin permiso */ }
+  }
+
   function flash(clase) {
     const f = document.createElement('div');
     f.className = 'flash ' + clase;
@@ -150,6 +168,7 @@
   function acierto() {
     if (terminado) return;
     terminado = true;
+    zumba([18, 55, 18]);
     flash('bien');
     sube('⭐');
     decir(d.refuerzo);
@@ -315,7 +334,12 @@
       b.setAttribute('aria-label', n + ' elementos');
       b.addEventListener('click', () => {
         if (terminado) return;
-        if (n === total) { acierto(); return; }
+        if (n === total) {
+          b.classList.add('bien');
+          setTimeout(() => b.classList.remove('bien'), 900);
+          acierto();
+          return;
+        }
         b.classList.add('mal');
         setTimeout(() => b.classList.remove('mal'), 320);
         pista();
@@ -328,10 +352,27 @@
       contenedor.appendChild(b);
     });
 
-    fichas.forEach((f, i) => f.addEventListener('click', () => {
+    // Tocar los objetos no era más que un destello: el niño no veía crecer
+    // ninguna cuenta. Ahora cada objeto distinto suma y el marcador lo enseña,
+    // que es justo lo que hace al contar con el dedo.
+    const cuenta = document.getElementById('cuenta');
+    const marcador = document.getElementById('marcador');
+    const tocadas = new Set();
+    fichas.forEach(f => f.addEventListener('click', () => {
+      if (terminado) return;
+      zumba(12);
       f.classList.add('destacada');
-      decir(String(i + 1));
       setTimeout(() => f.classList.remove('destacada'), 500);
+      const id = f.dataset.id || String(fichas.indexOf(f));
+      if (!tocadas.has(id)) {
+        tocadas.add(id);
+        f.classList.add('contada');
+        if (marcador) marcador.classList.add('visible');
+        if (cuenta) cuenta.textContent = String(tocadas.size);
+        decir(String(tocadas.size));
+      } else {
+        decir('otra vez');
+      }
     }));
   }
 

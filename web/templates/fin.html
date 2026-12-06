@@ -8,6 +8,7 @@
   {% if mision %}
   <div class="mision" id="mision">
     <span class="mision-icono">🏠</span>
+    <p class="mision-etiqueta">Misión para casa</p>
     <p class="mision-texto" id="mision-texto">{{ mision.texto_nino }}</p>
     {% if mision_ok %}
       <p class="mision-hecha">✓ Misión hecha</p>
@@ -20,11 +21,11 @@
   </div>
   {% endif %}
 
-  <div class="resumen">
+  <div class="resumen tarjeta-resumen">
     {% for h in habilidades %}
-    <p class="linea">{{ h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
+    <p class="linea"><span class="oja"></span>{{ h.nombre or h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
     {% endfor %}
-    <p class="linea suave">{{ (segundos // 60) }} min {{ segundos % 60 }} s de juego</p>
+    <p class="linea suave">⏱ {{ (segundos // 60) }} min {{ segundos % 60 }} s de juego</p>
   </div>
 
   <p class="despedida">Hasta otro día.</p>

@@ -501,6 +501,11 @@ def fin(request: Request):
             "SELECT habilidad, SUM(acierto) a, COUNT(*) n, SUM(ayuda) ay FROM intentos "
             "WHERE sesion=? GROUP BY habilidad", (fila["id"],))]
     mision = mision_por_id(fila["mision"]) if fila["mision"] else None
+    # El cierre lo lee el adulto: «DE-2 · 5 de 5» no dice nada. Se usa el
+    # nombre de la habilidad del currículo.
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
+    for h in hechas:
+        h["nombre"] = nombres.get(h["habilidad"], h["habilidad"])
     return plantillas.TemplateResponse(request, "fin.html", {
         "mision": mision, "segundos": segundos, "habilidades": hechas,
         "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion()})
@@ -553,7 +558,10 @@ def _panel() -> dict:
         sesiones = [dict(r) for r in c.execute(
             "SELECT id, inicio, segundos, mision, mision_ok FROM sesiones ORDER BY id DESC LIMIT 8")]
         total_seg = c.execute("SELECT COALESCE(SUM(segundos),0) FROM sesiones").fetchone()[0]
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
     for f in filas:
+        # El adulto lee «DE-3» y no sabe qué es; el nombre del currículo sí.
+        f["nombre"] = nombres.get(f["habilidad"], f["habilidad"])
         p = f["a"] / f["n"] if f["n"] else 0
         f["estado"] = "consolidada" if p >= 0.8 and f["n"] >= 4 else ("practicando" if f["n"] >= 2 else "explorando")
         f["pct"] = round(100 * p)
@@ -638,48 +646,203 @@ def _color(ident: str, por_defecto: str = "#e8b23a") -> str:
 
 
 def figura(ident: str) -> str:
-    """SVG por familia de id. Sustituible por foto real sin tocar el contenido."""
+    """SVG por familia de id. Sustituible por foto real sin tocar el contenido.
+
+    Una sola voz visual: vector plano, tinta #161233 de 4 unidades, dos tonos
+    del color base (base y sombra al 80 % de luminosidad) y un brillo blanco
+    arriba a la izquierda. Sin degradados, filtros ni ids: varias figuras
+    conviven en la misma página.
+    """
+    TINTA = "#161233"
+
+    def tono(hexa: str, f: float = 0.8) -> str:
+        h = hexa.lstrip("#")
+        if len(h) == 3:
+            h = "".join(ch * 2 for ch in h)
+        return "#%02x%02x%02x" % tuple(
+            min(255, int(int(h[i:i + 2], 16) * f)) for i in (0, 2, 4))
+
+    def luz(cx, cy, rx, ry, giro=-30):
+        """Brillo: blanco plano, sin contorno, arriba a la izquierda."""
+        return (f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#fff" '
+                f'fill-opacity=".6" stroke="none" transform="rotate({giro} {cx} {cy})"/>')
+
+    def hoja(cuerpo: str) -> str:
+        return (f'<svg viewBox="0 0 100 100" fill="none" stroke="{TINTA}" '
+                f'stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'
+                f'{cuerpo}</svg>')
+
     c = _color(ident)
+
     if ident.startswith("balon"):
-        return f'''<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="{c}" stroke="#222" stroke-width="3"/>
-        <path d="M50 22 l14 10 -5 17h-18l-5-17z" fill="#fff" opacity=".9"/>
-        <path d="M28 46 l14 4 4 14 -12 10 -10-12z" fill="#fff" opacity=".85"/>
-        <path d="M72 46 l-14 4 -4 14 12 10 10-12z" fill="#fff" opacity=".85"/></svg>'''
+        s = tono(c)
+        return hoja(f'''
+<circle cx="50" cy="50" r="39" fill="{s}" stroke="none"/>
+<circle cx="47" cy="46" r="32" fill="{c}" stroke="none"/>
+<circle cx="50" cy="50" r="39"/>
+<path d="M47 32 L59.4 41 L54.6 55.5 L39.4 55.5 L34.6 41 Z" fill="#fff"/>
+<path d="M47 32 V17 M59.4 41 L75 35.8 M54.6 55.5 L64 68.5 M39.4 55.5 L30 68.5 M34.6 41 L19 35.8"/>
+{luz(31, 30, 10, 5.5)}''')
+
     if ident.startswith("pokeball"):
-        c = "#e23b3b" if "roja" in ident else ("#2f6fd0" if "azul" in ident else "#e23b3b")
-        return f'''<svg viewBox="0 0 100 100"><path d="M8 50a42 42 0 0 1 84 0z" fill="{c}"/>
-        <path d="M8 50a42 42 0 0 0 84 0z" fill="#f7f7f7"/><circle cx="50" cy="50" r="42" fill="none" stroke="#1b1b1b" stroke-width="5"/>
-        <rect x="8" y="46" width="84" height="8" fill="#1b1b1b"/><circle cx="50" cy="50" r="12" fill="#fff" stroke="#1b1b1b" stroke-width="5"/></svg>'''
+        c = "#2f6fd0" if "azul" in ident else "#e23b3b"
+        s = tono(c)
+        return hoja(f'''
+<circle cx="50" cy="50" r="39" fill="{c}" stroke="none"/>
+<path d="M72.9 18.4 A39 39 0 0 1 88.6 44.6 Q75 39 70.4 25 Z" fill="{s}" stroke="none"/>
+<path d="M11 50 A39 39 0 0 0 89 50 Z" fill="#f2f4fa" stroke="none"/>
+<rect x="11" y="46" width="78" height="8" fill="{TINTA}" stroke="none"/>
+<circle cx="50" cy="50" r="39"/>
+<circle cx="50" cy="50" r="13.5" fill="#fbfcff"/>
+<circle cx="50" cy="50" r="6" fill="#dfe5f0" stroke="none"/>
+{luz(32, 27, 10, 5.5)}''')
+
     if ident.startswith("huella"):
-        return '''<svg viewBox="0 0 100 100"><g fill="#b98a55"><ellipse cx="50" cy="66" rx="20" ry="16"/>
-        <ellipse cx="30" cy="42" rx="9" ry="13"/><ellipse cx="50" cy="34" rx="9" ry="14"/><ellipse cx="70" cy="42" rx="9" ry="13"/></g></svg>'''
-    if ident.startswith("huevo-circulo"):
-        return '''<svg viewBox="0 0 100 100"><ellipse cx="50" cy="52" rx="26" ry="34" fill="#f2e6c8" stroke="#a98b52" stroke-width="3"/></svg>'''
-    if ident.startswith("huevo-cuadrado"):
-        return '''<svg viewBox="0 0 100 100"><rect x="24" y="24" width="52" height="52" rx="8" fill="#f2e6c8" stroke="#a98b52" stroke-width="3"/></svg>'''
-    if ident.startswith("huevo-triangulo"):
-        return '''<svg viewBox="0 0 100 100"><path d="M50 20 L82 76 H18 Z" fill="#f2e6c8" stroke="#a98b52" stroke-width="3" stroke-linejoin="round"/></svg>'''
+        base = "#b98a55"
+        s = tono(base)
+        dedo = "M44 78 C42 60 42 44 46 32 Q50 27 54 32 C58 44 58 60 56 78 Z"
+        garra = "M46 30 L54 30 L50 16 Z"
+        return hoja(f'''
+<g fill="{base}">
+  <path d="{dedo}" transform="rotate(-30 50 82)"/>
+  <path d="{dedo}"/>
+  <path d="{dedo}" transform="rotate(30 50 82)"/>
+</g>
+<g fill="{TINTA}" stroke="none">
+  <path d="{garra}" transform="rotate(-30 50 82)"/>
+  <path d="{garra}"/>
+  <path d="{garra}" transform="rotate(30 50 82)"/>
+</g>
+<ellipse cx="50" cy="82" rx="15" ry="10" fill="{s}" stroke="none"/>
+<ellipse cx="48" cy="80" rx="12" ry="7" fill="{base}" stroke="none"/>
+<ellipse cx="50" cy="82" rx="15" ry="10"/>
+{luz(45, 79, 5, 2.5, -20)}''')
+
+    if ident.startswith("huevo"):
+        base, s = "#fdf3d6", tono("#fdf3d6")
+        formas = {
+            "circulo": '<circle cx="50" cy="50" r="33"{t}/>',
+            "cuadrado": '<rect x="17" y="19" width="66" height="66" rx="16"{t}/>',
+            "triangulo": ('<path d="M50 14 Q57 14 60 20 L86 71 Q90 81 79 82 H21 '
+                          'Q10 81 14 71 L40 20 Q43 14 50 14 Z"{t}/>'),
+            "rectangulo": '<rect x="12" y="26" width="76" height="48" rx="14"{t}/>',
+        }
+        clave = next((k for k in formas if f"huevo-{k}" in ident), "circulo")
+        forma = formas[clave]
+        dentro = ' transform="translate(50 48) scale(.85) translate(-50 -50)"'
+        grieta = "M23 50 L30 45 L36 53 L44 47 L52 55 L58 49 L66 57 L74 51"
+        return hoja(f'''
+{forma.replace("{t}", f' fill="{s}" stroke="none"')}
+{forma.replace("{t}", f' fill="{base}" stroke="none"{dentro}')}
+{forma.replace("{t}", "")}
+<path d="{grieta}" fill="none"/>
+{luz(37, 33, 10, 6)}''')
+
     if ident == "nido":
-        return '''<svg viewBox="0 0 100 100"><path d="M10 58q40 34 80 0-6 26-40 26T10 58z" fill="#b07a3f"/>
-        <path d="M12 58q38-16 76 0" fill="none" stroke="#8a5a26" stroke-width="5"/></svg>'''
+        base, s = "#c98a3f", tono("#c98a3f")
+        borde = ("M12 48 C13 39 21 33 32 31 C41 29.5 48 30.5 55 32 "
+                 "C67 34 82 38 88 48 C82 57 68 61 50 61 C32 61 18 57 12 48 Z")
+        return hoja(f'''
+<path d="M12 48 A38 38 0 0 0 88 48 Z" fill="{s}" stroke="none"/>
+<path d="M12 48 A38 38 0 0 0 88 48"/>
+<path d="{borde}" fill="{base}"/>
+<path d="M19 46 L27 42 M27 36 L35 34 M41 32 L48 31 M56 31 L63 33 M69 35 L77 39
+         M79 44 L86 47 M73 53 L81 55 M25 55 L33 57"
+      stroke="{TINTA}" stroke-width="3"/>
+<ellipse cx="33" cy="41" rx="9" ry="12" fill="#fdf3d6"/>
+<ellipse cx="50" cy="39" rx="10" ry="13" fill="#fdf3d6"/>
+<ellipse cx="67" cy="42" rx="8.5" ry="11" fill="#fdf3d6"/>
+<path d="M20 62 Q50 74 80 62"/>
+<path d="M28 72 Q50 81 72 72"/>
+{luz(28, 38, 9, 3, -18)}''')
+
     if ident.startswith("capa"):
-        return f'''<svg viewBox="0 0 100 100"><path d="M34 18h32l18 66-34-10-34 10z" fill="{c}" stroke="#1b1b1b" stroke-width="2" stroke-linejoin="round"/></svg>'''
+        base = _color(ident, "#e23b3b")
+        s = tono(base)
+        d = ("M36 14 H64 C66 36 78 54 85 74 C71 68 65 84 50 79 "
+             "C35 84 29 68 15 74 C22 54 34 36 36 14 Z")
+        return hoja(f'''
+<path d="{d}" fill="{s}" stroke="none"/>
+<path d="{d}" fill="{base}" stroke="none"
+      transform="translate(50 48) scale(.85) translate(-50 -50)"/>
+<path d="{d}"/>
+<path d="M34 12 H66 L60 27 Q50 33 40 27 Z" fill="{base}"/>
+<circle cx="50" cy="21" r="5.5" fill="#f5c542"/>
+{luz(39, 38, 6, 13, -6)}''')
+
     if ident.startswith("escudo"):
-        return '''<svg viewBox="0 0 100 100"><path d="M50 12 84 26v28c0 20-16 30-34 36C32 84 16 74 16 54V26Z" fill="#2f6fd0" stroke="#1b1b1b" stroke-width="3"/></svg>'''
+        base = _color(ident, "#2f6fd0")
+        s = tono(base)
+        d = "M50 11 L85 23 V49 C85 70 69 82 50 89 C31 82 15 70 15 49 V23 Z"
+        estrella = ("M50 32 L53.6 42 L64.3 42.4 L55.9 48.9 L58.8 59.1 L50 53.2 "
+                    "L41.2 59.1 L44.1 48.9 L35.7 42.4 L46.4 42 Z")
+        return hoja(f'''
+<path d="{d}" fill="{s}" stroke="none"/>
+<path d="{d}" fill="{base}" stroke="none"
+      transform="translate(50 50) scale(.85) translate(-50 -50)"/>
+<path d="{d}"/>
+<path d="{estrella}" fill="#fff"/>
+{luz(33, 30, 8, 5)}''')
+
     if ident.startswith("guantes"):
-        return '''<svg viewBox="0 0 100 100"><g fill="#e8b23a" stroke="#1b1b1b" stroke-width="2">
-        <rect x="16" y="30" width="28" height="46" rx="12"/><rect x="56" y="30" width="28" height="46" rx="12"/></g></svg>'''
+        base = "#e8b23a"
+        s = tono(base)
+        guante = f'''
+<ellipse cx="17" cy="42" rx="6.5" ry="10" fill="{base}" transform="rotate(-25 17 42)"/>
+<path d="M20 22 Q20 14 28 14 H38 Q46 14 46 22 V48 Q46 60 33 64 Q20 60 20 48 Z" fill="{base}"/>
+<path d="M27 17 V29 M35 17 V27" stroke="{TINTA}" stroke-width="3"/>
+<path d="M20 22 Q20 14 28 14 H38 Q46 14 46 22 V48 Q46 60 33 64 Q20 60 20 48 Z"/>
+<rect x="20" y="54" width="26" height="18" rx="6" fill="{s}"/>
+{luz(27, 26, 5, 8, -10)}'''
+        return hoja(guante + f'<g transform="translate(100 0) scale(-1 1)">{guante}</g>')
+
     if ident.startswith("tenedor"):
-        return '''<svg viewBox="0 0 100 100"><g stroke="#9aa3ab" stroke-width="6" stroke-linecap="round">
-        <path d="M36 10v22M44 10v22M52 10v22M64 10v22"/><path d="M36 32h28v8H36z" fill="#9aa3ab"/>
-        <path d="M50 40v50"/></g></svg>'''
+        base = "#c9d3de"
+        s = tono(base)
+        completo = ("M24 40 Q24 56 40 58 L44 60 V84 Q44 90 50 90 Q56 90 56 84 V60 "
+                    "L60 58 Q76 56 76 40 V22 A6 6 0 0 0 64 22 V36 Q60 44 56 38 "
+                    "V22 A6 6 0 0 0 44 22 V36 Q40 44 36 38 V22 A6 6 0 0 0 24 22 Z")
+        mitad = ("M50 16 A6 6 0 0 1 44 22 V36 Q40 44 36 38 V22 A6 6 0 0 0 24 22 "
+                 "V40 Q24 56 40 58 L44 60 V84 Q44 90 50 90 Z")
+        return hoja(f'''
+<path d="{mitad}" fill="{base}" stroke="none"/>
+<path d="{mitad}" fill="{s}" stroke="none" transform="translate(100 0) scale(-1 1)"/>
+<path d="{completo}"/>
+{luz(47, 72, 3, 9, 0)}''')
+
     if ident.startswith("galleta"):
-        return '''<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#d9a45b" stroke="#a8763a" stroke-width="3"/>
-        <g fill="#7a4f22"><circle cx="40" cy="44" r="4"/><circle cx="62" cy="50" r="4"/><circle cx="48" cy="64" r="4"/><circle cx="64" cy="68" r="3"/></g></svg>'''
+        base, s = "#d9a45b", tono("#d9a45b")
+        return hoja(f'''
+<circle cx="50" cy="50" r="35" fill="{s}" stroke="none"/>
+<circle cx="47" cy="47" r="29" fill="{base}" stroke="none"/>
+<circle cx="50" cy="50" r="35"/>
+<g fill="#6b4a22" stroke="none">
+  <circle cx="39" cy="38" r="4.6"/><circle cx="57" cy="42" r="4.2"/>
+  <circle cx="42" cy="56" r="4.2"/><circle cx="58" cy="58" r="3.6"/>
+  <circle cx="50" cy="48" r="3"/>
+</g>
+{luz(32, 30, 8, 5)}''')
+
     if ident.startswith("plato"):
-        return f'''<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="{c}" opacity=".35"/>
-        <circle cx="50" cy="50" r="30" fill="{c}" opacity=".75"/><circle cx="50" cy="50" r="18" fill="#fff" opacity=".8"/></svg>'''
-    return '''<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#cfd6dd"/></svg>'''
+        base = _color(ident, "#e8b23a")
+        s = tono(base)
+        return hoja(f'''
+<ellipse cx="50" cy="52" rx="40" ry="26" fill="{base}" stroke="none"/>
+<ellipse cx="50" cy="52" rx="31" ry="19.5" fill="{s}" stroke="none"/>
+<ellipse cx="50" cy="52" rx="28" ry="17" fill="{base}" stroke="none"/>
+<ellipse cx="50" cy="52" rx="40" ry="26"/>
+<ellipse cx="50" cy="52" rx="31" ry="19.5"/>
+{luz(28, 33, 9, 3.6, -22)}''')
+
+    estrella = ("M50 18 L58.5 40.3 L82.3 41.5 L63.8 56.5 L70 79.5 L50 66.5 "
+                "L30 79.5 L36.2 56.5 L17.7 41.5 L41.5 40.3 Z")
+    base = "#e8b23a"
+    return hoja(f'''
+<path d="{estrella}" fill="{tono(base)}" stroke="none"/>
+<path d="{estrella}" fill="{base}" stroke="none"
+      transform="translate(50 52) scale(.84) translate(-50 -50)"/>
+<path d="{estrella}"/>
+{luz(40, 40, 7, 9, -30)}''')
 
 
 def _para_voz(texto: str) -> str:

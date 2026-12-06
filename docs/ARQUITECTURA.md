@@ -700,6 +700,54 @@ trabajando. Dar la respuesta: cierra la actividad, no el aprendizaje.
 
 ---
 
+## ADR-021 — Lenguaje visual único y respuesta táctil explícita
+
+**Contexto.** La primera versión funcionaba pero se veía plana: fondo crema, tarjetas
+sin profundidad, objetos pequeños, botones que no parecían botones y, en móvil, media
+pantalla vacía entre los objetos y las respuestas. El dueño lo resumió así: «mejorar la
+interactividad y el plano visual, más parecido a Synthesis».
+
+**Decisión.**
+
+1. **Un solo lenguaje de piezas.** Tinta `#161233`, borde de 3 px, sombra dura de 6 px
+   («pegatina»), esquinas de 20-28 px, cuatro acentos (violeta, coral, menta, ámbar) y
+   nada de colores ad hoc. Los tokens viven en `:root` de `estilo.css`; una pantalla
+   nueva no inventa colores, elige de la lista.
+2. **Una columna que se lee de un vistazo.** Bocadillo arriba con la cola apuntando al
+   compañero, juego en el centro, respuestas ancladas abajo, pie mínimo. En escritorio
+   la columna se limita a 760 px y se centra: a 1280 px la escena se estiraba como un
+   chicle y los platos parecían bandejas.
+3. **Todo objetivo táctil mide 64 px o más**, y el dibujo nunca se come el área de
+   toque: el relleno de las fichas va en píxeles, no en porcentaje (un `padding:9%`
+   sobre un contenedor ancho dejaba el objeto en 16 px sin que nada avisara).
+4. **El movimiento tiene un motivo.** Entrada escalonada de los objetos, respiración
+   muy leve de lo que hay que contar, latido del bocadillo mientras el compañero habla,
+   destello y estrella al acertar, temblor al fallar. Nada de animaciones decorativas
+   infinitas sobre elementos que se arrastran. `prefers-reduced-motion` las apaga.
+5. **Respuesta física.** `navigator.vibrate` 12 ms al tocar y un patrón corto al
+   acertar, donde el navegador lo permita. Un toque sin respuesta en la mano se siente
+   muerto, sobre todo con guantes o en una tablet vieja.
+6. **Contar se ve.** Al tocar un objeto, la ficha se apaga y un marcador grande sube la
+   cuenta; la voz dice el número que lleva, no el índice del objeto. Es lo que hace el
+   dedo al contar y antes no tenía reflejo en pantalla.
+7. **El desbloqueo de audio no tapa el juego.** Sustituye al velo difuminado a pantalla
+   completa: tarjeta con el compañero, un botón grande y «Toca para oírme». El velo
+   ocultaba justo lo que había que entender.
+8. **Los platos son redondos.** Vistos desde arriba. En tarjeta rectangular se leían
+   como dos barras blancas.
+
+**Consecuencias.** Hay tres tamaños que se prueban en cada cambio: 390×844 (móvil),
+844×390 (tablet en horizontal) y 1280×900 (escritorio). El horizontal tiene su propio
+bloque de CSS compacto; sin él, 390 px de alto no dan para bocadillo, platos, fichas y
+respuestas. Cualquier elemento nuevo debe caber en esos tres sin scroll.
+
+**Alternativas descartadas.** Puntos, monedas y rachas para «motivar»: es exactamente
+la deriva que prohíbe ADR-001. Degradados y sombras difusas: a tamaño de tableta se ven
+sucios y cuestan pintar. Iconos de librería externa: una dependencia más y ningún
+control sobre el trazo.
+
+---
+
 ## Riesgos abiertos
 
 | Riesgo | Mitigación actual | Vigilar |

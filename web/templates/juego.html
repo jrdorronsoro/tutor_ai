@@ -18,7 +18,14 @@
   </div>
 </header>
 
-<div class="inicio" id="inicio"><button aria-label="Empezar">▶</button></div>
+<div class="inicio" id="inicio">
+  <div class="tarjeta-inicio">
+    <span class="careto" aria-hidden="true">{{ companero.emoji }}</span>
+    <p class="saludo">¡Hola! Soy {{ companero.nombre }}.</p>
+    <button class="empieza" aria-label="Empezar a jugar">▶</button>
+    <p class="pista-inicio">Toca para oírme</p>
+  </div>
+</div>
 
 {% include "_escena.html" %}
 

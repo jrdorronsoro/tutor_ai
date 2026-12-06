@@ -19,7 +19,8 @@
     {% if habilidades %}
       {% for h in habilidades %}
       <div class="fila">
-        <span class="hab">{{ h.habilidad }}</span>
+        <span class="hab">{{ h.nombre or h.habilidad }}</span>
+        <span class="detalle">{{ h.habilidad }}</span>
         <span class="estado {{ h.estado }}">{{ h.estado }}</span>
         <span class="detalle">{{ h.a }} de {{ h.n }}{% if h.ay %} · {{ h.ay }} con ayuda{% endif %}</span>
       </div>
