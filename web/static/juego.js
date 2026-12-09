@@ -514,6 +514,373 @@
       });
   }
 
+
+  // ------------------------------------------------- elegir (una de tres) ---
+  // Una sola mecánica para cuatro ideas distintas —sumar, descomponer, letra
+  // pareja y sonido inicial—: la escena se pinta desde el escalón y las
+  // opciones se generan aquí. Lo que cambia entre modos es el dibujo, no la
+  // regla: tocar la buena avanza, tocar otra da pista y vuelve a intentarlo.
+  function montarElegirGenerico() {
+    const zona = document.getElementById('zona');
+    const caja = document.getElementById('opciones');
+    if (!zona || !caja) { montarFiltrar(); return; }
+    const modo = zona.dataset.modo || '';
+    const objetos = (zona.dataset.objetos || '').split(',').filter(Boolean);
+    const cuantas = Math.max(2, Number(zona.dataset.cuantas || 3));
+    const pool = (zona.dataset.pool || 'E,A,I,O,U,M,S,P,L').split(',').filter(Boolean);
+    // Tres respuestas en una sola fila: en rejilla de dos quedaba un hueco
+    // vacío abajo a la derecha que parecía un botón que faltaba.
+    caja.classList.add('fila');
+
+    function objeto(i) {
+      const img = document.createElement('img');
+      img.src = '/img/' + objetos[i % Math.max(1, objetos.length)] + '.svg?v=' + d.versionImg;
+      img.alt = '';
+      img.draggable = false;
+      return img;
+    }
+
+    function fichas(cuantas, contenedor, clase) {
+      for (let i = 0; i < cuantas; i += 1) {
+        const f = document.createElement('div');
+        f.className = clase || 'ficha quieta';
+        f.appendChild(objeto(i));
+        contenedor.appendChild(f);
+      }
+    }
+
+    function signo(txt) {
+      const s = document.createElement('div');
+      s.className = 'signo';
+      s.textContent = txt;
+      return s;
+    }
+
+    function botones(valores, correcta, alAcertar) {
+      valores.forEach(v => {
+        const b = document.createElement('button');
+        b.textContent = v;
+        b.setAttribute('aria-label', String(v));
+        b.dataset.valor = String(v);
+        b.addEventListener('click', () => {
+          if (terminado) return;
+          if (String(v) === String(correcta)) {
+            b.classList.add('bien');
+            setTimeout(() => b.classList.remove('bien'), 900);
+            alAcertar();
+            return;
+          }
+          b.classList.add('mal');
+          setTimeout(() => b.classList.remove('mal'), 320);
+          pista();
+        });
+        caja.appendChild(b);
+      });
+    }
+
+    function opcionesDeNumero(correcta, cuantas_) {
+      const out = new Set([correcta]);
+      let delta = 1;
+      while (out.size < cuantas_ && delta < 8) {
+        if (correcta - delta >= 0) out.add(correcta - delta);
+        if (out.size < cuantas_) out.add(correcta + delta);
+        delta += 1;
+      }
+      return [...out].sort(() => Math.random() - 0.5);
+    }
+
+    const zona2 = document.createElement('div');
+    zona2.className = 'escena-elegir';
+
+    if (modo === 'suma') {
+      const a = Number(zona.dataset.a || 0);
+      const b = Number(zona.dataset.b || 0);
+      const g1 = document.createElement('div'); g1.className = 'grupo';
+      const g2 = document.createElement('div'); g2.className = 'grupo';
+      fichas(a, g1);
+      fichas(b, g2);
+      zona2.appendChild(g1); zona2.appendChild(signo('+')); zona2.appendChild(g2);
+      zona2.appendChild(signo('=')); zona2.appendChild(signo('?'));
+      zona.appendChild(zona2);
+      botones(opcionesDeNumero(a + b, cuantas), a + b, acierto);
+      return;
+    }
+
+    if (modo === 'descomponer') {
+      const visibles = Number(zona.dataset.visibles || 0);
+      const nido = Number(zona.dataset.nido || 4);
+      // El total no se escribe: se enseña. Un «4» grande con sus cuatro puntos
+      // dice «en el nido hay cuatro» sin que el niño tenga que leer nada, y la
+      // cesta es una sola pieza tapada —no una fila de huecos— para que la
+      // respuesta sea el complemento y no un recuento de signos de pregunta.
+      const total = document.createElement('div');
+      total.className = 'total-nido';
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = String(nido);
+      const puntos = document.createElement('span');
+      puntos.className = 'puntos-nido';
+      puntos.textContent = '●'.repeat(nido);
+      total.appendChild(num);
+      total.appendChild(puntos);
+      zona2.appendChild(total);
+
+      const g1 = document.createElement('div');
+      g1.className = 'grupo nido';
+      fichas(visibles, g1);
+      const cesta = document.createElement('div');
+      cesta.className = 'tapado';
+      // Una hoja encima: el niño ve «aquí hay algo tapado», no un hueco vacío.
+      cesta.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">'
+        + '<path d="M18 62c0-22 18-40 46-42 2 24-14 44-38 46-4 0-8 0-8-4z" fill="#7fc08a" stroke="#161233" stroke-width="5" stroke-linejoin="round"/>'
+        + '<path d="M24 80C34 66 46 54 62 44" fill="none" stroke="#161233" stroke-width="5" stroke-linecap="round"/></svg>'
+        + '<span>?</span>';
+      g1.appendChild(cesta);
+      zona2.appendChild(g1);
+      zona.appendChild(zona2);
+      const correcta = nido - visibles;
+      botones(opcionesDeNumero(correcta, cuantas), correcta, acierto);
+      return;
+    }
+
+    if (modo === 'letra') {
+      const letra = (zona.dataset.letra || 'E').trim();
+      const grande = document.createElement('div');
+      grande.className = 'letra-grande';
+      grande.textContent = letra;
+      zona2.appendChild(grande);
+      zona.appendChild(zona2);
+      const correcta = letra.toLowerCase();
+      const otras = pool.map(l => l.toLowerCase()).filter(l => l !== correcta);
+      const vals = [correcta, ...otras.slice(0, cuantas - 1)].sort(() => Math.random() - 0.5);
+      botones(vals, correcta, acierto);
+      return;
+    }
+
+    if (modo === 'sonido') {
+      const palabra = (zona.dataset.palabra || '').trim();
+      const letra = (zona.dataset.letra || 'E').trim();
+      const altavoz = document.createElement('button');
+      altavoz.className = 'altavoz';
+      altavoz.textContent = '🔊';
+      altavoz.setAttribute('aria-label', 'escuchar otra vez');
+      altavoz.addEventListener('click', async () => {
+        altavoz.classList.add('sonando');
+        await decir(palabra);
+        setTimeout(() => altavoz.classList.remove('sonando'), 400);
+      });
+      zona2.appendChild(altavoz);
+      zona.appendChild(zona2);
+      const correcta = letra.toUpperCase();
+      const otras = pool.map(l => l.toUpperCase()).filter(l => l !== correcta);
+      const vals = [correcta, ...otras.slice(0, cuantas - 1)].sort(() => Math.random() - 0.5);
+      botones(vals, correcta, acierto);
+      return;
+    }
+
+    if (modo === 'palabra') {
+      const palabra = (zona.dataset.palabra || '').toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+      const huecos = document.createElement('div');
+      huecos.className = 'huecos';
+      for (let i = 0; i < palabra.length; i += 1) {
+        const h = document.createElement('span');
+        h.className = 'hueco-letra';
+        h.dataset.pos = String(i);
+        // La letra se ve en gris muy claro: es el modelo que se copia. Sin él,
+        // cuatro rayas no dicen qué palabra hay que formar.
+        const guia = document.createElement('b');
+        guia.className = 'fantasma';
+        guia.textContent = palabra[i];
+        h.appendChild(guia);
+        huecos.appendChild(h);
+      }
+      zona2.appendChild(huecos);
+      zona.appendChild(zona2);
+
+      const letras = palabra.split('');
+      let colocadas = 0;
+      const mezcladas = [...letras].sort(() => Math.random() - 0.5);
+      mezcladas.forEach((l, idx) => {
+        const b = document.createElement('button');
+        b.textContent = l;
+        b.className = 'letra-suelta';
+        b.dataset.pos = String(idx);
+        b.addEventListener('click', () => {
+          if (terminado || b.classList.contains('usada')) return;
+          if (l === letras[colocadas]) {
+            huecos.children[colocadas].innerHTML = '<b class="puesta">' + l + '</b>';
+            b.classList.add('usada');
+            colocadas += 1;
+            zumba(12);
+            decir(l);
+            if (colocadas === letras.length) setTimeout(acierto, 350);
+            return;
+          }
+          b.classList.add('mal');
+          setTimeout(() => b.classList.remove('mal'), 320);
+          pista();
+        });
+        caja.appendChild(b);
+      });
+      return;
+    }
+
+    // Modo desconocido: mejor una pantalla honesta que un lienzo vacío.
+    zona2.textContent = '…';
+    zona.appendChild(zona2);
+    setTimeout(acierto, 600);
+  }
+
+  // ------------------------------------------------------------- trazo ------
+  // Repasar con el dedo: el glifo se dibuja punteado y se mide cuántos puntos de
+  // la guía ha tocado el trazo. Cubrir dos tercios se da por bueno —a los cuatro
+  // años el temblor es la norma— y se ve un porcentaje que sube.
+  const GLIFOS = {
+    '0': [elipse(50, 50, 25, 34)],
+    '1': [[[36, 26], [50, 14], [50, 86]], [[34, 86], [66, 86]]],
+    '2': [[[26, 32], [31, 22], [42, 16], [54, 16], [65, 23], [68, 35], [63, 47], [30, 86], [73, 86]]],
+    '3': [[[28, 21], [44, 15], [60, 20], [65, 32], [55, 45], [43, 46]],
+          [[43, 46], [58, 48], [68, 60], [63, 76], [48, 84], [33, 79], [27, 69]]],
+    '4': [[[58, 14], [24, 66], [78, 66]], [[58, 14], [58, 86]]],
+    'E': [[[70, 14], [34, 14], [34, 86], [70, 86]], [[34, 50], [63, 50]]],
+    'e': [[[30, 56], [68, 56], [66, 40], [54, 32], [42, 34], [32, 44], [28, 58], [33, 73], [46, 82], [60, 79], [67, 73]]],
+  };
+
+  function elipse(cx, cy, rx, ry, n = 54) {
+    const pts = [];
+    for (let i = 0; i <= n; i += 1) {
+      const t = (i / n) * Math.PI * 2;
+      pts.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]);
+    }
+    return pts;
+  }
+
+  function muestrear(trazos, paso) {
+    const out = [];
+    trazos.forEach(pts => {
+      for (let i = 1; i < pts.length; i += 1) {
+        const [x0, y0] = pts[i - 1];
+        const [x1, y1] = pts[i];
+        const largo = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.max(1, Math.round(largo / paso));
+        for (let k = 0; k < n; k += 1) {
+          out.push([x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]);
+        }
+      }
+    });
+    return out;
+  }
+
+  function montarTrazo() {
+    const zona = document.getElementById('zona');
+    const lienzo = document.getElementById('lienzo');
+    const pistaEl = document.getElementById('trazo-pista');
+    if (!zona || !lienzo) { montarFiltrar(); return; }
+    const glifos = (zona.dataset.glifos || '').split(',').filter(Boolean);
+    let indice = 0;
+
+    const ctx2 = lienzo.getContext('2d');
+    const W = lienzo.width;
+    const H = lienzo.height;
+    const margen = W * 0.12;
+    const escala = (W - margen * 2) / 100;
+    const aLienzo = ([x, y]) => [margen + x * escala, margen + y * escala];
+
+    let guia = [];        // puntos de la guía en coordenadas del lienzo
+    let tocados = new Set();
+    let pintando = false;
+    let ultimo = null;
+
+    function pintarGuia() {
+      ctx2.clearRect(0, 0, W, H);
+      // Silueta tenue del glifo: da forma sin decir «hazlo así».
+      ctx2.lineWidth = W * 0.055;
+      ctx2.lineCap = 'round';
+      ctx2.lineJoin = 'round';
+      ctx2.strokeStyle = 'rgba(255,255,255,0.10)';
+      GLIFOS[glifos[indice]].forEach(pts => {
+        ctx2.beginPath();
+        pts.map(aLienzo).forEach(([x, y], i) => (i ? ctx2.lineTo(x, y) : ctx2.moveTo(x, y)));
+        ctx2.stroke();
+      });
+      // Guía punteada.
+      guia = muestrear(GLIFOS[glifos[indice]], 3.2).map(aLienzo);
+      tocados = new Set();
+      ctx2.fillStyle = 'rgba(255,214,102,0.85)';
+      guia.forEach(([x, y]) => {
+        ctx2.beginPath();
+        ctx2.arc(x, y, W * 0.006, 0, Math.PI * 2);
+        ctx2.fill();
+      });
+      // Punto verde de salida.
+      const [sx, sy] = guia[0] || [margen, margen];
+      ctx2.beginPath();
+      ctx2.fillStyle = '#57c96b';
+      ctx2.arc(sx, sy, W * 0.022, 0, Math.PI * 2);
+      ctx2.fill();
+      if (pistaEl) {
+        pistaEl.textContent = glifos.length > 1
+          ? 'Empieza en el punto verde · ' + (indice + 1) + ' de ' + glifos.length
+          : 'Empieza en el punto verde';
+      }
+    }
+
+    function pos(e) {
+      const r = lienzo.getBoundingClientRect();
+      return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
+    }
+
+    function marcar(x, y) {
+      for (let i = 0; i < guia.length; i += 1) {
+        if (tocados.has(i)) continue;
+        const [gx, gy] = guia[i];
+        if (Math.hypot(gx - x, gy - y) < W * 0.045) tocados.add(i);
+      }
+      const pct = guia.length ? Math.round((tocados.size / guia.length) * 100) : 0;
+      if (pistaEl) pistaEl.textContent = pct + ' %';
+      if (pct >= 62 && !terminado) {
+        if (indice + 1 < glifos.length) {
+          indice += 1;
+          setTimeout(pintarGuia, 320);
+          decir('¡Ese! Ahora el siguiente.');
+        } else {
+          acierto();
+        }
+      }
+    }
+
+    lienzo.addEventListener('pointerdown', (e) => {
+      if (terminado) return;
+      pintando = true;
+      try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+      ultimo = pos(e);
+      ctx2.strokeStyle = 'rgba(107,167,216,0.95)';
+      ctx2.lineWidth = W * 0.035;
+      ctx2.lineCap = 'round';
+      ctx2.beginPath();
+      ctx2.moveTo(ultimo[0], ultimo[1]);
+      marcar(ultimo[0], ultimo[1]);
+    });
+
+    lienzo.addEventListener('pointermove', (e) => {
+      if (!pintando || terminado) return;
+      const p = pos(e);
+      ctx2.lineTo(p[0], p[1]);
+      ctx2.stroke();
+      ctx2.beginPath();
+      ctx2.moveTo(p[0], p[1]);
+      marcar(p[0], p[1]);
+      ultimo = p;
+    });
+
+    ['pointerup', 'pointercancel'].forEach(ev => lienzo.addEventListener(ev, () => {
+      pintando = false;
+      ultimo = null;
+    }));
+
+    pintarGuia();
+  }
+
   // ------------------------------------------------------------- arranque ---
   function montar({ conSaludo = true } = {}) {
     const ds = escena.dataset;
@@ -537,6 +904,8 @@
     dichoHace = 0;
 
     if (d.modo === 'patron') montarPatron();
+    else if (d.mecanica === 'elegir') montarElegirGenerico();
+    else if (d.mecanica === 'trazo') montarTrazo();
     else if (d.modo === 'repartir') montarRepartir();
     else if (d.mecanica === 'contar-y-elegir') montarElegir();
     else if (d.mecanica === 'contar-y-tocar') montarContar();

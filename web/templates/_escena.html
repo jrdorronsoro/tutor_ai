@@ -57,6 +57,30 @@
       <span class="etiqueta">contados</span>
     </div>
 
+  {% elif actividad.mecanica == 'elegir' %}
+    <div class="zona" id="zona"
+         data-modo="{{ actividad.parametros.modo }}"
+         data-a="{{ escalon.a if escalon.a is defined else '' }}"
+         data-b="{{ escalon.b if escalon.b is defined else '' }}"
+         data-visibles="{{ escalon.visibles if escalon.visibles is defined else '' }}"
+         data-nido="{{ escalon.total_nido if escalon.total_nido is defined else 0 }}"
+         data-letra="{{ escalon.letra if escalon.letra is defined else '' }}"
+         data-palabra="{{ escalon.palabra if escalon.palabra is defined else '' }}"
+         data-cuantas="{{ escalon.opciones if escalon.opciones is defined else 3 }}"
+         data-pool="{{ (actividad.parametros.letras or [])|join(',') }}"
+         data-objetos="{{ (escalon.imagenes or actividad.parametros.imagenes or [])|join(',') }}"></div>
+    <div class="opciones" id="opciones"></div>
+
+  {% elif actividad.mecanica == 'trazo' %}
+    <div class="zona trazo" id="zona"
+         data-glifos="{{ (escalon.glifos or actividad.parametros.glifos or [])|join(',') }}">
+      <div class="lienzo-envoltura">
+        <canvas id="lienzo" width="600" height="600"
+                aria-label="guía punteada para repasar con el dedo"></canvas>
+      </div>
+      <p class="trazo-pista" id="trazo-pista"></p>
+    </div>
+
   {% elif actividad.parametros.patron %}
     <div class="serie" id="serie"></div>
     <div class="opciones" id="opciones"></div>

@@ -100,3 +100,53 @@ misiones:
     duracion_min: 6
     criterio: mantiene la alternancia al menos seis piezas
     observa: si copia el color anterior en vez de la regla
+
+  - id: mision-de11-huevos
+    habilidad: DE-11
+    tema: dinosaurios
+    texto_nino: Cuatro calcetines. Esconde uno.
+    texto_adulto: >
+      Con cuatro calcetines o juguetes, que esconda él uno debajo de un cojín y
+      diga cuántos quedan a la vista. Después que adivine cuántos hay debajo
+      mirando los de fuera. Repetidlo escondiendo dos.
+    materiales: cuatro objetos iguales y un cojín
+    duracion_min: 3
+    criterio: dice cuántos hay debajo partiendo de los que ve y del total cuatro
+    observa: si cuenta los visibles y se para, o si busca el total
+
+  - id: mision-de12-suma
+    habilidad: DE-12
+    tema: futbol
+    texto_nino: Dos balones y uno más. ¿Cuántos?
+    texto_adulto: >
+      Que ponga dos balones (o pelotas) y añada uno. Pregúntale cuántos hay en
+      total sin dejarle contarlos otra vez. Luego tres y uno, y dos y dos.
+    materiales: pelotas o juguetes
+    duracion_min: 3
+    criterio: dice el total de la suma sin volver a contar uno a uno
+    observa: si recuenta con el dedo o si suma de cabeza
+
+  - id: mision-cr7-letras
+    habilidad: CR-7
+    tema: casa
+    texto_nino: Busca la letra E en casa.
+    texto_adulto: >
+      Buscad juntos la letra E en un cuento, en un cartón o en el periódico. Que
+      la señale y diga su sonido. Después, que busque una palabra que empiece
+      por E.
+    materiales: cuento o revista
+    duracion_min: 4
+    criterio: encuentra la E en un texto y dice una palabra que empieza por ella
+    observa: si confunde E con A o si reconoce la mayúscula pero no la minúscula
+
+  - id: mision-cr8-trazo
+    habilidad: CR-8
+    tema: casa
+    texto_nino: Escribe el 1 con el dedo.
+    texto_adulto: >
+      Que repase el número uno en el aire, en la mesa y luego en un papel con
+      lápiz. Lo mismo con la letra E. Sin corregirle el trazo hasta que acabe.
+    materiales: papel y lápiz
+    duracion_min: 4
+    criterio: repasa el uno y la E con un trazo continuo y sin salirse
+    observa: si empieza por abajo o si levanta el lápiz a mitad

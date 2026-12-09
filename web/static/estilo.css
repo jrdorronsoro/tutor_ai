@@ -369,3 +369,76 @@ body.adulto{background:#fbfaff}
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;
     transition-duration:.001s!important}
 }
+
+/* ------------------------------------------- elegir: sumas, letras, palabras */
+/* Una sola mecánica con cuatro caras. Todo lo que se toca mide 64 px o más. */
+.zona .escena-elegir{display:flex;align-items:center;justify-content:center;gap:10px;
+  flex-wrap:wrap;padding:6px 0}
+.grupo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;
+  border:3px dashed var(--linea-suave);border-radius:20px;padding:8px;max-width:48vw}
+.grupo .ficha{width:clamp(44px,12vw,72px);border-radius:16px}
+.signo{font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--tinta-suave);line-height:1}
+.tapado{position:relative;width:clamp(48px,13vw,76px);aspect-ratio:1;border-radius:16px;
+  border:var(--borde) solid var(--linea);background:#fff;box-shadow:var(--sombra);
+  display:grid;place-items:center;overflow:hidden}
+.tapado svg{position:absolute;inset:6%;width:88%;height:88%}
+.tapado span{position:relative;font-size:clamp(24px,6vw,34px);font-weight:900;
+  color:var(--tinta);text-shadow:0 0 6px #fff, 0 0 6px #fff, 0 0 6px #fff}
+.total-nido{display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;
+  background:#fff;border:var(--borde) solid var(--linea);box-shadow:var(--sombra)}
+.total-nido .num{font-size:clamp(30px,8vw,44px);font-weight:900;line-height:1;color:var(--violeta)}
+.total-nido .puntos-nido{font-size:clamp(16px,4.4vw,22px);letter-spacing:2px;color:var(--violeta);
+  opacity:.75}
+.grupo.nido{max-width:none;padding:12px 14px}
+.letra-grande{font-size:clamp(88px,24vw,150px);font-weight:900;line-height:1;color:var(--violeta);
+  text-shadow:0 6px 0 rgba(22,18,51,.12)}
+.altavoz{width:clamp(84px,22vw,118px);aspect-ratio:1;border-radius:50%;background:var(--papel);
+  border:var(--borde) solid var(--linea);box-shadow:var(--sombra);font-size:clamp(36px,9vw,52px);
+  display:grid;place-items:center}
+.altavoz:active{transform:scale(.94)}
+#opciones button{font-size:clamp(32px,8vw,50px);font-weight:900;color:var(--tinta);
+  font-variant-numeric:tabular-nums}
+#opciones button.bien{background:var(--menta);color:#fff;border-color:var(--menta-osc)}
+#opciones button.mal{animation:temblor .34s ease}
+#opciones button.usada{opacity:.32;pointer-events:none}
+/* En fila: `repeat(auto-fit, minmax(0,1fr))` colapsaba a una columna y la
+   cuarta letra caía sola a la línea de abajo. Con flex, todas al mismo ancho. */
+#opciones.fila{display:flex;flex-wrap:nowrap;gap:8px}
+#opciones.fila button{flex:1 1 0;min-width:0;min-height:clamp(72px,10vh,100px);
+  padding:6%;font-size:clamp(26px,7vw,40px);box-shadow:0 6px 0 var(--linea)}
+.huecos{display:flex;gap:10px;flex-wrap:nowrap;justify-content:center}
+.hueco-letra{flex:0 0 auto;width:clamp(52px,15vw,74px);aspect-ratio:1;border:3px dashed var(--violeta);
+  border-radius:14px;background:rgba(108,76,241,.05);
+  display:grid;place-items:center;font-size:clamp(26px,7vw,36px);font-weight:900;line-height:1}
+.hueco-letra .fantasma{opacity:.32}
+.hueco-letra .puesta{color:var(--violeta)}
+.altavoz.sonando{animation:late .5s ease-in-out infinite}
+@keyframes late{50%{transform:scale(1.06);box-shadow:0 0 0 10px rgba(58,160,255,.18)}}
+
+/* ------------------------------------------------------------ trazo -------- */
+.zona.trazo{gap:10px}
+.lienzo-envoltura{width:min(86vw,50vh,400px);aspect-ratio:1;padding:6px;border-radius:28px;
+  border:var(--borde) solid var(--linea);box-shadow:var(--sombra-alta);background:#161233}
+.zona.trazo canvas{width:100%;height:100%;border-radius:22px;touch-action:none;display:block}
+.trazo-pista{margin:0;font-size:18px;font-weight:900;color:var(--tinta);min-height:22px;
+  font-variant-numeric:tabular-nums}
+
+/* ------------------------------------- apaisado: los juegos nuevos, al final
+   Estas reglas van aquí a propósito: las de arriba se escribieron antes que las
+   base del bloque «elegir/trazo» y perdían por orden. En una tablet apaisada el
+   alto manda, así que el lienzo crece y las fichas se achican lo justo. */
+@media (orientation:landscape) and (max-height:600px){
+  .lienzo-envoltura{width:min(60vh,42vw,300px)}
+  .escena{padding-bottom:0}
+  .pie-juego{padding:0 14px 4px}
+  .zona.trazo{gap:4px}
+  .trazo-pista{font-size:14px}
+  .grupo .ficha,.tapado{width:clamp(40px,7vh,60px)}
+  .total-nido .num{font-size:clamp(24px,5vh,34px)}
+  .escena-elegir{gap:6px}
+  .letra-grande{font-size:clamp(64px,20vh,110px)}
+  .altavoz{width:clamp(64px,18vh,100px)}
+  #opciones.fila button{min-height:clamp(54px,13vh,80px)}
+  .opciones{padding-bottom:0}
+  .escena{gap:4px;padding:0 10px}
+}

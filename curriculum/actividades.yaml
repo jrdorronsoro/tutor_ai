@@ -250,3 +250,207 @@ actividades:
       - tipo: alterna-por-suerte
         respuesta: repetir el patrón en voz alta con palmadas
     mision: mision-de6-collar
+
+  # ============================================================ Ampliación 2026-12
+  # Objetivos de la tarea del colegio (11 dic). Dos mecánicas nuevas —`elegir`
+  # (una respuesta entre tres) y `trazo` (repasar un glifo con el dedo)— que
+  # sirven a cuatro habilidades. Instrucciones de ocho palabras como mucho.
+
+  # ------------------------------------------------- DE-11 · descomponer el 4
+  - id: act-de11-nido-tapados
+    habilidad: DE-11
+    tema: dinosaurios
+    mecanica: elegir
+    estado: propuesto
+    objetivo: decir cuántos huevos quedan tapados para completar los cuatro del nido
+    voz:
+      instruccion: ¿Cuántas huellas hay tapadas?
+      ejemplo: En el nido caben cuatro. Mira cuántos se ven.
+      refuerzo:
+        - ¡Ese es! Lo has visto sin contarlo todo.
+        - Has pensado cuántos faltaban. ¡Muy bien!
+      ayuda: Mira los que se ven y piensa cuántos faltan.
+      cierre: Nido completo. ¡A otra cosa!
+    parametros:
+      modo: descomponer
+      total_nido: 4
+      imagenes: [huella-1, huella-2, huella-3, huella-4]
+    escalones:
+      - {nivel: 1, visibles: 3, total_nido: 4}
+      - {nivel: 2, visibles: 2, total_nido: 4}
+      - {nivel: 3, visibles: 1, total_nido: 4}
+    errores:
+      - tipo: cuenta-solo-lo-que-ve
+        respuesta: decir el total del nido en voz alta antes de preguntar
+      - tipo: adivina
+        respuesta: tapar y destapar uno para que vea la relación
+    mision: mision-de11-huevos
+
+  # ------------------------------------------------------ DE-12 · suma hasta 4
+  - id: act-de12-balon-suma
+    habilidad: DE-12
+    tema: futbol
+    mecanica: elegir
+    estado: propuesto
+    objetivo: juntar dos grupos de balones y decir el total sin contarlos otra vez
+    voz:
+      instruccion: ¿Cuántos balones hay en total?
+      ejemplo: Estos y estos juntos.
+      refuerzo:
+        - ¡Juntos son esos! Muy bien.
+        - Has juntado los dos grupos. ¡Genial!
+      ayuda: Cuenta primero un grupo, y sigue con el otro.
+      cierre: Todos juntos. ¡A jugar!
+    parametros:
+      modo: suma
+      imagenes: [balon-rojo, balon-azul, balon-verde, balon-blanco]
+    escalones:
+      - {nivel: 1, a: 1, b: 1}
+      - {nivel: 2, a: 2, b: 1}
+      - {nivel: 3, a: 2, b: 2}
+    errores:
+      - tipo: cuenta-un-grupo
+        respuesta: señalar los dos grupos seguidos mientras cuenta
+      - tipo: pierde-el-total
+        respuesta: "repetir la suma en voz alta con él: dos y dos son cuatro"
+    mision: mision-de12-suma
+
+  # ------------------------------------------- CR-7 · mayúscula y minúscula
+  - id: act-cr7-pareja-letras
+    habilidad: CR-7
+    tema: superheroes
+    mecanica: elegir
+    estado: propuesto
+    objetivo: encontrar la minúscula que va con la mayúscula que se enseña
+    voz:
+      instruccion: ¿Cuál es la minúscula de esta letra?
+      ejemplo: Esta es la grande. Busca la pequeña.
+      refuerzo:
+        - ¡La misma letra, en pequeño! Muy bien.
+        - Has visto que son la misma. ¡Genial!
+      ayuda: Tienen la misma forma, una grande y otra pequeña.
+      cierre: Pareja encontrada. ¡Buen ojo!
+    parametros:
+      modo: letra
+      letras: [E, A, I, O, U, M, S, P, L]
+    escalones:
+      - {nivel: 1, letra: E, opciones: 2}
+      - {nivel: 2, letra: A, opciones: 3}
+      - {nivel: 3, letra: M, opciones: 3}
+    errores:
+      - tipo: elige-por-tamano
+        respuesta: comparar las dos formas con el dedo
+      - tipo: confunde-vocal-consonante
+        respuesta: decir el sonido de la letra antes de elegir
+    mision: mision-cr7-letras
+
+  # ---------------------------------------- CR-7 · sonido inicial de la E
+  - id: act-cr7-sonido-e
+    habilidad: CR-7
+    tema: pokemon
+    mecanica: elegir
+    estado: propuesto
+    objetivo: reconocer de oído con qué letra empieza una palabra que suena
+    voz:
+      instruccion: Elefante. ¿Con qué letra empieza?
+      ejemplo: Eeeelefante. Suena al principio.
+      refuerzo:
+        - ¡Empieza por E! La has oído.
+        - Has escuchado el principio. ¡Muy bien!
+      ayuda: "Alarga el primer sonido con él: eeeelefante."
+      cierre: Palabra escuchada. ¡Buen oído!
+    parametros:
+      modo: sonido
+      letras: [E, A, I, O]
+    escalones:
+      - {nivel: 1, palabra: elefante, letra: E, opciones: 2}
+      - {nivel: 2, palabra: estrella, letra: E, opciones: 3}
+      - {nivel: 3, palabra: escalera, letra: E, opciones: 3}
+    errores:
+      - tipo: elige-por-suerte
+        respuesta: repetir la palabra alargando el primer sonido
+      - tipo: confunde-con-a
+        respuesta: "decir las dos palabras seguidas: elefante, abeja"
+    mision: mision-cr7-letras
+
+  # ---------------------------------------------- CR-8 · repasar cifras
+  - id: act-cr8-trazo-cifras
+    habilidad: CR-8
+    tema: casa
+    mecanica: trazo
+    estado: propuesto
+    objetivo: repasar la cifra con el dedo siguiendo la guía punteada
+    voz:
+      instruccion: Repasa el número con el dedo.
+      ejemplo: Empieza por el punto y sigue la línea.
+      refuerzo:
+        - ¡Lo has repasado entero! Muy bien.
+        - Trazo limpio. ¡Genial!
+      ayuda: Pon el dedo en el punto verde y sigue hasta el final.
+      cierre: Número hecho. ¡Buen trazo!
+    parametros:
+      glifos: [1, 0, 2, 3, 4]
+    escalones:
+      - {nivel: 1, glifos: [1]}
+      - {nivel: 2, glifos: [1, 0]}
+      - {nivel: 3, glifos: [0, 3, 4]}
+    errores:
+      - tipo: empieza-por-el-final
+        respuesta: señalar el punto verde de salida
+      - tipo: levanta-el-dedo
+        respuesta: hacer el trazo en el aire juntos antes
+    mision: mision-cr8-trazo
+
+  # ---------------------------------------------- CR-8 · repasar la E
+  - id: act-cr8-trazo-e
+    habilidad: CR-8
+    tema: futbol
+    mecanica: trazo
+    estado: propuesto
+    objetivo: repasar la letra E mayúscula y su minúscula sobre la guía
+    voz:
+      instruccion: Repasa la letra con el dedo.
+      ejemplo: Primero la grande, luego la pequeña.
+      refuerzo:
+        - ¡Letra repasada! Muy bien.
+        - La E entera. ¡Genial!
+      ayuda: Empieza arriba y baja recto.
+      cierre: Letra hecha. ¡Buen trazo!
+    parametros:
+      glifos: [E, e]
+    escalones:
+      - {nivel: 1, glifos: [E]}
+      - {nivel: 2, glifos: [E, e]}
+    errores:
+      - tipo: pierde-el-orden
+        respuesta: contar los tres palos de la E antes de empezar
+    mision: mision-cr8-trazo
+
+  # ------------------------------------- CR-3 · su nombre, letra a letra
+  - id: act-cr3-ordenar-palabra
+    habilidad: CR-3
+    tema: dinosaurios
+    mecanica: elegir
+    estado: propuesto
+    objetivo: tocar las letras en orden para formar una palabra conocida
+    voz:
+      instruccion: Toca las letras en orden.
+      ejemplo: Primero la de la izquierda.
+      refuerzo:
+        - ¡Palabra completa! Muy bien.
+        - Todas en su sitio. ¡Genial!
+      ayuda: Mira la primera letra y búscala abajo.
+      cierre: Palabra escrita. ¡Buen trabajo!
+    parametros:
+      modo: palabra
+      palabra: DINO
+    escalones:
+      - {nivel: 1, palabra: DINO}
+      - {nivel: 2, palabra: REX}
+      - {nivel: 3, palabra: HUESO}
+    errores:
+      - tipo: empieza-por-el-final
+        respuesta: poner el dedo en la primera letra y decir su nombre
+      - tipo: repite-letra
+        respuesta: ir tapando las letras ya colocadas
+    mision: mision-cr8-trazo

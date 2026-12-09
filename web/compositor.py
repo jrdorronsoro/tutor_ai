@@ -158,6 +158,11 @@ def pedir_variante(act: dict, escalon: dict, imagenes: dict, tema: str,
     """Intenta hasta N veces; devuelve la variante validada o None."""
     if not disponible():
         return None
+    # Las mecánicas nuevas llevan la orden pegada al dato (una suma pide el
+    # total, un trazo pide repasar): el modelo no tiene nada que mejorar y sí
+    # mucho que romper, así que no se le pide variante.
+    if act.get("mecanica") in ("elegir", "trazo"):
+        return None
     permitidas = [i for i, meta in imagenes.items()
                   if meta.get("tema") == tema][:14] or list(imagenes)[:14]
     plantilla = {

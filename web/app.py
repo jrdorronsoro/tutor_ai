@@ -314,6 +314,28 @@ def ajustes() -> dict:
         return {f["clave"]: f["valor"] for f in c.execute("SELECT * FROM ajustes")}
 
 
+def _total_items(act: dict, escalon: dict) -> int:
+    """Cuántas piezas manda la escena.
+
+    Las mecánicas viejas ya traían `maximo`/`total`; las nuevas (suma,
+    descomposición, trazo) lo dicen con sus propios campos y sin esto el
+    contador de la escena se quedaba en tres.
+    """
+    for clave in ("maximo", "rojas", "total", "total_nido"):
+        if escalon.get(clave):
+            return int(escalon[clave])
+    if act.get("mecanica") == "elegir":
+        a, b = escalon.get("a"), escalon.get("b")
+        if isinstance(a, int) and isinstance(b, int):
+            return a + b
+        if isinstance(escalon.get("visibles"), int):
+            return int(escalon["visibles"])
+        return 1
+    if act.get("mecanica") == "trazo":
+        return len(escalon.get("glifos") or (act.get("parametros") or {}).get("glifos") or []) or 1
+    return 3
+
+
 def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     plan = json.loads(fila["plan"])
     if plan and plan[0].get("_plan") != PLAN_VERSION:
@@ -376,7 +398,7 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
         except Exception as exc:
             print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
 
-    total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
+    total = _total_items(act, escalon)
     return {
         "actividad": act, "escalon": escalon, "indice": indice,
         "total_actividades": len(plan), "presupuesto": minutos_de(ajustes()) * 60,
@@ -480,7 +502,7 @@ def ver(request: Request, ident: str):
     act = dict(act)
     act["_nivel"] = 1
     escalon = act["escalones"][0]
-    total = int(escalon.get("maximo") or escalon.get("rojas") or escalon.get("total") or 3)
+    total = _total_items(act, escalon)
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": 0,
         "total_actividades": 1, "presupuesto": 3600,

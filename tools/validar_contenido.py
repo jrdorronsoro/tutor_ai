@@ -23,7 +23,13 @@ CURRICULO = RAIZ / "curriculum"
 MANIFIESTO = RAIZ / "assets" / "img" / "manifest.yaml"
 
 TEMAS = {"futbol", "pokemon", "dinosaurios", "superheroes", "casa"}
-MECANICAS = {"contar-y-elegir", "contar-y-tocar", "arrastrar-a-la-caja"}
+MECANICAS = {"contar-y-elegir", "contar-y-tocar", "arrastrar-a-la-caja",
+             "elegir", "trazo"}
+
+# Modos de `elegir`: cada uno exige sus campos (sumandos, letra, palabra). Sin
+# esta comprobación, una suma sin sumandos pasa el validador y revienta delante
+# del niño.
+MODOS = {"suma", "descomponer", "letra", "sonido", "palabra"}
 ESTADOS = {"propuesto", "aprobado", "retirado"}
 PALABRAS_MAX = 8
 # En la ayuda no se corrige con negaciones: se muestra. En los refuerzos se
@@ -83,6 +89,42 @@ def validar() -> list[str]:
             fallos.append(f"{where} tema desconocido: {act.get('tema')}")
         if act.get("mecanica") not in MECANICAS:
             fallos.append(f"{where} mecánica desconocida: {act.get('mecanica')}")
+
+        # Las mecánicas nuevas se sirven desde JS con datos del escalón: si falta
+        # un campo, la escena se pinta vacía y no hay ningún error visible.
+        GLIFOS = {"0", "1", "2", "3", "4", "E", "e"}
+        if act.get("mecanica") == "elegir":
+            modo = (act.get("parametros") or {}).get("modo")
+            if modo not in MODOS:
+                fallos.append(f"{where} modo de «elegir» desconocido: {modo}")
+            for e in activo(act):
+                if modo == "suma":
+                    a, b = e.get("a"), e.get("b")
+                    if not isinstance(a, int) or not isinstance(b, int):
+                        fallos.append(f"{where} nivel {e.get('nivel')}: la suma necesita a y b")
+                    elif a + b > 5 or a < 0 or b < 0:
+                        fallos.append(f"{where} nivel {e.get('nivel')}: {a}+{b} se sale de «hasta cinco»")
+                elif modo == "descomponer":
+                    vis, tot = e.get("visibles"), e.get("total_nido")
+                    if not isinstance(vis, int) or not isinstance(tot, int):
+                        fallos.append(f"{where} nivel {e.get('nivel')}: falta visibles o total_nido")
+                    elif not 0 < vis < tot <= 4:
+                        fallos.append(f"{where} nivel {e.get('nivel')}: {vis} visibles de {tot} "
+                                      f"no es una descomposición del cuatro")
+                elif modo in ("letra", "sonido"):
+                    if not e.get("letra"):
+                        fallos.append(f"{where} nivel {e.get('nivel')}: falta la letra")
+                elif modo == "palabra" and not e.get("palabra"):
+                    fallos.append(f"{where} nivel {e.get('nivel')}: falta la palabra")
+        if act.get("mecanica") == "trazo":
+            for e in activo(act):
+                glifos = e.get("glifos") or (act.get("parametros") or {}).get("glifos")
+                if not glifos:
+                    fallos.append(f"{where} nivel {e.get('nivel')}: el trazo necesita glifos")
+                    continue
+                for g in glifos:
+                    if str(g) not in GLIFOS:
+                        fallos.append(f"{where} glifo sin dibujo: {g} (hay {sorted(GLIFOS)})")
         if act.get("estado") not in ESTADOS:
             fallos.append(f"{where} estado inválido: {act.get('estado')}")
         if act.get("habilidad") not in habilidades:

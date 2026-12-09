@@ -151,3 +151,32 @@ habilidades:
     consolidada: cuenta hasta 5 y nombra cuatro colores sin apoyo
     prioridad: 3
     estado: aplazado   # Q-07: se decide tras el piloto
+
+  # ------------------------- Ampliación 2026-12 · objetivos del colegio (11 dic)
+  - id: DE-11
+    nombre: Composición y descomposición
+    area: II
+    observable: con cuatro objetos a la vista, dice cuántos faltan para tener cuatro
+    consolidada: descompone el cuatro de las tres maneras sin apoyo, en dos sesiones
+    prioridad: 1
+
+  - id: DE-12
+    nombre: Suma hasta cinco
+    area: II
+    observable: junta dos grupos y dice el total sin volver a contarlos
+    consolidada: suma hasta cinco con resultado correcto en dos sesiones distintas
+    prioridad: 1
+
+  - id: CR-7
+    nombre: Letras y sonidos
+    area: III
+    observable: empareja mayúscula y minúscula y dice con qué letra empieza una palabra
+    consolidada: empareja seis parejas y acierta el sonido inicial de cuatro palabras
+    prioridad: 1
+
+  - id: CR-8
+    nombre: Grafía de cifras y letras
+    area: III
+    observable: repasa las cifras del cero al cuatro y la letra E sobre guía punteada
+    consolidada: repasa cinco glifos seguidos sin salirse del trazo
+    prioridad: 2
