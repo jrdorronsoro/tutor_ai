@@ -64,7 +64,10 @@ COMPANEROS = [
 def _version_estaticos() -> str:
     """Hash de los estáticos: cambia la URL al cambiar el fichero (caché)."""
     h = hashlib.sha256()
-    for f in sorted((RAIZ / "static").glob("*")):
+    # rglob + is_file: las fuentes viven en static/fonts y un directorio no se lee.
+    for f in sorted((RAIZ / "static").rglob("*")):
+        if not f.is_file():
+            continue
         h.update(f.read_bytes())
         h.update(str(f.stat().st_mtime_ns).encode())
     return h.hexdigest()[:8]
