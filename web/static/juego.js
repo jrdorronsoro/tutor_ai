@@ -476,6 +476,10 @@
     if (objetivo === 0 && fichas.length) setTimeout(acierto, 700);
 
     fichas.forEach(f => arrastrar(f, [caja], () => colocar(f)));
+    // Un toque también coloca: a los cuatro años el arrastre fino no siempre
+    // sale, y si no sale la pantalla se queda igual y el niño repite el toque
+    // oyendo el mismo nombre. Arrastrar sigue funcionando.
+    fichas.forEach(f => f.addEventListener('click', () => colocar(f)));
     caja.addEventListener('click', () => {
       const sel = document.querySelector('.ficha.sel');
       if (sel) colocar(sel);
@@ -1066,6 +1070,24 @@
     e.currentTarget.textContent = mudo ? '🔇' : '🔈';
     if (mudo) callar(); else decir(ultimoTexto || d.instruccion);
   });
+
+  // En pantalla táctil el navegador cancela el `click` si el dedo se mueve un
+  // par de píxeles (lo interpreta como scroll). El niño oye el número y la app
+  // no avanza: parece que «se queda pillada». `pointerup` sí llega, así que si
+  // en 150 ms no ha habido click, se sintetiza uno.
+  let pendienteToque = null;
+  document.addEventListener('click', () => { pendienteToque = null; }, true);
+  document.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse') return;
+    const el = e.target.closest('button, .ficha, .caja, .plato, [data-destino]');
+    if (!el) return;
+    const marca = setTimeout(() => {
+      if (pendienteToque !== marca) return;
+      pendienteToque = null;
+      el.click();
+    }, 150);
+    pendienteToque = marca;
+  }, true);
 
   document.addEventListener('pointerdown', desbloquearAudio, { once: true });
   document.addEventListener('pointerdown', () => {

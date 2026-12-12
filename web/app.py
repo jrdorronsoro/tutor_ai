@@ -620,9 +620,27 @@ def practica(request: Request):
     """
     if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
         return RedirectResponse("/adulto", status_code=303)
-    base = elegir_plan(semilla="practica-" + str(time.time_ns()))
-    plan = (base * 4)[:24]
-    plan = [dict(a) for a in plan]
+    # La batería recorre TODAS las actividades, no seis veces el foco del día:
+    # repetir la misma pantalla hace pensar que la app no avanza.
+    acts = [a for a in cargar_actividades() if a.get("estado") in ("propuesto", "aprobado")]
+    dom = dominio()
+    rnd = random.Random(time.time_ns())
+    orden = list(acts)
+    rnd.shuffle(orden)
+    plan = []
+    while len(plan) < 24 and orden:
+        for a in orden:
+            if len(plan) >= 24:
+                break
+            paso = dict(a)
+            paso["_nivel"] = _nivel_para(dom.get(a["habilidad"], {}).get("p", 0.6))
+            paso["_paso"] = len(plan) + 1
+            paso["_final"] = False
+            paso["_habilidad_foco"] = a["habilidad"]
+            paso["_bloque"] = "practica"
+            paso["_plan"] = PLAN_VERSION
+            plan.append(paso)
+        rnd.shuffle(orden)
     for i, a in enumerate(plan):
         a["_nivel"] = 1
         a["_paso"] = i + 1

@@ -118,6 +118,7 @@ body.juego{
   gap:4px;min-height:0;overflow:auto;padding:2px 0;scrollbar-width:none}
 .zona::-webkit-scrollbar,.tablero::-webkit-scrollbar{width:0;height:0}
 .zona .tablero{flex:0 1 auto;overflow:visible}
+button,.ficha,.caja,.plato{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ficha{flex:0 0 auto;width:clamp(96px,26vw,132px);aspect-ratio:1;border-radius:20px;background:#fff;
   border:var(--borde) solid var(--linea);
   box-shadow:var(--sombra);display:grid;place-items:center;
