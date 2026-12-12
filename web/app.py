@@ -1267,7 +1267,10 @@ def version_imagenes() -> str:
     global _VERSION_IMG
     if _VERSION_IMG is None:
         import inspect
-        fuente = inspect.getsource(figura) + inspect.getsource(_color) + str(sorted(COLORES.items()))
+        # el arte también versiona: si cambia una pieza, la URL cambia y el
+        # navegador no sigue enseñando el SVG viejo durante 24 h de caché
+        fuente = (inspect.getsource(figura) + inspect.getsource(_color)
+                  + str(sorted(COLORES.items())) + repr(ARTE))
         _VERSION_IMG = hashlib.sha256(fuente.encode()).hexdigest()[:8]
     return _VERSION_IMG
 
@@ -1288,7 +1291,7 @@ ARTE = (
     ("caja", None, "r-caja.png"),
     ("huella", None, "r-huella.png"),
     ("galleta", None, "r-galleta.png"),
-    ("balon", None, "r-balon.png"),
+    ("balon", "roja", "r-balon.png"),
     ("tenedor", None, "r-tenedor.png"),
     ("capa", "roja", "r-capa.png"),
     ("plato", None, "r-plato.png"),

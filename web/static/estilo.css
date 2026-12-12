@@ -696,3 +696,10 @@ body::before{
 @keyframes recibeCaja{0%{transform:none}30%{transform:translateY(4px) scale(1.03)}100%{transform:none}}
 .dentro img{animation:cae .34s cubic-bezier(.2,.8,.25,1)}
 @keyframes cae{from{opacity:0;transform:translateY(-22px) rotate(8deg) scale(.86)}to{opacity:1;transform:none}}
+
+/* Respaldo sin destruir el nodo: si la ilustración no carga, se esconde la
+   imagen y aparece el emoji. Antes el onerror borraba la imagen y, cuando el
+   bocadillo se rehacía en cada paso, el error saltaba y el dibujo se perdía. */
+.carita-emoji{display:none}
+.carita-img.roto{display:none}
+.carita-img.roto + .carita-emoji{display:inline}

@@ -1025,7 +1025,19 @@
     dichoHace = 0;
     const carita = document.getElementById('carita');
     if (carita) {
-      carita.textContent = d.emoji || carita.textContent;
+      // El compañero es ilustración; el emoji queda solo como respaldo. Antes
+      // esto metía el emoji como texto y borraba el dibujo en el primer saludo.
+      if (!carita.querySelector('.carita-img')) {
+        carita.innerHTML = '<img class="carita-img" alt=""><span class="carita-emoji"></span>';
+      }
+      const img = carita.querySelector('.carita-img');
+      const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[d.id] || 'r-cohete';
+      if (img && img.getAttribute('src') !== '/static/arte/' + arte + '.png') {
+        img.onerror = () => img.classList.add('roto');
+        img.src = '/static/arte/' + arte + '.png';
+      }
+      const emo = carita.querySelector('.carita-emoji');
+      if (emo) emo.textContent = d.emoji || '';
       carita.classList.remove('salta', 'duda');
     }
 
