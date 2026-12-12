@@ -1285,6 +1285,9 @@ ARTE = (
     ("huella", "r-huella.png"),
     ("galleta", "r-galleta.png"),
     ("balon", "r-balon.png"),
+    ("tenedor", "r-tenedor.png"),
+    ("capa", "r-capa.png"),
+    ("plato", "r-plato.png"),
 )
 
 
