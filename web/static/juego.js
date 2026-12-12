@@ -1060,7 +1060,8 @@
     if (!d.presupuesto || !d.inicio) return;
     const transcurrido = (Date.now() - (d.inicio * 1000 || Date.now())) / 1000;
     const quedan = Math.max(0, Math.round((d.presupuesto - transcurrido) / 60));
-    reloj.textContent = quedan + ' min';
+    // Sin reloj en pantalla: se calcula para el corte del servidor, no se enseña.
+    reloj.textContent = '';
     // El presupuesto se cumple aquí, no solo se pinta: si el plan es más largo
     // que los minutos, la sesión termina igual.
     if (d.presupuesto && d.inicio && transcurrido >= d.presupuesto && !terminado && !cerrado) {
