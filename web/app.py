@@ -83,9 +83,12 @@ plantillas.env.globals["version_img"] = lambda: version_imagenes()
 # ------------------------------------------------------------------ datos ----
 
 def bd() -> sqlite3.Connection:
-    c = sqlite3.connect(BD)
+    """Conexión a la base. `busy_timeout`: dos escrituras a la vez se esperan en
+    lugar de fallar con «database is locked» (que el cliente leía como fin)."""
+    c = sqlite3.connect(BD, timeout=10)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA busy_timeout=10000")
     return c
 
 
@@ -226,14 +229,15 @@ def _nivel_para(p: float) -> int:
     return 3 if p > 0.8 else (1 if p < 0.55 else 2)
 
 
-def actualizar_estado(habilidad: str) -> None:
+def actualizar_estado(habilidad: str, conexion=None) -> None:
     """Recalcula el agregado desde los intentos en crudo.
 
     Se recalcula, no se acumula: así el número del panel y la decisión del
     planificador salen siempre de la misma evidencia, aunque se borre progreso
     o se importe una base antigua.
     """
-    with bd() as c:
+    contexto = bd() if conexion is None else conexion
+    with contexto as c:
         filas = [dict(r) for r in c.execute(
             "SELECT acierto, ayuda, creado FROM intentos WHERE habilidad=? ORDER BY creado DESC",
             (habilidad,))]
@@ -606,6 +610,34 @@ async def _redirigir(request: Request, exc: HTTPException):
     return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
 
 
+@app.get("/practica")
+def practica(request: Request):
+    """Batería completa, sin el corte de doce minutos.
+
+    Veinticuatro pasos encadenados del mismo plan (70/20/10) y casi una hora de
+    presupuesto: para repasar de verdad o para probar contenido sin esperar al
+    corte. No toca los ajustes del día a día.
+    """
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        return RedirectResponse("/adulto", status_code=303)
+    base = elegir_plan(semilla="practica-" + str(time.time_ns()))
+    plan = (base * 4)[:24]
+    plan = [dict(a) for a in plan]
+    for i, a in enumerate(plan):
+        a["_nivel"] = 1
+        a["_paso"] = i + 1
+        a["_final"] = i == len(plan) - 1
+    comp = random.choice(COMPANEROS)
+    with bd() as c:
+        cur = c.execute("INSERT INTO sesiones(inicio, plan, mision, companero, prorroga) VALUES(?,?,?,?,?)",
+                        (time.time(), json.dumps(plan, ensure_ascii=False), plan[-1]["mision"],
+                         json.dumps(comp, ensure_ascii=False), 45 * 60))
+        sid = cur.lastrowid
+    resp = RedirectResponse("/j/0", status_code=303)
+    resp.set_cookie(COOKIE, f"{sid}.{_firma(str(sid))}", httponly=True, samesite="lax", max_age=7200)
+    return resp
+
+
 @app.get("/entrar", response_class=HTMLResponse)
 def entrar_form(request: Request):
     return plantillas.TemplateResponse(request, "entrar.html", {"error": ""})
@@ -694,7 +726,7 @@ async def intento(request: Request):
         c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
                   "VALUES(?,?,?,?,?,?,?)",
                   (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
-        actualizar_estado(act["habilidad"])
+        actualizar_estado(act["habilidad"], c)
         # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
         # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
         if indice + 1 < len(plan):
