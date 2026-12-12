@@ -21,7 +21,7 @@
       <div class="fila">
         <span class="hab">{{ h.nombre or h.habilidad }}</span>
         <span class="detalle">{{ h.habilidad }}</span>
-        <span class="estado {{ h.estado }}">{{ h.estado }}</span>
+        <span class="estado {{ h.estado }}">{{ 'ya lo haces tú solo' if h.estado == 'consolidada' else ('en ello' if h.estado in ('floja', 'aprendiendo') else h.estado) }}</span>
         <span class="detalle">{{ h.a }} de {{ h.n }}{% if h.ay %} · {{ h.ay }} con ayuda{% endif %}</span>
       </div>
       {% endfor %}
@@ -52,7 +52,7 @@
       {% if m.estado == 'hecha' %}
       <div class="fila">
         <span class="hab">{{ m.id }}</span>
-        <span class="estado consolidada">hecha</span>
+        <span class="estado consolidada">misión hecha</span>
         {% if m.nota %}<span class="detalle">{{ m.nota }}</span>{% endif %}
       </div>
       {% endif %}
