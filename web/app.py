@@ -320,11 +320,14 @@ def _escalones(disponibles: list[dict], base: int) -> list[int]:
 
 
 def elegir_plan(semilla: str | None = None) -> list[dict]:
-    """Seis pasos con la regla 70/20/10 y memoria entre sesiones.
+    """Doce pasos con la regla 70/20/10 y memoria entre sesiones.
 
-    - 4 de refuerzo: la habilidad floja dentro de la banda de aprendizaje.
+    - 10 de refuerzo: la habilidad floja, con el nivel subiendo paso a paso.
     - 1 de mantenimiento: una consolidada que hace dos sesiones que no se toca.
     - 1 de exploración: un tema que le gusta al niño, con la misma destreza.
+
+    Doce y no seis porque seis pasos se acaban en minuto y medio: el arco tiene
+    que durar la sesión entera (ADR-025).
 
     El plan se genera una vez y se guarda en la sesión: recargar no lo cambia y
     la semilla lo hace reproducible. Sin memoria (tablas `estado_habilidad` e
@@ -379,11 +382,22 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
         if exploracion:
             _marcar_tema(tema)
 
-    bloques = ["refuerzo", "refuerzo", "mantenimiento", "refuerzo", "exploracion", "refuerzo"]
+    # Doce pasos, como el arco de Synthesis: dos de calentamiento, seis que suben
+    # de nivel, mantenimiento a mitad, y dos finales con el reto. El arco visible
+    # crece y la sesión llega a los doce minutos sin estirar un paso seis veces.
+    bloques = ["refuerzo", "refuerzo"] + ["refuerzo"] * 5 + ["mantenimiento", "refuerzo",
+              "exploracion", "refuerzo", "refuerzo"]
+    # El nivel de cada paso de refuerzo: empieza por debajo de su banda, sube y
+    # termina por encima. Lo que el niño ve es una escalera, no seis pantallas
+    # iguales.
+    rampa = [max(1, base - 1), base, base, base, min(3, base + 1), min(3, base + 1),
+             min(3, base + 1), None, min(3, base + 1), None, min(3, base + 2), min(3, base + 2)]
+    # Con doce bloques el mantenimiento va en el octavo y la exploración en el
+    # décimo: si no hay candidata, ese hueco vuelve al refuerzo.
     if mantenimiento is None:
-        bloques[2] = "refuerzo"
+        bloques[7] = "refuerzo"
     if exploracion is None:
-        bloques[4] = "refuerzo"
+        bloques[9] = "refuerzo"
 
     pasos: list[dict] = []
     anterior = None
@@ -397,7 +411,7 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             nivel = max(1, base - 1) if exploracion["habilidad"] == foco else _nivel_para(
                 dom.get(exploracion["habilidad"], {}).get("p", 0.6))
         else:
-            nivel = escalones[i_escalon % len(escalones)]
+            nivel = rampa[i] if rampa[i] else escalones[i_escalon % len(escalones)]
             i_escalon += 1
             candidatas_paso = [a for a in por_habilidad[foco] if a["id"] != anterior]
             act = rnd.choice(candidatas_paso or por_habilidad[foco])

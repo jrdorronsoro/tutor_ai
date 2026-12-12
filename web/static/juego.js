@@ -1103,7 +1103,9 @@
   })();
 
   if (pantallaInicio && !yaDesbloqueado) {
-    pantallaInicio.querySelector('button').addEventListener('click', () => {
+    // Toda la tarjeta arranca, no solo el altavoz: a los cuatro años el botón
+    // pequeño se falla y el altavoz significa «repetir» en el resto de la app.
+    pantallaInicio.addEventListener('click', () => {
       desbloquearAudio();
       pantallaInicio.classList.add('fuera');
       setTimeout(() => pantallaInicio.remove(), 250);
