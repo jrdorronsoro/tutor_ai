@@ -4,32 +4,36 @@
    de 64 px. El niño no lee: la voz manda y la pantalla solo la acompaña. */
 
 :root{
+  /* Sistema visual «taller de formas» (revisión con gpt-6-astra, 12-12):
+     fondo cálido, superficies blancas, contorno fuerte solo en lo que se toca. */
   /* tinta y papel */
-  --tinta:#161233; --tinta-suave:#5b5680; --papel:#ffffff;
-  --fondo-a:#efeaff; --fondo-b:#fff4e8;
-  --linea:#161233; --linea-suave:#e6e1f7;
-  /* acentos */
-  --violeta:#6c4cf1; --violeta-osc:#5236c9;
-  --coral:#ff6b4a; --coral-osc:#d94a2c;
-  --menta:#19c37d; --menta-osc:#0f9a60;
-  --ambar:#ffb020; --cielo:#3aa0ff;
-  /* medidas */
-  --radio:22px; --radio-sm:16px;
-  --borde:3px;
-  --sombra:0 6px 0 rgba(22,18,51,.14);
-  --sombra-alta:0 10px 0 rgba(22,18,51,.16);
+  --tinta:#24324A; --tinta-suave:#5C6880; --papel:#FFFFFF;
+  --fondo-a:#F7F3EB; --fondo-b:#F7F3EB;
+  --linea:#CDD4DF; --linea-suave:#E6EAF1;
+  /* acentos: el azul es acción, y solo una por pantalla */
+  --violeta:#365DCE; --violeta-osc:#244394;
+  --coral:#CC493A; --coral-osc:#A93A2D;
+  --menta:#24785B; --menta-osc:#1B5C45;
+  --ambar:#D98A17; --cielo:#3D7BD6;
+  --acento-suave:#E9EEFF;
+  /* medidas: radios por familia de pieza y sombra de tecla, no de pegatina */
+  --radio:28px; --radio-sm:20px; --radio-ficha:18px;
+  --borde:2px;
+  --sombra:0 4px 0 rgba(36,50,74,.12);
+  --sombra-alta:0 6px 18px rgba(36,50,74,.04);
   --toque:64px;
-  --fuente:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+  --fuente:"Nunito",ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,sans-serif;
 }
+
+h1,.fin-titulo{font-size:30px;line-height:34px;font-weight:800;letter-spacing:-.5px;margin:0}
+.consigna,.instruccion{font-size:22px;line-height:28px;font-weight:800;letter-spacing:-.2px}
+.boton{font-size:20px;line-height:24px;font-weight:800}
 
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{
   font:17px/1.45 var(--fuente); color:var(--tinta);
-  background:
-    radial-gradient(1200px 600px at 15% -10%, #ffffff 0%, transparent 55%),
-    radial-gradient(900px 500px at 110% 10%, #ffe6d5 0%, transparent 50%),
-    linear-gradient(160deg,var(--fondo-a) 0%,var(--fondo-b) 100%);
+  background:var(--fondo-a);
   background-attachment:fixed;
   -webkit-tap-highlight-color:transparent;
   overscroll-behavior:none;
