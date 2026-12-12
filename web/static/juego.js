@@ -17,6 +17,15 @@
   let empezado = Date.now();
   let dichoHace = 0;
 
+  // Un paso cada vez y ningún temporizador huérfano. Antes, dos toques rápidos
+  // encadenaban dos `siguiente()` y la cadena de la pista seguía diciendo
+  // números encima del paso siguiente.
+  let pasoEnVuelo = false;
+  let cerrado = false;
+  let timers = [];
+  function programar(fn, ms) { const id = setTimeout(fn, ms); timers.push(id); return id; }
+  function limpiar() { timers.forEach(clearTimeout); timers = []; }
+
   // ------------------------------------------------------------------ audio --
   const cache = new Map();
   let ctx = null;
@@ -150,6 +159,8 @@
     if (terminado) return;
     fallos += 1;
     flash('mal');
+    const carita = document.getElementById('carita');
+    if (carita) { carita.classList.remove('duda'); void carita.offsetWidth; carita.classList.add('duda'); }
     if (fallos === 1) { decir(d.ayuda || 'Vamos a mirarlo juntos.'); return; }
     decir(d.animo || 'Casi. Mira otra vez.');
     senalar();
@@ -157,25 +168,46 @@
 
   function senalar() {
     escena.classList.add('guiando');
-    const cual = d.mecanica === 'contar-y-elegir'
-      ? [...document.querySelectorAll('.numeros button')].find(b => b.textContent.trim() === String(d.maximo))
-      : (document.querySelector('.ficha[data-ok="1"]') || document.querySelector('#opciones button'));
+    // Solo la respuesta correcta, marcada al construirla. El respaldo anterior
+    // cogía el primer botón del DOM, y como se barajan, señalaba a menudo una
+    // respuesta equivocada.
+    const cual = document.querySelector('.numeros button[data-ok="1"]')
+      || document.querySelector('#opciones button[data-ok="1"]')
+      || document.querySelector('.ficha[data-ok="1"]')
+      || document.querySelector('.hueco-letra:not(.hecho)');
     if (cual) cual.classList.add('pista');
   }
 
   const ayuda = pista;
 
+  // Cierre de verdad: para la voz, aborta lo pendiente y sale. El servidor
+  // también corta (api_paso), así que recargar no reabre la sesión.
+  function cerrar(motivo) {
+    if (cerrado || d.preview) return;
+    cerrado = true;
+    terminado = true;
+    limpiar();
+    callar();
+    const despedida = d.despedida || '';
+    const irse = () => { try { window.location.href = '/fin?motivo=' + encodeURIComponent(motivo || 'tiempo'); } catch (e) { /* sin salida */ } };
+    if (despedida) { decir(despedida).then(irse); programar(irse, 6000); } else irse();
+  }
+
   function acierto() {
     if (terminado) return;
     terminado = true;
+    limpiar();
     zumba([18, 55, 18]);
     flash('bien');
     sube('⭐');
+    const carita = document.getElementById('carita');
+    if (carita) { carita.classList.remove('salta'); void carita.offsetWidth; carita.classList.add('salta'); }
     decir(d.refuerzo);
     enviar(true, fallos >= 2 ? 2 : (fallos === 1 ? 1 : 0));
   }
 
   function enviar(acierto, nivelAyuda) {
+    if (cerrado) return;
     const ms = Date.now() - empezado;
     fetch('/api/intento', {
       method: 'POST',
@@ -193,10 +225,12 @@
   // Cambio de paso sin recargar: el AudioContext sigue vivo y la voz no pide
   // permiso otra vez.
   async function siguiente(indice) {
+    if (pasoEnVuelo || cerrado) return;
+    pasoEnVuelo = true;
     try {
       const r = await fetch('/api/paso?i=' + indice, { headers: { 'Accept': 'application/json' } });
       const datos = await r.json();
-      if (datos.fin) { window.location.href = '/fin'; return; }
+      if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
       const nuevo = document.createElement('div');
       nuevo.innerHTML = datos.html.trim();
       const nodo = nuevo.firstElementChild;
@@ -208,6 +242,8 @@
       montar({ conSaludo: false });
     } catch (e) {
       window.location.href = '/j/' + indice;
+    } finally {
+      pasoEnVuelo = false;
     }
   }
 
@@ -240,6 +276,10 @@
       if (fantasma) {
         fantasma.style.left = (e.clientX - 44) + 'px';
         fantasma.style.top = (e.clientY - 44) + 'px';
+        // Imán: la caja que hay debajo se ilumina. El niño ve a dónde va.
+        const bajo = document.elementFromPoint(e.clientX, e.clientY);
+        const caja = bajo && bajo.closest('[data-destino]');
+        destinos.forEach(o => o.classList.toggle('listo', o === caja));
       }
     });
 
@@ -247,11 +287,14 @@
       if (!origen) return;
       origen = null;
       const habia = !!fantasma;
+      // Se pregunta por el punto ANTES de devolver la visibilidad: con la ficha
+      // visible, elementFromPoint devolvía la propia ficha y el soltar se perdía.
+      const el = habia ? document.elementFromPoint(e.clientX, e.clientY) : null;
+      const destino = el && el.closest('[data-destino]');
       if (fantasma) { fantasma.remove(); fantasma = null; }
       ficha.style.visibility = '';
+      destinos.forEach(o => o.classList.remove('listo'));
       if (!habia) return;
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const destino = el && el.closest('[data-destino]');
       if (destino && destinos.includes(destino)) alSoltar(destino);
     });
 
@@ -332,6 +375,10 @@
       const b = document.createElement('button');
       b.textContent = n;
       b.setAttribute('aria-label', n + ' elementos');
+      // La buena queda marcada al construirla: la pista ya no tiene que
+      // adivinar cuál es entre botones barajados.
+      if (n === total) b.dataset.ok = '1';
+      b.addEventListener('pointerdown', () => { if (!terminado) decir(String(n)); });
       b.addEventListener('click', () => {
         if (terminado) return;
         if (n === total) {
@@ -343,11 +390,12 @@
         b.classList.add('mal');
         setTimeout(() => b.classList.remove('mal'), 320);
         pista();
-        fichas.forEach((f, i) => setTimeout(() => {
+        limpiar();
+        fichas.forEach((f, i) => programar(() => {
           f.classList.add('destacada');
           decir(String(i + 1));
-          setTimeout(() => f.classList.remove('destacada'), 550);
-        }, 700 + i * 620));
+          programar(() => f.classList.remove('destacada'), 550);
+        }, 900 + i * 700));
       });
       contenedor.appendChild(b);
     });
@@ -371,7 +419,11 @@
         if (cuenta) cuenta.textContent = String(tocadas.size);
         decir(String(tocadas.size));
       } else {
-        decir('otra vez');
+        // Repetir un objeto ya contado: se vuelve a marcar, sin decirlo. «Otra
+        // vez» no le dice nada a quien no lee.
+        f.classList.remove('contada');
+        requestAnimationFrame(() => f.classList.add('contada'));
+        zumba(8);
       }
     }));
   }
@@ -384,6 +436,7 @@
       f.addEventListener('click', () => {
         if (terminado || f.classList.contains('contada')) return;
         f.classList.add('contada');
+        zumba(10);
         contados += 1;
         if (cuenta) cuenta.textContent = String(contados);
         decir(String(contados));
@@ -448,8 +501,14 @@
       if (sel) colocar(sel, p);
     }));
 
+    function dentroDe(plato) {
+      let capa = plato.querySelector('.dentro');
+      if (!capa) { capa = document.createElement('div'); capa.className = 'dentro'; plato.appendChild(capa); }
+      return capa;
+    }
+
     function preguntar() {
-      setTimeout(() => {
+      programar(() => {
         const cuenta = p => p.querySelectorAll('.dentro img').length;
         if (cuenta(platos[0]) === cuenta(platos[1])) {
           decir('Los dos platos tienen lo mismo. ¡Genial!');
@@ -460,11 +519,16 @@
         const vacio = lleno === platos[0] ? platos[1] : platos[0];
         platos.forEach(p => p.classList.add('elegida'));
         decir('Hay más en un plato. Pasa una galleta al otro.');
-        lleno.querySelectorAll('.dentro img').forEach(img => {
+        dentroDe(vacio);
+        lleno.querySelectorAll('.dentro img').forEach(original => {
+          // Clonar quita los listeners de la ronda anterior: sin esto, un toque
+          // lanzaba dos comprobaciones y la frase se repetía.
+          const img = original.cloneNode(true);
+          original.replaceWith(img);
           img.style.pointerEvents = 'auto';
           img.addEventListener('click', () => {
             if (terminado) return;
-            vacio.querySelector('.dentro').appendChild(img);
+            dentroDe(vacio).appendChild(img);
             img.style.pointerEvents = 'none';
             if (cuenta(platos[0]) === cuenta(platos[1])) {
               decir('Los dos platos tienen lo mismo. ¡Genial!');
@@ -503,6 +567,7 @@
       .forEach(id => {
         const b = document.createElement('button');
         b.innerHTML = '<img src="/img/' + id + '.svg?v=' + d.versionImg + '" alt="">';
+        if (id === correcta) b.dataset.ok = '1';
         b.addEventListener('click', () => {
           if (terminado) return;
           if (id === correcta) { acierto(); return; }
@@ -562,6 +627,10 @@
         b.textContent = v;
         b.setAttribute('aria-label', String(v));
         b.dataset.valor = String(v);
+        if (String(v) === String(correcta)) b.dataset.ok = '1';
+        // El número se oye al tocarlo, antes del resultado: así el botón no es
+        // un símbolo mudo.
+        b.addEventListener('pointerdown', () => { if (!terminado) decir(String(v)); });
         b.addEventListener('click', () => {
           if (terminado) return;
           if (String(v) === String(correcta)) {
@@ -582,7 +651,8 @@
       const out = new Set([correcta]);
       let delta = 1;
       while (out.size < cuantas_ && delta < 8) {
-        if (correcta - delta >= 0) out.add(correcta - delta);
+        // Nunca el 0: con tres objetos, el cero no se puede acertar contando.
+        if (correcta - delta >= 1) out.add(correcta - delta);
         if (out.size < cuantas_) out.add(correcta + delta);
         delta += 1;
       }
@@ -798,13 +868,13 @@
       ctx2.lineCap = 'round';
       ctx2.lineJoin = 'round';
       ctx2.strokeStyle = 'rgba(255,255,255,0.10)';
-      GLIFOS[glifos[indice]].forEach(pts => {
+      (GLIFOS[glifos[indice]] || []).forEach(pts => {
         ctx2.beginPath();
         pts.map(aLienzo).forEach(([x, y], i) => (i ? ctx2.lineTo(x, y) : ctx2.moveTo(x, y)));
         ctx2.stroke();
       });
       // Guía punteada.
-      guia = muestrear(GLIFOS[glifos[indice]], 3.2).map(aLienzo);
+      guia = muestrear(GLIFOS[glifos[indice]] || [], 3.2).map(aLienzo);
       tocados = new Set();
       ctx2.fillStyle = 'rgba(255,214,102,0.85)';
       guia.forEach(([x, y]) => {
@@ -831,13 +901,23 @@
     }
 
     function marcar(x, y) {
+      const nuevos = [];
       for (let i = 0; i < guia.length; i += 1) {
         if (tocados.has(i)) continue;
         const [gx, gy] = guia[i];
-        if (Math.hypot(gx - x, gy - y) < W * 0.045) tocados.add(i);
+        if (Math.hypot(gx - x, gy - y) < W * 0.045) { tocados.add(i); nuevos.push([gx, gy]); }
+      }
+      // Lo repasado se queda verde: la huella dice por dónde va sin escribir un
+      // porcentaje que el niño no puede leer.
+      if (nuevos.length) {
+        ctx2.fillStyle = '#57c96b';
+        nuevos.forEach(([gx, gy]) => {
+          ctx2.beginPath();
+          ctx2.arc(gx, gy, W * 0.010, 0, Math.PI * 2);
+          ctx2.fill();
+        });
       }
       const pct = guia.length ? Math.round((tocados.size / guia.length) * 100) : 0;
-      if (pistaEl) pistaEl.textContent = pct + ' %';
       if (pct >= 62 && !terminado) {
         if (indice + 1 < glifos.length) {
           indice += 1;
@@ -896,12 +976,21 @@
       versionImg: ds.versionImg || '', paso: Number(ds.paso || 1),
       totalPasos: Number(ds.totalPasos || 6), final: ds.final === '1',
       companero: ds.companero || '', saludo: ds.saludo || '',
+      despedida: ds.despedida || '',
       animo: ds.animo || '', emoji: ds.emoji || '',
     };
+    limpiar();
     terminado = false;
+    cerrado = false;
+    pasoEnVuelo = false;
     fallos = 0;
     nombrados = new Set();
     dichoHace = 0;
+    const carita = document.getElementById('carita');
+    if (carita) {
+      carita.textContent = d.emoji || carita.textContent;
+      carita.classList.remove('salta', 'duda');
+    }
 
     if (d.modo === 'patron') montarPatron();
     else if (d.mecanica === 'elegir') montarElegirGenerico();
@@ -930,10 +1019,18 @@
   function tic() {
     if (!reloj) return;
     if (d.preview) { reloj.textContent = 'vista previa'; return; }
+    // Antes de montar no hay datos: el reloj no debe enseñar «NaN min».
+    if (!d.presupuesto || !d.inicio) return;
     const transcurrido = (Date.now() - (d.inicio * 1000 || Date.now())) / 1000;
-    reloj.textContent = Math.max(0, Math.round((d.presupuesto - transcurrido) / 60)) + ' min';
+    const quedan = Math.max(0, Math.round((d.presupuesto - transcurrido) / 60));
+    reloj.textContent = quedan + ' min';
+    // El presupuesto se cumple aquí, no solo se pinta: si el plan es más largo
+    // que los minutos, la sesión termina igual.
+    if (d.presupuesto && d.inicio && transcurrido >= d.presupuesto && !terminado && !cerrado) {
+      cerrar('tiempo');
+    }
   }
-  setInterval(tic, 20000);
+  setInterval(tic, 1000);
 
   document.getElementById('repetir').addEventListener('click', () => decir(ultimoTexto || d.instruccion));
   document.getElementById('silencio').addEventListener('click', (e) => {

@@ -22,7 +22,7 @@
       data-despedida="{{ companero.despedida }}">
 
   {% if final %}<p class="etapa">Reto final</p>{% endif %}
-  <p class="bocadillo" id="bocadillo">{{ actividad.voz.instruccion }}</p>
+  <p class="bocadillo" id="bocadillo"><span class="carita" id="carita" aria-hidden="true">{{ companero.emoji }}</span>{{ actividad.voz.instruccion }}</p>
 
   {% if actividad.mecanica == 'contar-y-elegir' %}
     <div class="zona">

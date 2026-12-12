@@ -442,3 +442,22 @@ body.adulto{background:#fbfaff}
   .opciones{padding-bottom:0}
   .escena{gap:4px;padding:0 10px}
 }
+
+
+/* --- Refuerzo visible sin puntuar -------------------------------------- */
+/* La carita del compañero reacciona; el bocadillo ya late cuando habla. */
+.carita{display:inline-block;margin-right:.45em;font-size:1.3em;line-height:1;
+  vertical-align:-.12em;transition:transform .18s ease}
+.carita.salta{animation:carita-salta .65s ease-out}
+.carita.duda{animation:carita-duda .9s ease-in-out}
+@keyframes carita-salta{
+  0%,100%{transform:translateY(0) rotate(0)}
+  30%{transform:translateY(-10px) rotate(-9deg)}
+  65%{transform:translateY(-3px) rotate(7deg)}
+}
+@keyframes carita-duda{
+  0%,100%{transform:rotate(0)}
+  50%{transform:rotate(-13deg)}
+}
+/* Imán del arrastre: la caja de debajo se ilumina. */
+.caja.listo,.plato.listo{outline:4px dashed var(--menta);outline-offset:4px}

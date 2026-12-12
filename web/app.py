@@ -410,6 +410,9 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
 
 
 def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: str = ""):
+    # Recargar la página no reabre una sesión agotada.
+    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+        return RedirectResponse("/fin?motivo=tiempo", status_code=303)
     contexto = _contexto_juego(fila, indice)
     if contexto is None:
         return RedirectResponse("/fin", status_code=303)
@@ -421,6 +424,11 @@ def api_paso(request: Request, i: int = 0):
     """Fragmento de la escena: la sesión se juega sin recargar la página, para
     que el audio no pida un toque de permiso en cada paso."""
     fila = _exige(request)
+    # El presupuesto manda sobre el plan. Sin esto, recargar o encadenar pasos
+    # alargaba la sesión hasta agotar el banco: los 12 minutos dependían de la
+    # suerte del plan.
+    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+        return JSONResponse({"fin": True, "motivo": "tiempo"})
     contexto = _contexto_juego(fila, i)
     if contexto is None:
         return JSONResponse({"fin": True})
@@ -520,6 +528,8 @@ def jugar(request: Request, indice: int):
 @app.post("/api/intento")
 async def intento(request: Request):
     fila = _exige(request)
+    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+        return JSONResponse({"fin": True, "motivo": "tiempo"})
     cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
     acierto = bool(cuerpo.get("acierto"))
