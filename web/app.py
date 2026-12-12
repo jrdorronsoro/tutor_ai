@@ -1275,26 +1275,39 @@ def version_imagenes() -> str:
 # Ilustración de verdad para las piezas que ya la tienen. La familia de id
 # manda: huevo-circulo-1 y -2 comparten dibujo. Si no hay arte, se sigue
 # dibujando con figura() como siempre.
+# (familia, color que tiene el dibujo o None si da igual, fichero)
+# El color importa: si la actividad pide pokébols amarillas y el arte es roja,
+# mezclar PNG rojo con SVG amarillo deja la pantalla con dos estilos y, peor,
+# pregunta por un color que no está. Sin arte del color pedido se usa figura().
 ARTE = (
-    ("huevo-circulo", "r-huevo-redondo.png"),
-    ("huevo-cuadrado", "r-huevo-cuadrado.png"),
-    ("huevo-triangulo", "r-huevo-cuadrado.png"),
-    ("pokeball", "r-pokebol.png"),
-    ("pokebol", "r-pokebol.png"),
-    ("caja", "r-caja.png"),
-    ("huella", "r-huella.png"),
-    ("galleta", "r-galleta.png"),
-    ("balon", "r-balon.png"),
-    ("tenedor", "r-tenedor.png"),
-    ("capa", "r-capa.png"),
-    ("plato", "r-plato.png"),
+    ("huevo-circulo", None, "r-huevo-redondo.png"),
+    ("huevo-cuadrado", None, "r-huevo-cuadrado.png"),
+    ("huevo-triangulo", None, "r-huevo-cuadrado.png"),
+    ("pokeball", "roja", "r-pokebol.png"),
+    ("pokebol", "roja", "r-pokebol.png"),
+    ("caja", None, "r-caja.png"),
+    ("huella", None, "r-huella.png"),
+    ("galleta", None, "r-galleta.png"),
+    ("balon", None, "r-balon.png"),
+    ("tenedor", None, "r-tenedor.png"),
+    ("capa", "roja", "r-capa.png"),
+    ("plato", None, "r-plato.png"),
 )
+
+COLOR_ARTE = {"roja": ("roja", "rojo"), "azul": ("azul",), "amarilla": ("amarilla", "amarillo"),
+              "verde": ("verde",), "morada": ("morada", "morado")}
 
 
 @app.get("/img/{ident}.svg")
 def imagen(ident: str):
-    for familia, fichero in ARTE:
+    for familia, color, fichero in ARTE:
         if ident.startswith(familia):
+            if color is not None:
+                # el id trae su color: solo vale si coincide con el del dibujo
+                pedido = [c for c in ("azul", "amarilla", "amarillo", "roja", "rojo",
+                                      "verde", "morada", "morado") if c in ident]
+                if not pedido or not set(pedido) <= set(COLOR_ARTE[color]):
+                    break
             ruta = RAIZ / "static" / "arte" / fichero
             if ruta.is_file():
                 return FileResponse(ruta, media_type="image/png",
