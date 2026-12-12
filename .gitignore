@@ -4,3 +4,6 @@ __pycache__/
 env/
 *.log
 datos/
+
+# capturas de revisión UX (no pesan en el repo)
+docs/ux/

@@ -39,7 +39,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:var(--violeta)}
 
 /* ---------------------------------------------------------------- entrada */
-.centro{min-height:100dvh;display:grid;place-items:center;padding:24px}
+.centro{min-height:100dvh;display:grid;place-items:center;
+  padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+          calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))}
 .tarjeta{background:var(--papel);border:var(--borde) solid var(--linea);border-radius:26px;
   padding:28px 22px;box-shadow:var(--sombra-alta);width:min(420px,100%)}
 .logo{font-size:36px;margin:0 0 4px;letter-spacing:-.8px;font-weight:900}
@@ -62,7 +64,7 @@ body.juego{
 /* barra: compañero, progreso, sonido */
 .barra{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 14px 6px}
 .quien{display:flex;align-items:center;gap:9px;min-width:0}
-.careto{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;
+.careto{width:var(--toque);height:var(--toque);border-radius:50%;display:grid;place-items:center;font-size:30px;
   background:#fff;border:var(--borde) solid var(--linea);box-shadow:0 3px 0 rgba(22,18,51,.18);
   animation:respira 3.2s ease-in-out infinite}
 .quien .nombre{font-weight:900;font-size:15px;letter-spacing:-.2px;white-space:nowrap;
@@ -82,13 +84,17 @@ body.juego{
   transition:transform .08s ease, box-shadow .08s ease}
 .redondo:active{transform:translateY(3px);box-shadow:0 1px 0 var(--linea)}
 /* repetir es la acción útil; el silencio es un ajuste y no debe competir */
-#repetir{width:52px;height:52px;background:#fff}
-#silencio{width:42px;height:42px;font-size:17px;opacity:.8;box-shadow:0 3px 0 rgba(22,18,51,.5)}
+/* El niño toca estas dos: 64 px, el mínimo de la casa (--toque). */
+#repetir{width:var(--toque);height:var(--toque);background:#fff}
+#silencio{width:var(--toque);height:var(--toque);font-size:20px;opacity:.9;
+  box-shadow:0 3px 0 rgba(22,18,51,.5)}
 .redondo.apagado{opacity:.45;filter:grayscale(1)}
 
-/* escena: bocadillo arriba, juego en el centro, respuestas abajo.
-   space-between evita el hueco muerto que dejaba media pantalla vacía. */
-.escena{display:flex;flex-direction:column;justify-content:space-between;gap:10px;
+/* escena: tres filas (bocadillo, tarea, respuestas). Con flex y space-between
+   el aire se acumulaba entre la tarea y las respuestas: la mirada y el pulgar
+   tenían que cruzar media pantalla. En rejilla, la fila del medio se queda el
+   espacio y el contenido se centra en ella. */
+.escena{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;
   padding:6px 14px 4px;min-height:0;animation:entra .34s cubic-bezier(.2,.9,.3,1)}
 @keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
@@ -112,7 +118,7 @@ body.juego{
   gap:4px;min-height:0;overflow:auto;padding:2px 0;scrollbar-width:none}
 .zona::-webkit-scrollbar,.tablero::-webkit-scrollbar{width:0;height:0}
 .zona .tablero{flex:0 1 auto;overflow:visible}
-.ficha{flex:0 0 auto;width:clamp(70px,20.5vw,112px);aspect-ratio:1;border-radius:20px;background:#fff;
+.ficha{flex:0 0 auto;width:clamp(96px,26vw,132px);aspect-ratio:1;border-radius:20px;background:#fff;
   border:var(--borde) solid var(--linea);
   box-shadow:var(--sombra);display:grid;place-items:center;
   /* el relleno en % se calcula sobre el ancho del contenedor, no de la ficha:
@@ -192,6 +198,9 @@ body.juego{
   box-shadow:var(--sombra);display:grid;place-items:center;padding:12%;
   transition:transform .1s ease}
 .opciones button:active{transform:scale(.95)}
+/* La ficha también responde al dedo: antes solo cambiaba cuando hablaba la voz. */
+.ficha{transition:transform .09s ease, box-shadow .09s ease}
+.ficha:active{transform:scale(.94)}
 
 /* respuestas numéricas: tres teclas grandes */
 .numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:4px 0 10px;flex:0 0 auto}
@@ -211,7 +220,8 @@ body.juego{
 .reloj{font-size:13px;color:#6b6690;font-variant-numeric:tabular-nums;font-weight:700;
   letter-spacing:.03em}
 .adulto{font-size:13px;color:#4a4569;font-weight:700;text-decoration:none;
-  padding:8px 6px;border-radius:10px}
+  display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;
+  border:2px solid transparent}
 .adulto:active{background:#efeaff}
 
 /* celebración: un destello, sin puntos ni monedas */
@@ -226,12 +236,19 @@ body.juego{
 
 /* -------------------------------------------------------------------- fin */
 body.fin{min-height:100dvh;display:grid;place-items:center;padding:22px 18px}
-.fin-escena{align-items:center;text-align:center;gap:14px;justify-content:center;
+.fin-escena{align-items:center;text-align:center;gap:8px;justify-content:center;
+  min-height:100dvh;
+  padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
   width:100%;max-width:460px;margin:0 auto}
+/* La prórroga es del adulto: discreta y plegada, no compite con la despedida. */
+body.fin{overflow-y:auto;scrollbar-width:none}
+body.fin::-webkit-scrollbar{width:0;height:0}
+.prorroga{width:100%;font-size:12px;color:#4a4569}
+.prorroga summary{cursor:pointer;padding:6px 0}
 .fin-titulo{font-size:clamp(26px,7vw,34px);margin:0;font-weight:900;letter-spacing:-.7px;line-height:1.1}
-.mision{background:#fff;border:var(--borde) solid var(--linea);border-radius:28px;padding:20px 18px;
+.mision{background:#fff;border:var(--borde) solid var(--linea);border-radius:28px;padding:16px 18px;
   box-shadow:var(--sombra-alta);width:100%}
-.mision-icono{font-size:52px;display:block;margin-bottom:2px}
+.mision-icono{font-size:42px;display:block;margin-bottom:0}
 .mision-etiqueta{margin:0;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;
   color:var(--coral-osc)}
 .mision-texto{font-size:22px;font-weight:800;margin:6px 0 16px;line-height:1.25}
@@ -337,7 +354,7 @@ body.adulto{background:#fbfaff}
    Antes difuminaba toda la pantalla y no se entendía nada: ahora es una
    tarjeta con el compañero y un botón grande. */
 .inicio{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
-  background:linear-gradient(160deg,rgba(239,234,255,.97),rgba(255,244,232,.97));
+  background:linear-gradient(160deg,#efeaff,#fff4e8);
   transition:opacity .25s ease}
 .inicio.fuera{opacity:0;pointer-events:none}
 .inicio .tarjeta-inicio{display:flex;flex-direction:column;align-items:center;gap:10px;
