@@ -795,3 +795,34 @@ intentos, ayuda y misiones, no con estrellas.
 
 **Señal de deriva.** Si alguien propone «una estrella más por racha» o «premio a
 las diez estrellas», esto es puntuación con otro nombre.
+
+## ADR-026 — El cierre es un ritual: comer y dormir hasta mañana
+
+**Contexto.** El arco de doce pasos termina en una pantalla de despedida que
+solo informa. La sesión no tiene un final *que se haga*, y el adulto pidió un
+aliciente para volver cada día sin recurrir a rachas.
+
+**Decisión.** El último gesto de la sesión es dar de comer al compañero: se le
+acerca la comida, come, bosteza, se acurruca y la pantalla se apaga con «hasta
+mañana». Al día siguiente está despierto otra vez.
+
+Tres reglas que lo mantienen dentro de ADR-001 y ADR-023:
+
+1. **No hay hambre.** El compañero nunca aparece triste, débil ni con un medidor
+   que baje. Duerme porque el día ha terminado, no porque el niño haya fallado.
+   Un animal que sufre si no vienes es culpa, no motivación.
+2. **No hay racha ni contador de días.** Volver no acumula nada; faltar no quita
+   nada. El tirón es el afecto («se ha dormido, mañana lo despiertas»), no la
+   pérdida.
+3. **Dormido significa cerrado.** Una vez alimentado, la sesión del día está
+   hecha: entrar otra vez muestra al compañero dormido y la opción de la
+   batería de práctica para el adulto. Eso da un final claro a los doce minutos
+   sin poner un reloj delante del niño.
+
+**Consecuencia.** El álbum de destrezas (ADR-026a) no se vacía nunca: los cromos
+se encienden con la primera evidencia y se apagan a los siete días sin practicar,
+y se vuelven a encender con la primera vez. El enfriamiento es información —lo
+que no se practica se olvida—, no un castigo por la ausencia.
+
+**Coste.** Una tabla de estado por día (fecha de la última comida), una animación
+de tres fotogramas y un paso más en el cierre.

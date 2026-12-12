@@ -266,6 +266,49 @@ def estado_habilidades() -> dict[str, dict]:
         return {f["habilidad"]: dict(f) for f in c.execute("SELECT * FROM estado_habilidad")}
 
 
+DIAS_DORMIDO = 7
+
+
+def album() -> list[dict]:
+    """Un cromo por destreza: encendido, dormido o por estrenar.
+
+    No se borra nada. Lo que hace días que no se practica se apaga —la memoria
+    se enfría— y se vuelve a encender con la primera vez que se practica. Así el
+    álbum tira de volver sin castigar la ausencia (ADR-026).
+    """
+    destrezas = [h["id"] for h in cargar_yaml("habilidades.yaml")["habilidades"]]
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
+    est = estado_habilidades()
+    ahora = time.time()
+    cromos = []
+    for d in destrezas:
+        e = est.get(d, {})
+        n = e.get("n") or 0
+        ultima = e.get("ultima") or 0
+        if n == 0:
+            estado = "por-estrenar"
+        elif ahora - ultima > DIAS_DORMIDO * 86400:
+            estado = "dormido"
+        else:
+            estado = "encendido"
+        cromos.append({"id": d, "nombre": nombres.get(d, d), "estado": estado,
+                       "dias": int((ahora - ultima) / 86400) if ultima else None})
+    return cromos
+
+
+def comido_hoy() -> bool:
+    """¿Ya se le ha dado de comer hoy? El día es el del niño, no el del servidor."""
+    hoy = time.strftime("%Y-%m-%d")
+    return ajustes().get("comida") == hoy
+
+
+def marcar_comida() -> None:
+    with bd() as c:
+        c.execute("INSERT INTO ajustes(clave, valor) VALUES('comida', ?) "
+                  "ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor",
+                  (time.strftime("%Y-%m-%d"),))
+
+
 def intereses() -> list[dict]:
     with bd() as c:
         return [dict(r) for r in c.execute("SELECT * FROM interes ORDER BY tema")]
@@ -771,6 +814,14 @@ async def intento(request: Request):
                          "refuerzo": (act["voz"].get("refuerzo") or [""])[0] if acierto else ""})
 
 
+@app.post("/comer")
+def comer(request: Request):
+    """El último gesto de la sesión: dar de comer al compañero."""
+    _exige(request)
+    marcar_comida()
+    return RedirectResponse("/fin", status_code=303)
+
+
 @app.get("/fin", response_class=HTMLResponse)
 def fin(request: Request):
     fila = _exige(request)
@@ -781,13 +832,23 @@ def fin(request: Request):
             "SELECT habilidad, SUM(acierto) a, COUNT(*) n, SUM(ayuda) ay FROM intentos "
             "WHERE sesion=? GROUP BY habilidad", (fila["id"],))]
     mision = mision_por_id(fila["mision"]) if fila["mision"] else None
+    comido = comido_hoy()
+    # Anticipación honesta: mañana se dice lo que toca, no un premio sorpresa.
+    # Se anuncia la destreza que está por estrenar; si ya están todas, la que
+    # lleva más tiempo dormida.
+    cromos = album()
+    por_estrenar = [c for c in cromos if c["estado"] == "por-estrenar"]
+    dormidos = sorted([c for c in cromos if c["estado"] == "dormido"],
+                      key=lambda c: c["dias"] or 0, reverse=True)
+    manana = (por_estrenar or dormidos or [{"nombre": ""}])[0]["nombre"]
     # El cierre lo lee el adulto: «DE-2 · 5 de 5» no dice nada. Se usa el
     # nombre de la habilidad del currículo.
     nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
     for h in hechas:
         h["nombre"] = nombres.get(h["habilidad"], h["habilidad"])
     return plantillas.TemplateResponse(request, "fin.html", {
-        "mision": mision, "segundos": segundos, "habilidades": hechas,
+        "mision": mision, "segundos": segundos, "habilidades": hechas, "comido": comido,
+        "manana": manana,
         "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion(),
         # Solo se ofrece prórroga si el corte fue por tiempo y no se ha usado ya.
         "por_tiempo": request.query_params.get("motivo") == "tiempo",

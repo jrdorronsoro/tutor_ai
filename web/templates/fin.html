@@ -21,11 +21,29 @@
   </div>
   {% endif %}
 
+  <div class="ritual" id="ritual">
+    {% if comido %}
+      <div class="companero dormido" id="companero">
+        <span class="companero-cara">😴</span>
+      </div>
+      <p class="ritual-texto">Está dormido hasta mañana.</p>
+      {% if manana %}<p class="ritual-manana">Mañana: {{ manana }}</p>{% endif %}
+    {% else %}
+      <button class="comida" type="submit" form="form-comer" aria-label="Dar de comer">
+        <span>🫐</span>
+      </button>
+      <div class="companero" id="companero"><span class="companero-cara">😋</span></div>
+      <p class="ritual-texto">Dale de comer y se va a dormir.</p>
+      {% if manana %}<p class="ritual-manana">Mañana: {{ manana }}</p>{% endif %}
+      <form method="post" action="/comer" id="form-comer"></form>
+    {% endif %}
+  </div>
+
   <div class="resumen tarjeta-resumen">
     {% for h in habilidades %}
     <p class="linea"><span class="oja"></span>{{ h.nombre or h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
     {% endfor %}
-    <p class="linea suave">⏱ {{ (segundos // 60) }} min {{ segundos % 60 }} s de juego</p>
+
   </div>
 
   <p class="despedida">Hasta otro día.</p>

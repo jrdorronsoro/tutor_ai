@@ -330,6 +330,17 @@ body.adulto{background:#fbfaff}
   .reloj,.adulto{font-size:12px}
 }
 
+/* el ritual del cierre: dar de comer y que se duerma */
+.ritual{display:flex;flex-direction:column;align-items:center;gap:10px;margin:6px 0 14px}
+.companero{font-size:72px;line-height:1;transition:transform .5s ease}
+.companero.dormido{transform:rotate(-8deg) scale(.92);opacity:.85}
+.companero.come{animation:come .5s ease 2}
+@keyframes come{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(6px) scale(1.08)}}
+.comida{width:var(--toque);height:var(--toque);border-radius:50%;border:var(--borde) solid var(--linea);
+  background:#fff;font-size:34px;display:grid;place-items:center;box-shadow:var(--sombra);cursor:pointer}
+.comida:active{transform:scale(.94)}
+.ritual-texto{font-size:.95rem;color:var(--tinta-suave);text-align:center;margin:0}
+
 /* el fantasma del arrastre: la ficha que sigue al dedo */
 .fantasma{position:fixed;width:88px;height:88px;border-radius:20px;background:#fff;
   border:var(--borde) solid var(--linea);box-shadow:0 14px 30px rgba(22,18,51,.3);
@@ -492,3 +503,5 @@ body.adulto{background:#fbfaff}
 }
 /* Imán del arrastre: la caja de debajo se ilumina. */
 .caja.listo,.plato.listo{outline:4px dashed var(--menta);outline-offset:4px}
+
+.ritual-manana{font-size:.9rem;color:var(--tinta);opacity:.75;margin:0}
