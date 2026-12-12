@@ -58,8 +58,33 @@ def sustantivos_en(texto: str) -> set[str]:
     return halladas
 
 
+# El color no es adorno: «¿cuántas verdes?» sobre cinco rojas no se puede
+# contestar. Antes vivía en NEUTRAS y el modelo se lo inventaba.
+COLORES: dict[str, str] = {
+    "rojo": "rojo", "roja": "rojo", "rojos": "rojo", "rojas": "rojo",
+    "azul": "azul", "azules": "azul",
+    "verde": "verde", "verdes": "verde",
+    "amarillo": "amarillo", "amarilla": "amarillo", "amarillos": "amarillo", "amarillas": "amarillo",
+    "blanco": "blanco", "blanca": "blanco", "blancos": "blanco", "blancas": "blanco",
+    "negro": "negro", "negra": "negro", "negros": "negro", "negras": "negro",
+    "morado": "morado", "morada": "morado", "rosa": "rosa", "naranja": "naranja",
+}
+
+
+def colores_en(texto: str) -> set[str]:
+    return {COLORES[p] for p in
+            {q.lower().strip(".,;:¡!¿?") for q in texto.split()} if p in COLORES}
+
+
+def colores_de(ids: list[str]) -> set[str]:
+    return {COLORES[p] for i in ids for p in i.split("-") if p in COLORES}
+
+
 def coherencia(texto: str, ids: list[str]) -> tuple[bool, str]:
     """(válido, motivo) — lo que se dice tiene que estar en pantalla."""
+    faltan = colores_en(texto) - colores_de(ids)
+    if faltan:
+        return False, f"nombra colores que no están: {', '.join(sorted(faltan))}"
     presentes = familias_de(ids)
     nombradas = sustantivos_en(texto)
     if not nombradas:

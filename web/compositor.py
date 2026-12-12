@@ -171,7 +171,7 @@ def pedir_variante(act: dict, escalon: dict, imagenes: dict, tema: str,
         "ids_permitidos": permitidas,
     }
     objetos = nombres_para(permitidas)
-    mensajes = [{"role": "system", "content": SISTEMA + f"\nEn esta pantalla solo hay: {objetos}. Nombra únicamente esos objetos."},
+    mensajes = [{"role": "system", "content": SISTEMA + f"\nEn esta pantalla solo hay: {objetos}. Nombra únicamente esos objetos; no menciones colores ni formas que no estén en sus ids (los ids dicen el color: pokeball-roja)."},
                 {"role": "user", "content": json.dumps(
                     {"plantilla": plantilla, "evitar": evitar[-4:]}, ensure_ascii=False)}]
     modelos = [MODELO] + ([MODELO_RESERVA] if MODELO_RESERVA != MODELO else [])
