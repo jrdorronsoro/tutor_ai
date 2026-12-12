@@ -4,45 +4,42 @@
 <title>Tutor · sistema visual</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--papel:#F6F1E7;--sup:#FFFDF8;--tinta:#222F45;--linea:#E4DED1;--azul:#2F55C8;--azul-osc:#1E3E9E;
- --carton:#C98A4B;--carton-osc:#8A5524;--verde:#2B8062;--rojo:#C4483A;--sombra:0 2px 0 rgba(34,47,69,.07),0 12px 22px rgba(34,47,69,.06)}
+:root{--papel:#F6F1E7;--sup:#FFFDF8;--tinta:#222F45;--azul:#2F55C8;--azul-osc:#1E3E9E;
+ --sombra:0 2px 0 rgba(34,47,69,.07),0 12px 22px rgba(34,47,69,.06)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font-family:Nunito,system-ui,sans-serif;color:var(--tinta);background:var(--papel);overflow:hidden}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.45;
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.4;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E")}
-.app{position:fixed;inset:0;display:grid;grid-template-rows:56px auto 1fr auto 34px;gap:8px;
- padding:40px 16px 8px;background:radial-gradient(120% 60% at 50% -10%,#FFFDF6 0,rgba(255,253,246,0) 62%)}
-.cabeza{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:12px}
-.mascota{width:52px;height:52px}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:52px auto 1fr auto 30px;gap:8px;padding:40px 16px 6px}
+.cabeza{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:12px}
+.cabeza img{width:52px;height:52px;object-fit:contain}
 .pista{display:grid;grid-auto-flow:column;gap:4px}
 .tramo{height:9px;border-radius:5px;background:#E7E1D3}
 .tramo.hecho{background:#8FB79E}.tramo.ahora{background:var(--azul);box-shadow:0 2px 0 var(--azul-osc)}
-.boton-sonido{width:52px;height:52px;border:0;border-radius:50%;background:var(--sup);font-size:20px;box-shadow:var(--sombra)}
+.sonido{width:44px;height:44px;border:0;border-radius:50%;background:var(--sup);font-size:18px;box-shadow:var(--sombra)}
 .orden{position:relative;background:var(--sup);border-radius:20px;padding:11px 16px;box-shadow:var(--sombra)}
-.orden::before{content:"";position:absolute;left:24px;top:-8px;width:16px;height:16px;background:var(--sup);transform:rotate(45deg);border-radius:3px}
+.orden::before{content:"";position:absolute;left:22px;top:-8px;width:16px;height:16px;background:var(--sup);transform:rotate(45deg);border-radius:3px}
 .orden p{font-size:22px;line-height:26px;font-weight:900;letter-spacing:-.3px}
 .orden b{color:var(--azul)}
-.escena{position:relative;display:grid;place-items:center;align-content:center;gap:14px;min-height:0}
-.caja{position:relative;width:272px;height:196px;border-radius:24px;display:grid;place-items:center;
- background:linear-gradient(180deg,var(--carton-osc) 0 14px,rgba(0,0,0,0) 14px),linear-gradient(160deg,#E8B273,var(--carton) 58%,#B0713A);
- box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -12px 20px rgba(120,64,20,.25),0 3px 0 rgba(138,85,36,.9),0 20px 28px rgba(34,47,69,.13)}
-.dentro{position:absolute;inset:26px 16px 18px;display:flex;gap:8px;flex-wrap:wrap;align-content:center;justify-content:center}
-.forma{width:40px;height:40px;border-radius:50%;background:linear-gradient(160deg,#FFF6E4,#F3E2C2);border:3px solid var(--tinta)}
-.ficha{width:84px;height:84px;border-radius:18px;background:linear-gradient(180deg,#fff,#FCF8F0);box-shadow:var(--sombra);
- display:grid;place-items:center;position:relative}
-.bandeja{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.bandeja .ficha{width:auto}
-.banda{display:flex;gap:6px;align-items:center;justify-content:center}
-.casilla{width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid var(--linea)}
-.casilla.llena{background:var(--azul);border-color:var(--azul-osc)}
+.escena{position:relative;display:grid;place-items:center;align-content:center;min-height:0;gap:6px}
+.material{width:min(340px,92vw);height:auto;max-height:100%;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(34,47,69,.10))}
+.caja-zona{position:relative;display:grid;place-items:center;width:100%;height:100%}
+.caja-img{width:min(300px,80vw);max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 20px rgba(34,47,69,.14))}
+.dentro{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);display:flex;gap:6px}
+.dentro img{width:44px;height:44px;object-fit:contain}
+.iman{position:absolute;inset:6% 12%;border-radius:26px;border:3px dashed transparent;transition:border-color .16s}
+.caja-zona.activa .iman{border-color:rgba(47,85,200,.45)}
+.bandeja{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-items:end}
+.pieza{aspect-ratio:1;display:grid;place-items:center;padding:4px;border-radius:18px;background:var(--sup);box-shadow:var(--sombra)}
+.pieza img{width:100%;height:100%;object-fit:contain}
 .teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.tecla{border:0;border-radius:18px;padding:15px 0;font:900 24px/1 Nunito;color:#FFFDF8;
+.tecla{border:0;border-radius:18px;padding:14px 0;font:900 24px/1 Nunito;color:#FFFDF8;
  background:linear-gradient(180deg,#4467D6,var(--azul));box-shadow:0 5px 0 var(--azul-osc),0 10px 16px rgba(34,47,69,.12)}
+.tecla:active{transform:translateY(3px);box-shadow:0 2px 0 var(--azul-osc)}
 .pie{display:flex;justify-content:flex-end}
-.adulto{border:0;background:transparent;color:#9A9284;font:700 12px/1 Nunito;padding:8px}
-.tabs{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;justify-content:center;padding:5px;z-index:9;
- background:rgba(246,241,231,.95);font:800 11px/1 Nunito}
+.adulto{border:0;background:transparent;color:#9A9284;font:700 12px/1 Nunito}
+.tabs{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;justify-content:center;padding:5px;z-index:9;background:rgba(246,241,231,.95);font:800 11px/1 Nunito}
 .tabs a{color:var(--tinta);text-decoration:none;padding:7px 9px;border-radius:9px;background:#fff;box-shadow:var(--sombra)}
 section{display:none;position:fixed;inset:0}
 section:target{display:block}
@@ -50,54 +47,40 @@ section:target{display:block}
 section:target ~ #contar{display:none}
 </style></head><body>
 
-<nav class="tabs"><a href="#contar">contar</a><a href="#caja">meter en caja</a><a href="#cual">cuál es más</a></nav>
+<nav class="tabs"><a href="#contar">contar</a><a href="#caja">meter en caja</a></nav>
 
 <section id="contar"><div class="app">
   <div class="cabeza">
-    <svg class="mascota" viewBox="0 0 120 120"><path d="M38 60C24 64 20 80 23 94L43 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M82 60C96 64 100 80 97 94L77 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M48 91Q47 105 60 114Q73 105 72 91Z" fill="#E2DCCF"/><path d="M60 9C39 23 31 48 35 73L41 91Q60 100 79 91L85 73C89 48 81 23 60 9Z" fill="#FFFDF6" stroke="#222F45" stroke-width="3"/><circle cx="60" cy="52" r="15" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><circle cx="54" cy="50" r="3" fill="#fff"/><circle cx="66" cy="50" r="3" fill="#fff"/><path d="M55 58q5 4 10 0" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+    <img src="/static/arte/r-cohete.png" alt="">
     <div class="pista"><span class="tramo hecho"></span><span class="tramo ahora"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span></div>
-    <button class="boton-sonido">🔊</button>
+    <button class="sonido">🔊</button>
   </div>
   <div class="orden"><p>¿Cuántas <b>pokébols</b> hay?</p></div>
-  <div class="escena">
-    <div class="banda"><span class="casilla llena"></span><span class="casilla llena"></span><span class="casilla llena"></span><span class="casilla"></span><span class="casilla"></span></div>
-    <div class="bandeja" style="grid-template-columns:repeat(3,1fr)"><div class="ficha"><span class="forma" style="border-radius:50%;background:radial-gradient(circle at 50% 62%,#fff 0 26%,var(--rojo) 27%)"></span></div><div class="ficha"><span class="forma" style="border-radius:50%;background:radial-gradient(circle at 50% 62%,#fff 0 26%,var(--rojo) 27%)"></span></div><div class="ficha"><span class="forma" style="border-radius:50%;background:radial-gradient(circle at 50% 62%,#fff 0 26%,var(--rojo) 27%)"></span></div></div>
-  </div>
+  <div class="escena"><img class="material" src="/static/arte/r-pokebols.png" alt=""></div>
   <div class="teclas"><button class="tecla">2</button><button class="tecla">3</button><button class="tecla">4</button></div>
   <div class="pie"><button class="adulto">Adulto</button></div>
 </div></section>
 
 <section id="caja"><div class="app">
   <div class="cabeza">
-    <svg class="mascota" viewBox="0 0 120 120"><path d="M38 60C24 64 20 80 23 94L43 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M82 60C96 64 100 80 97 94L77 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M48 91Q47 105 60 114Q73 105 72 91Z" fill="#E2DCCF"/><path d="M60 9C39 23 31 48 35 73L41 91Q60 100 79 91L85 73C89 48 81 23 60 9Z" fill="#FFFDF6" stroke="#222F45" stroke-width="3"/><circle cx="60" cy="52" r="15" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><circle cx="54" cy="50" r="3" fill="#fff"/><circle cx="66" cy="50" r="3" fill="#fff"/><path d="M55 58q5 4 10 0" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+    <img src="/static/arte/r-dino.png" alt="">
     <div class="pista"><span class="tramo hecho"></span><span class="tramo hecho"></span><span class="tramo ahora"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span></div>
-    <button class="boton-sonido">🔊</button>
+    <button class="sonido">🔊</button>
   </div>
   <div class="orden"><p>Mete en la caja los huevos <b>redondos</b></p></div>
-  <div class="escena"><div class="caja"><div class="dentro"><span class="forma"></span></div></div></div>
-  <div class="bandeja">
-    <div class="ficha"><span class="forma"></span></div>
-    <div class="ficha"><span class="forma" style="border-radius:14px"></span></div>
-    <div class="ficha"><span class="forma"></span></div>
-    <div class="ficha"><span class="forma" style="border:0;background:linear-gradient(160deg,#FFF6E4,#F3E2C2);clip-path:polygon(50% 6%,94% 94%,6% 94%);border-radius:0"></span></div>
-  </div>
-  <div class="pie"><button class="adulto">Adulto</button></div>
-</div></section>
-
-<section id="cual"><div class="app">
-  <div class="cabeza">
-    <svg class="mascota" viewBox="0 0 120 120"><path d="M38 60C24 64 20 80 23 94L43 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M82 60C96 64 100 80 97 94L77 84Z" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><path d="M48 91Q47 105 60 114Q73 105 72 91Z" fill="#E2DCCF"/><path d="M60 9C39 23 31 48 35 73L41 91Q60 100 79 91L85 73C89 48 81 23 60 9Z" fill="#FFFDF6" stroke="#222F45" stroke-width="3"/><circle cx="60" cy="52" r="15" fill="#2F55C8" stroke="#222F45" stroke-width="3"/><circle cx="54" cy="50" r="3" fill="#fff"/><circle cx="66" cy="50" r="3" fill="#fff"/><path d="M55 58q5 4 10 0" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
-    <div class="pista"><span class="tramo hecho"></span><span class="tramo hecho"></span><span class="tramo hecho"></span><span class="tramo ahora"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span><span class="tramo"></span></div>
-    <button class="boton-sonido">🔊</button>
-  </div>
-  <div class="orden"><p>¿Dónde hay <b>más</b> puntos?</p></div>
   <div class="escena">
-    <div class="bandeja" style="grid-template-columns:1fr 1fr;gap:14px">
-      <div class="ficha" style="height:150px;display:flex;flex-wrap:wrap;gap:7px;padding:14px"><span class="casilla llena"></span><span class="casilla llena"></span><span class="casilla llena"></span><span class="casilla llena"></span></div>
-      <div class="ficha" style="height:150px;display:flex;flex-wrap:wrap;gap:7px;padding:14px"><span class="casilla llena"></span><span class="casilla llena"></span></div>
+    <div class="caja-zona activa">
+      <div class="iman"></div>
+      <img class="caja-img" src="/static/arte/r-caja.png" alt="">
+      <div class="dentro"><img src="/static/arte/r-huevo-redondo.png" alt=""></div>
     </div>
   </div>
-  <div class="teclas" style="grid-template-columns:1fr 1fr"><button class="tecla">izquierda</button><button class="tecla">derecha</button></div>
+  <div class="bandeja">
+    <div class="pieza"><img src="/static/arte/r-huevo-redondo.png" alt=""></div>
+    <div class="pieza"><img src="/static/arte/r-huevo-cuadrado.png" alt=""></div>
+    <div class="pieza"><img src="/static/arte/r-huevo-redondo.png" alt=""></div>
+    <div class="pieza"><img src="/static/arte/r-huevo-cuadrado.png" alt=""></div>
+  </div>
   <div class="pie"><button class="adulto">Adulto</button></div>
 </div></section>
 
