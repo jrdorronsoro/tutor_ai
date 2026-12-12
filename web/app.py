@@ -1272,8 +1272,26 @@ def version_imagenes() -> str:
     return _VERSION_IMG
 
 
+# Ilustración de verdad para las piezas que ya la tienen. La familia de id
+# manda: huevo-circulo-1 y -2 comparten dibujo. Si no hay arte, se sigue
+# dibujando con figura() como siempre.
+ARTE = (
+    ("huevo-circulo", "r-huevo-redondo.png"),
+    ("huevo-cuadrado", "r-huevo-cuadrado.png"),
+    ("huevo-triangulo", "r-huevo-cuadrado.png"),
+    ("pokebol", "r-pokebol.png"),
+    ("caja", "r-caja.png"),
+)
+
+
 @app.get("/img/{ident}.svg")
 def imagen(ident: str):
+    for familia, fichero in ARTE:
+        if ident.startswith(familia):
+            ruta = RAIZ / "static" / "arte" / fichero
+            if ruta.is_file():
+                return FileResponse(ruta, media_type="image/png",
+                                    headers={"Cache-Control": "public, max-age=86400"})
     svg = figura(ident)
     if svg.lstrip().startswith("<svg"):
         # cada figura ya trae su propio <svg>: solo falta el espacio de nombres
