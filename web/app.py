@@ -1279,8 +1279,12 @@ ARTE = (
     ("huevo-circulo", "r-huevo-redondo.png"),
     ("huevo-cuadrado", "r-huevo-cuadrado.png"),
     ("huevo-triangulo", "r-huevo-cuadrado.png"),
+    ("pokeball", "r-pokebol.png"),
     ("pokebol", "r-pokebol.png"),
     ("caja", "r-caja.png"),
+    ("huella", "r-huella.png"),
+    ("galleta", "r-galleta.png"),
+    ("balon", "r-balon.png"),
 )
 
 
