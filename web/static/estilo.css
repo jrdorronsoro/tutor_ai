@@ -680,3 +680,19 @@ body::before{
     linear-gradient(135deg,#F0BE84 0%,#C07E42 100%) !important;
 }
 .zona{min-height:min(240px,30vh)}
+
+/* El compañero es ilustración, no SVG dibujado a mano. */
+.carita-img{width:100%;height:100%;object-fit:contain;display:block}
+
+/* --- capa de movimiento: la app responde al dedo --- */
+.ficha{transition:transform .12s ease, box-shadow .12s ease}
+.ficha:active{transform:translateY(3px) scale(.97)}
+.ficha.agarrada{transform:translateY(-6px) rotate(-3deg) scale(1.04);box-shadow:0 18px 26px rgba(36,50,74,.18) !important;z-index:5}
+.ficha.suelta{animation:suelta .42s cubic-bezier(.2,.8,.25,1)}
+@keyframes suelta{0%{transform:translateY(-6px) rotate(-3deg) scale(1.04)}60%{transform:translateY(2px) scale(.98)}100%{transform:none}}
+.ficha.bien{animation:bien .5s cubic-bezier(.2,.8,.25,1)}
+@keyframes bien{0%{transform:none}30%{transform:scale(1.08)}100%{transform:none}}
+.caja.recibe{animation:recibeCaja .45s cubic-bezier(.2,.8,.25,1)}
+@keyframes recibeCaja{0%{transform:none}30%{transform:translateY(4px) scale(1.03)}100%{transform:none}}
+.dentro img{animation:cae .34s cubic-bezier(.2,.8,.25,1)}
+@keyframes cae{from{opacity:0;transform:translateY(-22px) rotate(8deg) scale(.86)}to{opacity:1;transform:none}}

@@ -22,7 +22,7 @@
       data-despedida="{{ companero.despedida }}">
 
   {% if final %}<p class="etapa">Reto final</p>{% endif %}
-  <p class="bocadillo" id="bocadillo"><span class="carita" id="carita" aria-hidden="true">{% if companero.id == 'zum' %}{% include "_carita.html" %}{% elif companero.id == 'piko' %}{% include "_carita_piko.html" %}{% elif companero.id == 'rex' %}{% include "_carita_rex.html" %}{% else %}{{ companero.emoji }}{% endif %}</span>{{ actividad.voz.instruccion }}</p>
+  <p class="bocadillo" id="bocadillo"><span class="carita" id="carita" aria-hidden="true"><img class="carita-img" src="/static/arte/{{ {'zum':'r-cohete','rex':'r-dino','piko':'r-pelota'}.get(companero.id, 'r-cohete') }}.png" alt="" onerror="this.replaceWith(document.createTextNode('{{ companero.emoji }}'))"></span>{{ actividad.voz.instruccion }}</p>
 
   {% if actividad.mecanica == 'contar-y-elegir' %}
     <div class="zona">
