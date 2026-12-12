@@ -391,10 +391,23 @@ body.adulto{background:#fbfaff}
 /* Una sola mecánica con cuatro caras. Todo lo que se toca mide 64 px o más. */
 .zona .escena-elegir{display:flex;align-items:center;justify-content:center;gap:10px;
   flex-wrap:wrap;padding:6px 0}
+/* Aro discontinuo = «aquí dentro hay objetos que se cuentan», no un botón.
+   Lo pulsable es siempre de borde continuo. */
+.escena-elegir .grupo{background:#f6f3ff;border:3px dashed #b9aef0;
+  border-radius:22px;padding:8px 10px}
+/* Dentro del marco, la ficha no necesita su propio borde: se veía una caja
+   dentro de otra caja. */
+.escena-elegir .grupo .ficha{background:transparent;border:0;box-shadow:none;width:clamp(56px,15vw,84px)}
+.resultado{display:grid;place-items:center;min-width:clamp(64px,17vw,96px);
+  aspect-ratio:1;border-radius:20px;background:#fff;border:var(--borde) dashed var(--linea);
+  font-size:clamp(34px,9vw,56px);font-weight:900;color:var(--tinta-suave);line-height:1}
+.resultado.lleno{border-style:solid;border-color:var(--linea);background:var(--menta-osc);
+  color:#fff;text-shadow:0 2px 0 rgba(22,18,51,.35);animation:entra-num .38s cubic-bezier(.2,.9,.3,1)}
+@keyframes entra-num{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .grupo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;
   border:3px dashed var(--linea-suave);border-radius:20px;padding:8px;max-width:48vw}
 .grupo .ficha{width:clamp(44px,12vw,72px);border-radius:16px}
-.signo{font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--tinta-suave);line-height:1}
+.signo{font-size:clamp(34px,9vw,52px);font-weight:900;color:var(--tinta);line-height:1}
 .tapado{position:relative;width:clamp(48px,13vw,76px);aspect-ratio:1;border-radius:16px;
   border:var(--borde) solid var(--linea);background:#fff;box-shadow:var(--sombra);
   display:grid;place-items:center;overflow:hidden}

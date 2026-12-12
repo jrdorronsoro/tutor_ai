@@ -580,6 +580,13 @@
   }
 
 
+  // Números en letras: al sintetizar, «2» sale seco y a veces se lee «dos»
+  // pegado a la palabra siguiente. En letras, la frase respira.
+  const EN_LETRAS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete',
+    'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis',
+    'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
+  function enLetras(n) { return EN_LETRAS[n] || String(n); }
+
   // ------------------------------------------------- elegir (una de tres) ---
   // Una sola mecánica para cuatro ideas distintas —sumar, descomponer, letra
   // pareja y sonido inicial—: la escena se pinta desde el escalón y las
@@ -669,10 +676,24 @@
       const g2 = document.createElement('div'); g2.className = 'grupo';
       fichas(a, g1);
       fichas(b, g2);
+      // La cuenta se lee entera: grupo + grupo = resultado. Sin el resultado a la
+      // vista, el niño solo veía una interrogación y el acierto no enseñaba nada.
+      const resultado = document.createElement('div');
+      resultado.className = 'resultado';
+      resultado.textContent = '?';
       zona2.appendChild(g1); zona2.appendChild(signo('+')); zona2.appendChild(g2);
-      zona2.appendChild(signo('=')); zona2.appendChild(signo('?'));
+      zona2.appendChild(signo('=')); zona2.appendChild(resultado);
       zona.appendChild(zona2);
-      botones(opcionesDeNumero(a + b, cuantas), a + b, acierto);
+      botones(opcionesDeNumero(a + b, cuantas), a + b, () => {
+        resultado.textContent = String(a + b);
+        resultado.classList.add('lleno');
+        zumba([16, 40, 16]);
+        // Primero se dice la cuenta y luego el refuerzo: si sonaran a la vez, se
+        // pisarían y no se entendería ninguna de las dos.
+        decir(`${enLetras(a)} más ${enLetras(b)} son ${enLetras(a + b)}`).then(dur => {
+          programar(() => acierto(), Math.max(1400, ((dur || 2.5) + 0.4) * 1000));
+        });
+      });
       return;
     }
 
@@ -709,7 +730,14 @@
       zona2.appendChild(g1);
       zona.appendChild(zona2);
       const correcta = nido - visibles;
-      botones(opcionesDeNumero(correcta, cuantas), correcta, acierto);
+      botones(opcionesDeNumero(correcta, cuantas), correcta, () => {
+        // La hoja que tapa la cesta se levanta y deja ver el número que faltaba.
+        const marca = cesta.querySelector('span');
+        if (marca) { marca.textContent = String(correcta); marca.classList.add('puesta'); }
+        decir(`${enLetras(visibles)} y ${enLetras(correcta)} son ${enLetras(nido)}`).then(dur => {
+          programar(() => acierto(), Math.max(1400, ((dur || 2.5) + 0.4) * 1000));
+        });
+      });
       return;
     }
 

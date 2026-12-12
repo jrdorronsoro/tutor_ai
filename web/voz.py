@@ -14,9 +14,26 @@ import threading
 import wave
 from pathlib import Path
 
-MODELO = Path(os.environ.get("TUTOR_VOZ", "/app/voces/es_ES-davefx-medium.onnx"))
+VOCES = Path("/app/voces")
+# La voz se elige por lo que hay en el volumen: sharvard (más natural) y, si no
+# está, davefx. `TUTOR_VOZ` manda si alguien quiere fijar otra.
+PREFERIDAS = ("es_ES-sharvard-medium", "es_ES-davefx-medium")
 CACHE = Path(os.environ.get("TUTOR_VOZ_CACHE", "/data/voz"))
-LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.12"))   # >1 = más despacio
+LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.10"))   # >1 = más despacio
+
+
+def _modelo() -> Path:
+    puesto = os.environ.get("TUTOR_VOZ")
+    if puesto:
+        return Path(puesto)
+    for nombre in PREFERIDAS:
+        ruta = VOCES / f"{nombre}.onnx"
+        if ruta.exists():
+            return ruta
+    return VOCES / f"{PREFERIDAS[0]}.onnx"
+
+
+MODELO = _modelo()
 
 _voz = None
 _candado = threading.Lock()
@@ -24,7 +41,7 @@ _config = None
 
 
 def disponible() -> bool:
-    return MODELO.exists()
+    return _modelo().exists()
 
 
 def _cargar():
@@ -35,14 +52,15 @@ def _cargar():
         if _voz is not None:
             return _voz
         from piper import PiperVoice, SynthesisConfig  # import perezoso: pesa
-        _voz = PiperVoice.load(str(MODELO))
+        _voz = PiperVoice.load(str(_modelo()))
         _config = SynthesisConfig(length_scale=LENTO)
         return _voz
 
 
 def _ruta(texto: str) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
-    return CACHE / (hashlib.sha1(f"{texto}|{LENTO}".encode()).hexdigest()[:16] + ".wav")
+    clave = f"{texto}|{LENTO}|{_modelo().name}"
+    return CACHE / (hashlib.sha1(clave.encode()).hexdigest()[:16] + ".wav")
 
 
 def hablar(texto: str) -> Path | None:
