@@ -31,6 +31,22 @@
   </section>
 
   <section class="bloque">
+    <h2>Qué le gusta</h2>
+    <p class="suave">Solo los temas marcados entran en el paso de exploración (uno de cada seis). El tema cambia los objetos, no lo que se aprende.</p>
+    <div class="fila">
+      {% for i in intereses %}
+      <form method="post" action="/adulto/interes" class="fila">
+        <input type="hidden" name="tema" value="{{ i.tema }}">
+        <input type="hidden" name="confirmado" value="{{ 0 if i.confirmado else 1 }}">
+        <button class="boton {% if i.confirmado %}activo{% endif %}" type="submit">
+          {{ '✓ ' if i.confirmado else '' }}{{ i.tema }}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="bloque">
     <h2>Misiones</h2>
     {% for m in misiones %}
       {% if m.estado == 'hecha' %}

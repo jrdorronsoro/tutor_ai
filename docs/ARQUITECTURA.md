@@ -758,3 +758,40 @@ control sobre el trazo.
 | Voz sintética que no se entiende | Frases cortas, botón de repetir, subtítulo | Que el niño pida repetir 3 veces seguidas |
 | Vocabulario que solo funciona con personajes | Una de cada tres actividades usa objetos cotidianos (ADR-016) | Que no cuente tenedores en la mesa |
 | Deriva a juego de recompensas | Sin puntos, sin rachas, sin monedas (ADR-001) | Aparición de mecánicas nuevas «para motivar» |
+
+## ADR-022 — Planificador 70/20/10 con memoria entre sesiones
+
+**Decisión.** Cada sesión son **seis pasos** repartidos así: cuatro de refuerzo
+(la habilidad floja dentro de la banda 0,45–0,85), uno de mantenimiento (una
+consolidada: ≥80 % sin ayuda, ≥4 intentos, sin practicar desde antes de la
+penúltima sesión) y uno de exploración (un tema que el adulto haya marcado como
+gusto del niño). Si no hay candidata para mantenimiento o exploración, ese hueco
+vuelve al refuerzo: la sesión siempre tiene seis pasos.
+
+**Cómo se guarda.** El plan se genera **una vez**, al abrir la sesión, con
+`seed = time_ns()`, y se escribe en la fila de la sesión. `/api/paso` lo **lee**,
+no lo recalcula: recargar no cambia la sesión y el reparto es reproducible.
+
+**Evidencia.** Dos tablas nuevas, `estado_habilidad` y `interes`, se **recalculan
+desde los intentos en crudo** (no se acumulan), para que el número del panel y la
+decisión del planificador salgan de la misma fuente aunque se borre el progreso.
+El peso de un tema decae ×0,9 cada vez que se usa: un interés no puede secuestrar
+todas las sesiones.
+
+**Por qué no lo decide el modelo.** El LLM narra; la dificultad y el reparto son
+del motor (ADR-014). Un modelo que elige nivel convierte la progresión en ruido.
+
+## ADR-023 — La estrella y el marcador no son puntuación
+
+**Decisión.** La ⭐ que sube al acertar y el contador de objetos que se enciende
+al contar **se quedan**, porque ninguno puntúa: la estrella es un refuerzo fijo
+que aparece y desaparece —no se acumula, no se guarda, no desbloquea nada— y el
+marcador es una ayuda al conteo, el equivalente a mover el dedo.
+
+**Lo que los haría ilegales** (ADR-001): que la estrella se acumule en una
+colección, que el contador se compare con el de ayer, o que cualquiera de los dos
+aparezca en el panel del adulto como medida de progreso. El progreso se mide con
+intentos, ayuda y misiones, no con estrellas.
+
+**Señal de deriva.** Si alguien propone «una estrella más por racha» o «premio a
+las diez estrellas», esto es puntuación con otro nombre.

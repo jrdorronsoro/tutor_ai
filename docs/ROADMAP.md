@@ -40,13 +40,15 @@ tenga que leerle nada, y las evidencias guardadas con la habilidad correcta.
 - Panel: propuestas generadas con aprobar/descartar y promoción a `curriculum/`.
 - Antirrepetición: ni la misma plantilla ni la misma variante dos veces seguidas.
 
-### Fase 2b — Memoria
+### Fase 2b — Memoria · HECHA
 
-- Planificador con la regla 70/20/10 y escalones de dificultad.
-- Perfil duradero con intereses (curado por el adulto) y su uso en los ejemplos.
+- Planificador 70/20/10 con escalones (ADR-022): 6 pasos, plan guardado y
+  semilla; mantenimiento y exploración con vuelta al refuerzo si no hay candidata.
+- Perfil de intereses curado por el adulto, con decaimiento por uso.
 - Panel del adulto: qué se practicó, qué cuesta, misión pendiente, aprobar
-  contenido.
-- Presupuesto de pantalla con PIN y cierre amable (ADR-009).
+  contenido y marcar gustos.
+- Presupuesto con corte en servidor, cierre amable y prórroga de cinco minutos
+  con PIN (ADR-009).
 
 **Cierre verificable**: tras dos semanas, el sistema cambia de habilidad sin
 intervención y el adulto entiende el informe en menos de un minuto.

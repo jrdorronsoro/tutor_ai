@@ -29,6 +29,19 @@
   </div>
 
   <p class="despedida">Hasta otro día.</p>
+
+  {% if por_tiempo and prorroga < 60 %}
+  <details class="prorroga">
+    <summary>Se acabaron los minutos · seguir un poco más (adulto)</summary>
+    <form method="post" action="/prorroga" class="fila">
+      <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off"
+             maxlength="12" required></label>
+      <input type="hidden" name="minutos" value="5">
+      <button class="boton" type="submit">Cinco minutos más</button>
+    </form>
+    {% if pin_fallido %}<p class="suave">Ese no es el PIN.</p>{% endif %}
+  </details>
+  {% endif %}
 </main>
 {% endblock %}
 {% block scripts %}

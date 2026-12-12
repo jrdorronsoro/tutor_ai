@@ -112,6 +112,13 @@ def crear_bd() -> None:
               clave TEXT PRIMARY KEY, actividad TEXT, habilidad TEXT, tema TEXT,
               nivel INTEGER, json TEXT, origen TEXT, estado TEXT,
               usos INTEGER DEFAULT 0, aciertos INTEGER DEFAULT 0, creado REAL);
+            CREATE TABLE IF NOT EXISTS estado_habilidad(
+              habilidad TEXT PRIMARY KEY, tasa REAL DEFAULT 0, n INTEGER DEFAULT 0,
+              sin_ayuda_seguidos INTEGER DEFAULT 0, ayuda_media REAL DEFAULT 0,
+              ultima REAL, recalculado REAL);
+            CREATE TABLE IF NOT EXISTS interes(
+              tema TEXT PRIMARY KEY, confirmado INTEGER DEFAULT 0,
+              peso REAL DEFAULT 1, visto REAL);
             CREATE TABLE IF NOT EXISTS dichos(
               id INTEGER PRIMARY KEY AUTOINCREMENT, creado REAL,
               actividad TEXT, indice INTEGER, texto TEXT);
@@ -121,6 +128,12 @@ def crear_bd() -> None:
         cols = {f[1] for f in c.execute("PRAGMA table_info(sesiones)")}
         if "companero" not in cols:
             c.execute("ALTER TABLE sesiones ADD COLUMN companero TEXT")
+        if "prorroga" not in cols:
+            c.execute("ALTER TABLE sesiones ADD COLUMN prorroga REAL DEFAULT 0")
+        # Los cinco temas del currículo entran como intereses sin confirmar: el
+        # adulto marca los que le gustan al niño y solo esos cuentan.
+        for tema in ("futbol", "pokemon", "casa", "dinosaurios", "superheroes"):
+            c.execute("INSERT OR IGNORE INTO interes(tema) VALUES(?)", (tema,))
         for m in cargar_misiones():
             c.execute("INSERT OR IGNORE INTO misiones(id) VALUES(?)", (m["id"],))
 
@@ -213,67 +226,188 @@ def _nivel_para(p: float) -> int:
     return 3 if p > 0.8 else (1 if p < 0.55 else 2)
 
 
+def actualizar_estado(habilidad: str) -> None:
+    """Recalcula el agregado desde los intentos en crudo.
+
+    Se recalcula, no se acumula: así el número del panel y la decisión del
+    planificador salen siempre de la misma evidencia, aunque se borre progreso
+    o se importe una base antigua.
+    """
+    with bd() as c:
+        filas = [dict(r) for r in c.execute(
+            "SELECT acierto, ayuda, creado FROM intentos WHERE habilidad=? ORDER BY creado DESC",
+            (habilidad,))]
+        if not filas:
+            return
+        n = len(filas)
+        tasa = sum(1 for f in filas if f["acierto"] and not f["ayuda"]) / n
+        ayuda_media = sum(f["ayuda"] or 0 for f in filas) / n
+        seguidos = 0
+        for f in filas:
+            if f["acierto"] and not f["ayuda"]:
+                seguidos += 1
+            else:
+                break
+        c.execute(
+            "INSERT INTO estado_habilidad(habilidad,tasa,n,sin_ayuda_seguidos,ayuda_media,ultima,recalculado) "
+            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(habilidad) DO UPDATE SET "
+            "tasa=excluded.tasa, n=excluded.n, sin_ayuda_seguidos=excluded.sin_ayuda_seguidos, "
+            "ayuda_media=excluded.ayuda_media, ultima=excluded.ultima, recalculado=excluded.recalculado",
+            (habilidad, round(tasa, 3), n, seguidos, round(ayuda_media, 2),
+             filas[0]["creado"], time.time()))
+
+
+def estado_habilidades() -> dict[str, dict]:
+    with bd() as c:
+        return {f["habilidad"]: dict(f) for f in c.execute("SELECT * FROM estado_habilidad")}
+
+
+def intereses() -> list[dict]:
+    with bd() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM interes ORDER BY tema")]
+
+
+def _tema_de_interes(rnd: random.Random, ya_usados: set[str]) -> str | None:
+    """Tema confirmado por el adulto, ponderado por su peso y sin repetir."""
+    libres = [i for i in intereses() if i["confirmado"] and i["tema"] not in ya_usados
+              and (i["peso"] or 0) > 0.01]
+    if not libres:
+        return None
+    total = sum(i["peso"] for i in libres)
+    punto = rnd.uniform(0, total)
+    for i in libres:
+        punto -= i["peso"]
+        if punto <= 0:
+            return i["tema"]
+    return libres[-1]["tema"]
+
+
+def _marcar_tema(tema: str) -> None:
+    """El interés decae al usarse: un tema no puede secuestrar todas las sesiones."""
+    with bd() as c:
+        c.execute("UPDATE interes SET peso=MAX(0.2, peso*0.9), visto=? WHERE tema=?",
+                  (time.time(), tema))
+
+
+def _inicio_penultima_sesion() -> float:
+    with bd() as c:
+        filas = [f[0] for f in c.execute("SELECT inicio FROM sesiones ORDER BY id DESC LIMIT 2")]
+    return filas[-1] if len(filas) == 2 else time.time()
+
+
 # Sube cuando cambia la forma del plan (orden de escalones, número de pasos).
 # Las sesiones guardan su plan en la base: sin esto, un plan viejo se arrastra
 # para siempre y el niño ve la misma pantalla tres veces.
-PLAN_VERSION = 2
+PLAN_VERSION = 3
 
 
-def elegir_plan() -> list[dict]:
-    """Una idea por sesión, como las micro-lecciones de Synthesis.
+def _escalones(disponibles: list[dict], base: int) -> list[int]:
+    """Cuatro escalones que suben sin repetir la misma pantalla cuatro veces."""
+    try:
+        varia = any(generador.variar(a, 2, "prueba") for a in disponibles)
+    except Exception:
+        varia = False
+    if len(disponibles) > 1 or varia:
+        return [base, base, min(3, base + 1), min(3, base + 1)]
+    # Una sola actividad y sin cambio de objetos: el escalón es lo único que
+    # cambia la pantalla, así que no puede repetirse.
+    escalera = sorted({base, max(base, 2), 3})
+    return escalera if len(escalera) > 1 else [escalera[0], escalera[0]]
 
-    Se elige la habilidad más floja dentro de la banda de aprendizaje y se
-    construyen cinco pasos sobre ESA habilidad, subiendo de escalón. Si la
-    habilidad tiene varias actividades, se alternan para no repetir la misma
-    pantalla; si tiene una, se repite con más dificultad.
+
+def elegir_plan(semilla: str | None = None) -> list[dict]:
+    """Seis pasos con la regla 70/20/10 y memoria entre sesiones.
+
+    - 4 de refuerzo: la habilidad floja dentro de la banda de aprendizaje.
+    - 1 de mantenimiento: una consolidada que hace dos sesiones que no se toca.
+    - 1 de exploración: un tema que le gusta al niño, con la misma destreza.
+
+    El plan se genera una vez y se guarda en la sesión: recargar no lo cambia y
+    la semilla lo hace reproducible. Sin memoria (tablas `estado_habilidad` e
+    `interes`) el reparto no tiene de dónde elegir.
     """
+    rnd = random.Random(semilla) if semilla else random.Random()
     acts = [a for a in cargar_actividades() if a.get("estado") in ("propuesto", "aprobado")]
-    dom = dominio()
+    if not acts:
+        return []
 
     por_habilidad: dict[str, list[dict]] = {}
     for a in acts:
         por_habilidad.setdefault(a["habilidad"], []).append(a)
+
+    dom = dominio()
+    est = estado_habilidades()
 
     def puntua(h: str) -> float:
         p = dom.get(h, {}).get("p", 0.5)
         en_banda = 0.45 <= p <= 0.85          # lo que está a punto de aprenderse
         return (0 if en_banda else 1, p)       # primero la banda, luego lo más flojo
 
-    enfocada = sorted(por_habilidad, key=puntua)[0]
-    disponibles = por_habilidad[enfocada]
+    foco = sorted(por_habilidad, key=puntua)[0]
+    base = _nivel_para(dom.get(foco, {}).get("p", 0.5))
+    escalones = _escalones(por_habilidad[foco], base)
 
-    p = dom.get(enfocada, {}).get("p", 0.5)
-    base = _nivel_para(p)
+    # Mantenimiento: consolidada (≥80 % sin ayuda, ≥4 intentos) y sin practicar
+    # desde antes de la penúltima sesión.
+    limite = _inicio_penultima_sesion()
+    candidatas = [
+        h for h in por_habilidad
+        if h != foco
+        and est.get(h, {}).get("tasa", 0) >= 0.8
+        and est.get(h, {}).get("n", 0) >= 4
+        and (est.get(h, {}).get("ultima") or 0) < limite
+    ]
+    candidatas.sort(key=lambda h: est.get(h, {}).get("ultima") or 0)
+    mantenimiento = candidatas[0] if candidatas else None
 
-    # Si la habilidad solo tiene una actividad y no admite cambiar de objetos
-    # (formas, series), cinco pasos serían la misma pantalla cinco veces: se
-    # acorta a tres, que en una micro-lección ya es suficiente repetición.
-    try:
-        varía = any(generador.variar(a, 2, "prueba") for a in disponibles)
-    except Exception:
-        varía = False
-    if len(disponibles) > 1 or varía:
-        escalera = [base, base, min(3, base + 1), min(3, base + 1), 3]
-    else:
-        # Una sola actividad y sin cambio de objetos: el escalón es lo único que
-        # cambia la pantalla, así que no puede repetirse. Antes salía [1, 2, 1]
-        # y el niño veía tres veces seguidas lo mismo.
-        escalera = sorted({base, max(base, 2), 3})
-        if len(escalera) == 1:
-            escalera = [escalera[0], escalera[0]]
+    # Exploración: tema confirmado por el adulto; si la destreza del día tiene
+    # una actividad con ese tema, manda esa (el tema cambia el objeto, no lo que
+    # se aprende).
+    tema = _tema_de_interes(rnd, set())
+    exploracion = None
+    if tema:
+        mismo_tema = [a for a in por_habilidad[foco] if a.get("tema") == tema]
+        otros = [a for a in acts if a.get("tema") == tema]
+        if mismo_tema:
+            exploracion = rnd.choice(mismo_tema)
+        elif otros:
+            exploracion = rnd.choice(otros)
+        if exploracion:
+            _marcar_tema(tema)
+
+    bloques = ["refuerzo", "refuerzo", "mantenimiento", "refuerzo", "exploracion", "refuerzo"]
+    if mantenimiento is None:
+        bloques[2] = "refuerzo"
+    if exploracion is None:
+        bloques[4] = "refuerzo"
 
     pasos: list[dict] = []
-    for i, nivel in enumerate(escalera):
-        act = disponibles[i % len(disponibles)]
+    anterior = None
+    i_escalon = 0
+    for i, bloque in enumerate(bloques):
+        if bloque == "mantenimiento":
+            act = rnd.choice(por_habilidad[mantenimiento])
+            nivel = _nivel_para(dom.get(mantenimiento, {}).get("p", 0.6))
+        elif bloque == "exploracion":
+            act = exploracion
+            nivel = max(1, base - 1) if exploracion["habilidad"] == foco else _nivel_para(
+                dom.get(exploracion["habilidad"], {}).get("p", 0.6))
+        else:
+            nivel = escalones[i_escalon % len(escalones)]
+            i_escalon += 1
+            candidatas_paso = [a for a in por_habilidad[foco] if a["id"] != anterior]
+            act = rnd.choice(candidatas_paso or por_habilidad[foco])
+
+        anterior = act["id"]
         paso = dict(act)
         paso["_nivel"] = nivel
         paso["_paso"] = i + 1
-        paso["_final"] = i == len(escalera) - 1
-        paso["_habilidad_foco"] = enfocada
+        paso["_final"] = i == len(bloques) - 1
+        paso["_habilidad_foco"] = foco
+        paso["_bloque"] = bloque
         paso["_plan"] = PLAN_VERSION
         pasos.append(paso)
     return pasos
-
 
 def companero_de(fila) -> dict:
     try:
@@ -303,6 +437,19 @@ def sesion(request: Request) -> sqlite3.Row | None:
         return None
     with bd() as c:
         return c.execute("SELECT * FROM sesiones WHERE id=?", (sid,)).fetchone()
+
+
+def presupuesto_de(fila) -> int:
+    """Minutos del ajuste más la prórroga que el adulto haya autorizado con PIN."""
+    try:
+        extra = float(fila["prorroga"] or 0)
+    except (KeyError, IndexError, TypeError, ValueError):
+        extra = 0.0
+    return int(minutos_de(ajustes()) * 60 + extra)
+
+
+def queda_tiempo(fila) -> bool:
+    return not fila["inicio"] or (time.time() - fila["inicio"]) < presupuesto_de(fila)
 
 
 def minutos_de(ajustes: dict) -> int:
@@ -342,7 +489,7 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
         # Plan de una versión anterior: se rehace y se guarda. El niño pierde
         # el punto en el que estaba, pero deja de ver la misma pantalla
         # repetida y de quedarse sin salida.
-        plan = elegir_plan()
+        plan = elegir_plan(semilla=str(time.time_ns()))
         try:
             with bd() as c:
                 c.execute("UPDATE sesiones SET plan=? WHERE id=?",
@@ -401,7 +548,7 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     total = _total_items(act, escalon)
     return {
         "actividad": act, "escalon": escalon, "indice": indice,
-        "total_actividades": len(plan), "presupuesto": minutos_de(ajustes()) * 60,
+        "total_actividades": len(plan), "presupuesto": presupuesto_de(fila),
         "companero": companero_de(fila), "paso": act.get("_paso", indice + 1),
         "final": bool(act.get("_final")), "habilidad_foco": act.get("_habilidad_foco", ""),
         "inicio": fila["inicio"], "total_items": total,
@@ -411,7 +558,7 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
 
 def _respuesta_juego(request: Request, fila: sqlite3.Row, indice: int, mensaje: str = ""):
     # Recargar la página no reabre una sesión agotada.
-    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+    if fila["inicio"] and not queda_tiempo(fila):
         return RedirectResponse("/fin?motivo=tiempo", status_code=303)
     contexto = _contexto_juego(fila, indice)
     if contexto is None:
@@ -427,7 +574,7 @@ def api_paso(request: Request, i: int = 0):
     # El presupuesto manda sobre el plan. Sin esto, recargar o encadenar pasos
     # alargaba la sesión hasta agotar el banco: los 12 minutos dependían de la
     # suerte del plan.
-    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+    if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
     contexto = _contexto_juego(fila, i)
     if contexto is None:
@@ -470,7 +617,7 @@ def entrar(request: Request, clave: str = Form("")):
         return plantillas.TemplateResponse(request, "entrar.html",
                                            {"error": "Esa no es la contraseña."}, status_code=401)
     with bd() as c:
-        plan = elegir_plan()
+        plan = elegir_plan(semilla=str(time.time_ns()))
         for a in plan:
             a["_nivel"] = 1
         comp = random.choice(COMPANEROS)
@@ -528,7 +675,7 @@ def jugar(request: Request, indice: int):
 @app.post("/api/intento")
 async def intento(request: Request):
     fila = _exige(request)
-    if fila["inicio"] and time.time() - fila["inicio"] >= minutos_de(ajustes()) * 60:
+    if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
     cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
@@ -547,6 +694,7 @@ async def intento(request: Request):
         c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
                   "VALUES(?,?,?,?,?,?,?)",
                   (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
+        actualizar_estado(act["habilidad"])
         # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
         # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
         if indice + 1 < len(plan):
@@ -576,7 +724,28 @@ def fin(request: Request):
         h["nombre"] = nombres.get(h["habilidad"], h["habilidad"])
     return plantillas.TemplateResponse(request, "fin.html", {
         "mision": mision, "segundos": segundos, "habilidades": hechas,
-        "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion()})
+        "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion(),
+        # Solo se ofrece prórroga si el corte fue por tiempo y no se ha usado ya.
+        "por_tiempo": request.query_params.get("motivo") == "tiempo",
+        "pin_fallido": request.query_params.get("pin") == "no",
+        "prorroga": float(fila["prorroga"] or 0)})
+
+
+@app.post("/prorroga")
+def prorroga(request: Request, pin: str = Form(""), minutos: int = Form(5)):
+    """Prórroga del adulto: cinco minutos más, con el PIN. Deja rastro."""
+    fila = _exige(request)
+    if not hmac.compare_digest((pin or "").strip(), PIN):
+        return RedirectResponse("/fin?motivo=tiempo&pin=no", status_code=303)
+    extra = max(60, min(15, minutos)) * 60
+    with bd() as c:
+        c.execute("UPDATE sesiones SET prorroga=? WHERE id=?", (extra, fila["id"]))
+    # Se vuelve al paso donde se cerró, no al principio.
+    plan = json.loads(fila["plan"] or "[]")
+    with bd() as c:
+        hecho = c.execute("SELECT COUNT(*) FROM intentos WHERE sesion=?", (fila["id"],)).fetchone()[0]
+    indice = max(0, min(len(plan) - 1, hecho))
+    return RedirectResponse(f"/j/{indice}", status_code=303)
 
 
 @app.post("/fin/mision")
@@ -639,6 +808,7 @@ def _panel() -> dict:
     for d in dichos:
         d["hora"] = time.strftime("%H:%M:%S", time.localtime(d["creado"] or 0))
     return {"bloqueado": False, "dichos": dichos, "habilidades": filas, "misiones": misiones,
+            "intereses": intereses(), "estado": estado_habilidades(),
             "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes(),
             "actividades": cargar_actividades(),
             "variantes": _variantes()}
@@ -686,6 +856,16 @@ def variante_accion(request: Request, clave: str, accion: str):
                     {"actividad": fila["actividad"], "tema": fila["tema"],
                      "nivel": fila["nivel"], "json": json.loads(fila["json"])},
                     allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return RedirectResponse("/adulto", status_code=303)
+
+
+@app.post("/adulto/interes")
+def cambiar_interes(request: Request, tema: str = Form(""), confirmado: int = Form(0)):
+    """El adulto marca qué temas le gustan al niño. Solo esos entran al plan."""
+    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+        return RedirectResponse("/adulto", status_code=303)
+    with bd() as c:
+        c.execute("UPDATE interes SET confirmado=? WHERE tema=?", (1 if confirmado else 0, tema))
     return RedirectResponse("/adulto", status_code=303)
 
 
