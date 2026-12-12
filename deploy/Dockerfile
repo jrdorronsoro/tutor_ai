@@ -10,7 +10,9 @@ COPY web ./web
 COPY curriculum ./curriculum
 
 ENV TUTOR_BD=/data/tutor.db
-ENV TUTOR_VOZ=/app/voces/es_ES-davefx-medium.onnx
+# Sin fijar el modelo: `web/voz.py` prefiere sharvard y cae a davefx según lo que
+# haya en el volumen `tutor-voz`. Fijarlo aquí fue lo que dejó a producción con la
+# voz vieja aun estando la nueva instalada.
 ENV TUTOR_VOZ_CACHE=/data/voz
 EXPOSE 8000
 
