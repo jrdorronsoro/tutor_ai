@@ -466,6 +466,11 @@
         return;
       }
       copiarEn(caja, ficha);
+      // La caja late cuando recibe algo: sin esto, meter una ficha no se nota.
+      caja.classList.remove('recibe');
+      void caja.offsetWidth;
+      caja.classList.add('recibe');
+      setTimeout(() => caja.classList.remove('recibe'), 420);
       dentro += 1;
       if (Date.now() - dichoHace > 1200) decir('¡Dentro!');
       if (quedanValidas() === 0 || dentro >= objetivo) setTimeout(acierto, 500);

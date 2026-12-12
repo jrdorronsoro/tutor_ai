@@ -374,11 +374,13 @@ actividades:
     mision: mision-cr7-letras
 
   # ---------------------------------------------- CR-8 · repasar cifras
+  # Retirada el 12-12: repasar letras y números con el dedo se hace mejor en
+  # papel. La pantalla no aporta y el trazo digital no enseña el gesto.
   - id: act-cr8-trazo-cifras
     habilidad: CR-8
     tema: casa
     mecanica: trazo
-    estado: propuesto
+    estado: retirado
     objetivo: repasar la cifra con el dedo siguiendo la guía punteada
     voz:
       instruccion: Repasa el número con el dedo.
@@ -402,11 +404,13 @@ actividades:
     mision: mision-cr8-trazo
 
   # ---------------------------------------------- CR-8 · repasar la E
+  # Retirada el 12-12: repasar letras y números con el dedo se hace mejor en
+  # papel. La pantalla no aporta y el trazo digital no enseña el gesto.
   - id: act-cr8-trazo-e
     habilidad: CR-8
     tema: futbol
     mecanica: trazo
-    estado: propuesto
+    estado: retirado
     objetivo: repasar la letra E mayúscula y su minúscula sobre la guía
     voz:
       instruccion: Repasa la letra con el dedo.

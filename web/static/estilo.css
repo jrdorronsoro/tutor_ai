@@ -623,3 +623,26 @@ body::before{
 
 .mascota-svg{width:44px;height:44px;display:block}
 .carita{display:inline-grid;place-items:center;width:44px;height:44px}
+
+/* La caja: grande de verdad y con respuesta al soltar. Antes era un cuadrado
+   pequeño con un 📦 dentro; no invitaba a meter nada. */
+.caja{
+  width:min(100%,520px);
+  min-height:clamp(180px,34vh,280px);
+  font-size:72px !important;
+  border-width:3px !important;
+  border-style:dashed !important;
+  border-radius:28px !important;
+  transition:transform .14s ease, border-color .14s ease, background .14s ease !important;
+}
+.caja.encima,.caja.listo{
+  border-style:solid !important;
+  border-color:var(--violeta) !important;
+  transform:scale(1.02);
+  background:radial-gradient(120% 100% at 50% 0%, #FFFFFF 0%, #DDE6FF 100%) !important;
+}
+.caja.recibe{animation:recibe .42s cubic-bezier(.2,.8,.25,1)}
+@keyframes recibe{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
+.caja .dentro{inset:14px;gap:10px}
+.caja .dentro img{height:44px;animation:entraCaja .3s cubic-bezier(.2,.8,.25,1)}
+@keyframes entraCaja{from{opacity:0;transform:translateY(-12px) scale(.8)}to{opacity:1;transform:none}}
