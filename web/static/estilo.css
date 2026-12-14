@@ -772,6 +772,12 @@ body::before{
 .caja > span{display:none}
 .caja{
   width:min(260px,calc(100vw - 72px)) !important;
+  /* `justify-self:center`: sin esto la caja de ancho fijo se quedaba pegada a
+     la izquierda de la escena y parecía descuadrada. Y `min-height` anulaba la
+     altura (el cubo salía de 280 en vez de 190). */
+  justify-self:center;
+  align-self:center;
+  min-height:0 !important;
   height:190px !important;
   /* boca abierta: una franja oscura arriba da la sensación de recipiente */
   background:

@@ -88,7 +88,13 @@ def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None
     rng = random.Random(f"contar:{semilla}")
     familia = _familia_para(semilla, [f for f in FAMILIAS if f != "capa"])
     plural, singular, genero = FAMILIAS[familia]
-    cantidad = int(cantidad or min(8, 3 + 2 * (nivel - 1)))
+    # La cantidad varía dentro de la banda del nivel: antes era fija (3, 5, 7) y
+    # en el nivel 2 todas las rondas de contar eran «cinco» — el adulto lo vio:
+    # «las de contar son siempre 5, muy repetitivo».
+    if not cantidad:
+        banda = {1: (2, 3), 2: (4, 6), 3: (7, 8)}.get(max(1, min(3, int(nivel))), (4, 6))
+        cantidad = rng.randint(*banda)
+    cantidad = int(cantidad)
     color = rng.choice(_colores(familia)) if familia in CON_COLOR else None
 
     if color:

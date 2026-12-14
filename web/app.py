@@ -734,6 +734,27 @@ def practica(request: Request):
             paso["_plan"] = PLAN_VERSION
             plan.append(paso)
         rnd.shuffle(orden)
+    # El conteo hasta 5 va sobrado (el adulto: «un niño de esa edad lo tiene
+    # dominado»). Si DE-1/DE-2 están consolidadas, en la batería salen una vez
+    # cada una y esos huecos los ocupa la suma corta, que es lo que toca ahora.
+    consolidada = {h for h, d in dom.items() if d.get("p", 0) >= 0.9 and d.get("n", 0) >= 6}
+    sumas = [a for a in acts if a.get("habilidad") == "DE-12"]
+    vistas: set[str] = set()
+    puestos = 0
+    if sumas:
+        for i, a in enumerate(plan):
+            hab = a.get("habilidad")
+            if hab in ("DE-1", "DE-2") and hab in consolidada:
+                # Solo cuatro huecos y nunca dos sumas seguidas: con un solo
+                # ejercicio de suma, ocho seguidos sería otro «siempre lo mismo».
+                if (hab in vistas and puestos < 4
+                        and (i == 0 or plan[i - 1].get("habilidad") != "DE-12")):
+                    plan[i] = {**sumas[puestos % len(sumas)], "_nivel": 1,
+                               "_paso": i + 1, "_final": False, "_habilidad_foco": "DE-12",
+                               "_bloque": "practica", "_plan": PLAN_VERSION}
+                    puestos += 1
+                    continue
+                vistas.add(hab)
     for i, a in enumerate(plan):
         a["_nivel"] = 1
         a["_paso"] = i + 1
