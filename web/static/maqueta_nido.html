@@ -44,6 +44,7 @@
     border:2px dashed var(--linea-suave);border-radius:26px;padding:14px;background:#fff;
     box-shadow:0 10px 24px rgba(36,50,74,.06)}
   .cuadro .sitio{position:relative;width:150px;aspect-ratio:1;display:grid;place-items:center}
+  .cuadro.chico .sitio{width:104px}
   .sitio>img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 0 rgba(36,50,74,.12))}
   .sitio .hoja{position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(36,50,74,.16))}
   .opciones{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 12px 10px}
@@ -62,6 +63,7 @@
 <nav>
   <a href="#a">A · fila de cuatro</a>
   <a href="#b">B · cuadrícula 2×2</a>
+  <a href="#c">C · otros números</a>
 </nav>
 
 <section id="a">
@@ -80,6 +82,47 @@
   <p class="medida">Cada objeto: <b>76 px</b> de ancho · barrido de izquierda a derecha</p>
   <p class="nota">Es lo que hay hoy. Se lee como una cola: uno, dos, tres, cuatro. Contar es un barrido y el
   orden espacial coincide con el orden de la cuenta.</p>
+</section>
+
+<section id="c">
+  <div class="pantalla">
+    <div class="bocadillo"><img src="/static/arte/r-cohete.png" alt=""><span>¿Cuántas huellas se esconden?</span></div>
+    <div class="zona">
+      <div class="cuadro chico" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div style="display:flex;gap:10px">
+          <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+          <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+          <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <div class="sitio"><img src="/static/arte/r-huella.png" alt=""><img class="hoja" src="/static/arte/r-hoja.png" alt=""></div>
+          <div class="sitio"><img src="/static/arte/r-huella.png" alt=""><img class="hoja" src="/static/arte/r-hoja.png" alt=""></div>
+        </div>
+      </div>
+    </div>
+    <div class="opciones"><b>1</b><b>2</b><b>3</b></div>
+  </div>
+  <p class="medida">Con 5: <b>tres arriba y dos abajo</b> · 104 px</p>
+
+  <div class="pantalla" style="margin-top:26px">
+    <div class="bocadillo"><img src="/static/arte/r-cohete.png" alt=""><span>¿Cuántas huellas se esconden?</span></div>
+    <div class="zona">
+      <div class="cuadro chico" style="grid-template-columns:repeat(3,104px)">
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""></div>
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""><img class="hoja" src="/static/arte/r-hoja.png" alt=""></div>
+        <div class="sitio"><img src="/static/arte/r-huella.png" alt=""><img class="hoja" src="/static/arte/r-hoja.png" alt=""></div>
+      </div>
+    </div>
+    <div class="opciones"><b>1</b><b>2</b><b>3</b></div>
+  </div>
+  <p class="medida">Con 6: <b>dos filas de tres</b> · 104 px</p>
+
+  <p class="nota"><b>La regla:</b> la rejilla la elige el total. Hasta 4, dos columnas (el 4 queda en cuadrado
+  perfecto). Con 5 o 6, tres columnas: 5 es 3+2 y 6 es 3+3. A partir de 7, dos filas de cinco como un
+  marco de diez. El objeto se encoge solo para que quepan: de 150 px con 4 a unos 62 px con 10.</p>
 </section>
 
 <section id="b">
@@ -103,6 +146,7 @@
 <script>
   // Sin nada elegido, se enseña A.
   if (!location.hash) location.hash = '#a';
+  // La sección C tiene dos pantallas: se ve al pulsar la pestaña.
 </script>
 </body>
 </html>
