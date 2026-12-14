@@ -65,6 +65,8 @@
          data-b="{{ escalon.b if escalon.b is defined else '' }}"
          data-visibles="{{ escalon.visibles if escalon.visibles is defined else '' }}"
          data-nido="{{ escalon.total_nido if escalon.total_nido is defined else 0 }}"
+         data-cifra="{{ escalon.cifra if escalon.cifra is defined else '' }}"
+         data-grupos="{{ (escalon.grupos or [])|join(',') }}"
          data-letra="{{ escalon.letra if escalon.letra is defined else '' }}"
          data-palabra="{{ escalon.palabra if escalon.palabra is defined else '' }}"
          data-cuantas="{{ escalon.opciones if escalon.opciones is defined else 3 }}"

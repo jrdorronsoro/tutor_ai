@@ -560,7 +560,7 @@ def aplicar_variedad(act: dict, escalon: dict, cambios: dict) -> tuple[dict, dic
     escalon = dict(escalon)
     if cambios.get("imagenes"):
         escalon["imagenes"] = cambios["imagenes"]
-    for clave in ("maximo", "total", "validos", "a", "b"):
+    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos"):
         if clave in cambios:
             escalon[clave] = cambios[clave]
     return act, escalon

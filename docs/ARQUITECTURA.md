@@ -826,3 +826,57 @@ que no se practica se olvida—, no un castigo por la ausencia.
 
 **Coste.** Una tabla de estado por día (fecha de la última comida), una animación
 de tres fotogramas y un paso más en el cierre.
+
+## ADR-027 — Números del 6 al 10 y su grafía; el conteo hasta 5 pasa a repaso
+
+**Contexto.** El adulto vio que las actividades de contar pedían siempre cinco y
+que, a los cuatro años y medio, contar hasta cinco ya está dominado. Pidió
+trabajar los números del 6 al 10 y, más que contar, **asociar la cifra con su
+cantidad**.
+
+**Decisión.**
+- `contar()` baraja la cantidad dentro de la banda del nivel (n1 2‑3, n2 4‑6,
+  n3 7‑8) y admite `banda` en los parámetros de la actividad para las de 6‑10.
+- Nuevas actividades de DE‑2: `act-de2-contar-6-10` (contar galletas de seis a
+  diez) y `act-de2-cifra-grupos` (modo `cifra` de `elegir`: la cifra grande
+  delante y tres grupos de objetos; se toca el que tiene esa cantidad).
+  `generador.cifra()` rota el número por nivel (6‑7 / 7‑9 / 8‑10), tres grupos
+  cercanos y objetos de la familia dibujada.
+- En la batería de prácticas, si DE‑1 o DE‑2 están consolidadas (p ≥ 0,9 y
+  n ≥ 6), cada una sale una vez y hasta cuatro huecos los ocupa la suma corta.
+- DE‑1 (conteo hasta 5) sigue en el banco como repaso: el plan ya no la elige
+  de foco porque su dominio está alto.
+
+**Consecuencia.** Sube el juego de contenido sin añadir habilidades ni
+mecánicas nuevas: `cifra` es un modo de `elegir`, con el mismo motor y las
+mismas reglas de respuesta (tocar la buena avanza, la otra da pista).
+
+**Coste.** Un modo más en `elegir` (unos 40 renglones de JS y 15 de CSS), una
+función de generador y dos entradas de contenido.
+
+## ADR-028 — Fluidez: relevo de escenas, acierto que sale del botón y caja imán
+
+**Contexto.** El adulto marcó como techo la fluidez de Synthesis Tutor y pidió
+una pasada con varios modelos. Cinco propuestas (deepseek‑v4‑flash,
+claude‑sonnet‑5‑5, gpt‑6.1‑sol, glm5.4, qwen4‑max) coincidieron en tres cosas:
+la pantalla no puede cortar en seco, el acierto tiene que nacer del botón y el
+arrastre debe avisar antes de soltar.
+
+**Decisión.**
+- **Relevo:** la escena que sale sube 14 px y se desvanece (160 ms); la que
+  entra hace lo mismo por hijos, en cascada con `--i` de 55 ms. El fin de
+  sesión queda fuera (`.fin-escena`).
+- **Acierto:** la tecla salta con rebote y suelta un aro que se expande desde
+  su propio borde (`::after`, 550 ms); el verde es el mismo `--menta-osc`.
+- **Imán:** al arrastrar, si la ficha está a menos de 26 px del borde de la
+  caja o del plato, el destino la llama (`casi`).
+- **Vida:** la bolita que toca late al entrar y el compañero respira suave.
+- `prefers-reduced-motion` apaga todo ello.
+
+**Consecuencia.** Cero píxeles de layout nuevo; el presupuesto de alturas a
+390×844 no cambia. Las animaciones van por debajo de 500 ms: respuesta antes
+que la mano.
+
+**Coste.** CSS en un bloque al final de `estilo.css`, 20 líneas de JS en
+`juego.js` (`escenaEntra`, la salida en `siguiente()` y el imán en
+`arrastrar`).

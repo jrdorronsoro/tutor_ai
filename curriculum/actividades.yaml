@@ -129,6 +129,66 @@ actividades:
         respuesta: preguntar cuántas hay y aceptar la respuesta sin repetir
     mision: mision-de2-huellas
 
+  # ------------------------------------------- DE-2 · números del 6 al 10
+  - id: act-de2-contar-6-10
+    habilidad: DE-2
+    tema: casa
+    mecanica: contar-y-elegir
+    estado: propuesto
+    objetivo: contar de seis a diez cosas y elegir el número que lo dice
+    voz:
+      instruccion: ¿Cuántas galletas hay?
+      ejemplo: Cuéntalas de una en una.
+      refuerzo:
+        - ¡Todas contadas! Muy bien.
+        - ¡Ese es el número! Qué bien.
+      ayuda: Cuenta despacio, sin saltarte ninguna.
+      cierre: Contar hasta diez, ¡buen trabajo!
+    parametros:
+      imagenes: [galleta-1, galleta-2, galleta-3, galleta-4, galleta-5, galleta-6,
+                 galleta-7, galleta-8, galleta-9, galleta-10]
+      banda: [6, 10]
+      criterio: elige el número que dice cuántas galletas hay sin volver a contar
+    escalones:
+      - {nivel: 1, maximo: 6}
+      - {nivel: 2, maximo: 8}
+      - {nivel: 3, maximo: 10}
+    errores:
+      - tipo: pierde-la-cuenta
+        respuesta: marcar cada galleta ya contada y volver a empezar
+      - tipo: recuenta-al-final
+        respuesta: preguntar cuántas hay y aceptar la respuesta sin repetir
+    mision: mision-de2-huellas
+
+  - id: act-de2-cifra-grupos
+    habilidad: DE-2
+    tema: pokemon
+    mecanica: elegir
+    estado: propuesto
+    objetivo: unir la cifra del 6 al 10 con la cantidad de objetos que le toca
+    voz:
+      instruccion: Toca el grupo de seis.
+      ejemplo: Seis es esta cifra. Busca seis cosas.
+      refuerzo:
+        - ¡Ese grupo tiene seis! Muy bien.
+        - ¡La cifra y su cantidad! Qué bien.
+      ayuda: Cuenta despacio, con el dedo.
+      cierre: Los números y sus cosas. ¡Genial!
+    parametros:
+      modo: cifra
+      imagenes: [pokeball-roja-1, pokeball-roja-2, pokeball-roja-3, pokeball-roja-4,
+                 pokeball-roja-5, pokeball-roja-6, pokeball-roja-7, pokeball-roja-8,
+                 pokeball-roja-9, pokeball-roja-10]
+      criterio: toca el grupo que tiene tantos objetos como dice la cifra
+    escalones:
+      - {nivel: 1, cifra: 6, grupos: [4, 6, 8]}
+      - {nivel: 2, cifra: 8, grupos: [6, 8, 10]}
+      - {nivel: 3, cifra: 10, grupos: [7, 9, 10]}
+    errores:
+      - tipo: cuenta-de-mas
+        respuesta: tocar cada objeto una vez y decir ya está
+    mision: mision-de2-huellas
+
   # --------------------------------------------------------------- DE-10 · arrastrar
   - id: act-de10-super-capas
     habilidad: DE-10

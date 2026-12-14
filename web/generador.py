@@ -83,8 +83,13 @@ def _ids(familia: str, cuantos: int, color: str | None, genero: str, desde: int 
             for i in range(cuantos)]
 
 
-def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None) -> dict:
-    """Pregunta por el número de objetos, con otra familia en cada paso."""
+def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None,
+           banda: tuple | None = None) -> dict:
+    """Pregunta por el número de objetos, con otra familia en cada paso.
+
+    `banda` (a, b) fija el rango de cantidad en vez de la banda por nivel: las
+    actividades de números del 6 al 10 lo piden en sus parámetros.
+    """
     rng = random.Random(f"contar:{semilla}")
     familia = _familia_para(semilla, [f for f in FAMILIAS if f != "capa"])
     plural, singular, genero = FAMILIAS[familia]
@@ -92,7 +97,10 @@ def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None
     # en el nivel 2 todas las rondas de contar eran «cinco» — el adulto lo vio:
     # «las de contar son siempre 5, muy repetitivo».
     if not cantidad:
-        banda = {1: (2, 3), 2: (4, 6), 3: (7, 8)}.get(max(1, min(3, int(nivel))), (4, 6))
+        if banda:
+            banda = (int(banda[0]), int(banda[1]))
+        else:
+            banda = {1: (2, 3), 2: (4, 6), 3: (7, 8)}.get(max(1, min(3, int(nivel))), (4, 6))
         cantidad = rng.randint(*banda)
     cantidad = int(cantidad)
     color = rng.choice(_colores(familia)) if familia in CON_COLOR else None
@@ -208,6 +216,42 @@ def suma(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> di
     }
 
 
+# Números del 6 al 10: la grafía y su cantidad. Las bandas suben con el nivel.
+BANDAS_CIFRA = {1: (6, 7), 2: (7, 9), 3: (8, 10)}
+NUM_PALABRA = {1: "uno", 2: "dos", 3: "tres", 4: "cuatro", 5: "cinco",
+               6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez"}
+
+
+def cifra(act: dict, nivel: int, semilla: str) -> dict:
+    """La cifra delante y tres grupos: se toca el que tiene esa cantidad.
+
+    Asocia la grafía (6-10) con su cantidad. Los grupos son de objetos
+    dibujados, no de puntos: a esta edad se cuentan cosas.
+    """
+    rng = random.Random(f"cifra:{semilla}")
+    banda = BANDAS_CIFRA.get(max(1, min(3, int(nivel))), BANDAS_CIFRA[2])
+    n = rng.randint(*banda)
+    cerca = [x for x in range(max(4, n - 3), min(10, n + 3) + 1) if x != n]
+    rng.shuffle(cerca)
+    grupos = [n] + cerca[:2]
+    rng.shuffle(grupos)
+
+    familia = _familia_para(semilla, [f for f in FAMILIAS if f != "capa"])
+    plural, singular, genero = FAMILIAS[familia]
+    color = rng.choice(_colores(familia)) if familia in CON_COLOR else None
+    imagenes = _ids(familia, max(grupos), color, genero)
+    palabra = NUM_PALABRA[n]
+    return {
+        "cifra": n,
+        "grupos": grupos,
+        "imagenes": imagenes,
+        "instruccion": f"Toca el grupo de {palabra}.",
+        "refuerzo": [f"¡{palabra.capitalize()}! Ese es.", f"Ese grupo tiene {palabra}. ¡Muy bien!"],
+        "ayuda": "Cuenta despacio, con el dedo.",
+        "cierre": "La cifra y su cantidad. ¡Genial!",
+    }
+
+
 def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
     """Misma habilidad (reconocer la forma), otra forma pedida en cada paso.
 
@@ -247,10 +291,14 @@ def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
 def variar(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
-        return contar(act["habilidad"], nivel, semilla)
+        banda = (act.get("parametros") or {}).get("banda")
+        return contar(act["habilidad"], nivel, semilla, banda=banda)
 
     if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "suma":
         return suma(act, nivel, semilla, evitar)
+
+    if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "cifra":
+        return cifra(act, nivel, semilla)
 
     if act["mecanica"] == "arrastrar-a-la-caja":
         if act["parametros"].get("patron"):

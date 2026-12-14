@@ -26,6 +26,16 @@ imagenes:
   pokeball-4:      {tema: pokemon, archivo: pokemon/pokeball-4.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
   pokeball-5:      {tema: pokemon, archivo: pokemon/pokeball-5.webp, alt: una pokéball, licencia: uso-privado, origen: por definir}
   pokeball-roja:   {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-1:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-2:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-3:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-4:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-5:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-6:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-7:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-8:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-9:  {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
+  pokeball-roja-10: {tema: pokemon, archivo: pokemon/pokeball-roja.webp, alt: una pokéball roja, licencia: uso-privado, origen: por definir}
   pokeball-azul:   {tema: pokemon, archivo: pokemon/pokeball-azul.webp, alt: una pokéball azul, licencia: uso-privado, origen: por definir}
 
   # ------------------------------------------------------------------ dinosaurios
@@ -62,5 +72,10 @@ imagenes:
   galleta-3:  {tema: casa, archivo: casa/galleta-3.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
   galleta-4:  {tema: casa, archivo: casa/galleta-4.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
   galleta-5:  {tema: casa, archivo: casa/galleta-5.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-6:  {tema: casa, archivo: casa/galleta-6.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-7:  {tema: casa, archivo: casa/galleta-7.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-8:  {tema: casa, archivo: casa/galleta-8.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-9:  {tema: casa, archivo: casa/galleta-9.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
+  galleta-10: {tema: casa, archivo: casa/galleta-10.webp, alt: una galleta, licencia: uso-privado, origen: por definir}
   plato-azul: {tema: casa, archivo: casa/plato-azul.webp, alt: un plato azul, licencia: uso-privado, origen: por definir}
   plato-rojo: {tema: casa, archivo: casa/plato-rojo.webp, alt: un plato rojo, licencia: uso-privado, origen: por definir}

@@ -276,6 +276,10 @@
       const nuevo = document.createElement('div');
       nuevo.innerHTML = datos.html.trim();
       const nodo = nuevo.firstElementChild;
+      // La escena que se va sale hacia arriba (160 ms) antes de que entre la
+      // siguiente: el paso no se corta en seco, se encadena.
+      escena.classList.add('sale');
+      await new Promise(r => setTimeout(r, 160));
       escena.replaceWith(nodo);
       escena = nodo;
       // La URL acompaña al paso para que recargar no vuelva al principio.
@@ -322,6 +326,18 @@
         const bajo = document.elementFromPoint(e.clientX, e.clientY);
         const caja = bajo && bajo.closest('[data-destino]');
         destinos.forEach(o => o.classList.toggle('listo', o === caja));
+        // Imán: a menos de 26 px del borde la caja ya avisa (`.casi`), así el
+        // niño sabe que soltar allí sirve antes de soltar.
+        if (!caja) {
+          for (const o of destinos) {
+            const r = o.getBoundingClientRect();
+            const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+            const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+            if (Math.hypot(dx, dy) < 26) { o.classList.add('casi'); break; }
+          }
+        } else {
+          destinos.forEach(o => o.classList.remove('casi'));
+        }
       }
     });
 
@@ -335,7 +351,7 @@
       const destino = el && el.closest('[data-destino]');
       if (fantasma) { fantasma.remove(); fantasma = null; }
       ficha.style.visibility = '';
-      destinos.forEach(o => o.classList.remove('listo'));
+      destinos.forEach(o => o.classList.remove('listo', 'casi'));
       if (!habia) return;
       if (destino && destinos.includes(destino)) alSoltar(destino);
     });
@@ -762,6 +778,52 @@
       return;
     }
 
+    if (modo === 'cifra') {
+      // La cifra manda: se ve el número escrito y tres grupos de objetos; se
+      // toca el grupo que tiene esa cantidad (grafía ↔ cantidad, 6 a 10).
+      const cifra = Number(zona.dataset.cifra || 0);
+      const grupos = (zona.dataset.grupos || '').split(',').filter(Boolean).map(Number);
+      const grande = document.createElement('button');
+      grande.className = 'letra-grande cifra-grande';
+      grande.type = 'button';
+      grande.textContent = String(cifra);
+      grande.setAttribute('aria-label', 'escuchar el número');
+      // Tocar la cifra la nombra: la grafía y su nombre se oyen juntos.
+      grande.addEventListener('click', () => { if (!terminado && !hablando) decir(String(cifra)); });
+      zona2.appendChild(grande);
+      zona.appendChild(zona2);
+      caja.classList.add('cifras');
+      grupos.forEach(n => {
+        const b = document.createElement('button');
+        b.className = 'grupo-op';
+        b.dataset.valor = String(n);
+        b.setAttribute('aria-label', String(n));
+        if (n === cifra) b.dataset.ok = '1';
+        const g = document.createElement('span');
+        g.className = 'grupo-chico';
+        for (let i = 0; i < n; i += 1) g.appendChild(objeto(i));
+        b.appendChild(g);
+        b.addEventListener('pointerdown', () => { if (!terminado && !hablando) decir(String(n)); });
+        b.addEventListener('click', () => {
+          if (terminado) return;
+          if (n === cifra) {
+            if (esperando) return;
+            esperando = true;
+            b.classList.add('bien');
+            grande.classList.add('acertada');
+            setTimeout(() => b.classList.remove('bien'), 900);
+            acierto();
+            return;
+          }
+          b.classList.add('mal');
+          setTimeout(() => b.classList.remove('mal'), 320);
+          pista();
+        });
+        caja.appendChild(b);
+      });
+      return;
+    }
+
     if (modo === 'descomponer') {
       const visibles = Number(zona.dataset.visibles || 0);
       const nido = Number(zona.dataset.nido || 4);
@@ -1084,6 +1146,16 @@
   }
 
   // ------------------------------------------------------------- arranque ---
+  // Entrada en cascada: cada hijo de la escena entra un poco después del
+  // anterior (el orden lo fija --i). La primera vez espera dos frames para que
+  // el navegador vea el estado inicial y la transición se dibuje.
+  function escenaEntra() {
+    [...escena.children].forEach((n, i) => n.style.setProperty('--i', String(i)));
+    escena.classList.remove('dentro', 'sale');
+    void escena.offsetWidth;
+    requestAnimationFrame(() => requestAnimationFrame(() => escena.classList.add('dentro')));
+  }
+
   function montar({ conSaludo = true } = {}) {
     esperando = false;
     const ds = escena.dataset;
@@ -1140,6 +1212,7 @@
     else montarFiltrar();
 
     escena.classList.add('listo');
+    escenaEntra();
     empezado = Date.now();
     tic();
 

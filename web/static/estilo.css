@@ -298,6 +298,21 @@ button,.ficha,.caja,.plato{touch-action:manipulation;-webkit-tap-highlight-color
    móvil ampliaba la página (todo diminuto). Se acota aquí, en la base. */
 .opciones button img,#opciones button img{height:clamp(72px,22vw,150px);width:auto;
   max-width:100%;object-fit:contain;pointer-events:none}
+/* modo cifra: tres montones uno debajo de otro; la cifra grande arriba */
+#opciones.cifras{display:flex;flex-direction:column;flex-wrap:nowrap;gap:10px;width:100%;max-width:none;padding-bottom:8px}
+#opciones.cifras .grupo-op{flex:0 0 auto;width:100%;height:auto;aspect-ratio:auto;min-height:64px;padding:8px 10px;
+  display:flex;align-items:center;justify-content:center;background:#fff;border:3px solid var(--linea);
+  border-radius:22px;box-shadow:0 4px 0 rgba(36,50,74,.14);font-size:0}
+#opciones.cifras .grupo-op:active{transform:translateY(3px);box-shadow:none}
+#opciones.cifras .grupo-op.bien{background:#DDF3E6;border-color:var(--menta-osc)}
+#opciones.cifras .grupo-chico{display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center;justify-content:center;max-width:100%}
+#opciones.cifras .grupo-chico img{flex:0 0 auto;width:clamp(28px,8.4vw,44px);height:clamp(28px,8.4vw,44px);object-fit:contain;pointer-events:none}
+.cifra-grande{font-variant-numeric:tabular-nums;letter-spacing:0;background:none;border:0;padding:0;
+  color:var(--azul);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cifra-grande:active{transform:scale(.96)}
+.cifra-grande.acertada{animation:cifraBien .6s cubic-bezier(.34,1.56,.64,1) both;color:var(--menta-osc)}
+@keyframes cifraBien{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+
 /* La ficha también responde al dedo: antes solo cambiaba cuando hablaba la voz. */
 .ficha{transition:transform .09s ease, box-shadow .09s ease}
 .ficha:active{transform:scale(.94)}
@@ -808,3 +823,72 @@ body::before{
 .carita-emoji{display:none}
 .carita-img.roto{display:none}
 .carita-img.roto + .carita-emoji{display:inline}
+
+/* ======================================================================
+   CAPA DE FLUIDEZ (revisión con cinco modelos, diciembre). Ideas que se
+   repitieron en los cinco: la escena encadena sin cortar, el acierto se
+   celebra desde el botón y el arrastre avisa antes de soltar.
+   ====================================================================== */
+
+/* 1. Relevo de escenas: los hijos entran en cascada y salen hacia arriba.
+   El fin de sesión queda fuera (no tiene escena que encadenar). */
+.escena{animation:none}
+.escena:not(.fin-escena) > *{
+  opacity:0;transform:translateY(16px);
+  transition:opacity .32s cubic-bezier(.22,.9,.24,1),transform .32s cubic-bezier(.22,.9,.24,1);
+  transition-delay:calc(var(--i,0) * 55ms);
+}
+.escena.dentro:not(.fin-escena) > *{opacity:1;transform:none}
+.escena.sale{pointer-events:none}
+.escena.sale:not(.fin-escena) > *{
+  opacity:0;transform:translateY(-14px) scale(.985);
+  transition-duration:.16s;transition-delay:calc(var(--i,0) * 20ms);
+}
+
+/* 2. Acierto: la tecla salta y suelta un aro. Sale del botón que se tocó,
+   no de la nada. `position:relative` para que el aro vaya pegado a ella. */
+#numeros button,#opciones button,.opciones button{position:relative}
+#numeros button.bien,#opciones button.bien,.opciones button.bien{
+  animation:bien .52s cubic-bezier(.34,1.56,.64,1) !important;
+}
+#numeros button.bien::after,#opciones button.bien::after,.opciones button.bien::after{
+  content:"";position:absolute;inset:-4px;border-radius:26px;
+  border:3px solid #24835B;pointer-events:none;animation:aro .55s ease-out forwards;
+}
+@keyframes aro{from{opacity:.95;transform:scale(1)}to{opacity:0;transform:scale(1.2)}}
+
+/* 3. Imán de arrastre: la caja (o el plato) avisa cuando la ficha está cerca,
+   antes de soltarla, para que el gesto no sea a ciegas. */
+.caja.casi,.plato.casi{
+  border-color:#365DCE !important;
+  box-shadow:0 0 0 5px rgba(54,93,206,.16), 0 0 0 9px rgba(54,93,206,.06), 0 12px 20px rgba(36,50,74,.14) !important;
+  transform:scale(1.015);
+}
+
+/* 4. La bolita que toca late suave al entrar: el avance se nota sin números. */
+.punto.ahora{animation:puntoEntra .42s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes puntoEntra{from{transform:scale(.5);opacity:.4}to{transform:scale(1);opacity:1}}
+
+/* 5. El compañero respira aunque la voz esté callada. */
+.carita .carita-img{animation:respiraCarita 3.6s ease-in-out infinite}
+@keyframes respiraCarita{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.03)}}
+
+/* 6. Las fichas entran una a una desde abajo (basta con .ficha; ya existía
+   en la escena, esto lo deja cuando la escena se monta en caliente). */
+.escena.dentro .ficha{animation:entra .34s cubic-bezier(.2,.8,.25,1) backwards}
+
+@media (prefers-reduced-motion: reduce){
+  .escena:not(.fin-escena) > *{opacity:1 !important;transform:none !important;transition:none !important}
+  .escena.sale:not(.fin-escena) > *{opacity:0 !important}
+  .carita .carita-img{animation:none}
+}
+
+
+/* La cifra del modo cifra: botón que se oye al tocarlo y pulsa al acertar
+   (va aquí, al final, porque .letra-grande pinta el color más arriba). */
+.cifra-grande{font-variant-numeric:tabular-nums;letter-spacing:0;background:none;border:0;padding:0;
+  color:var(--azul);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  text-shadow:0 4px 0 rgba(54,93,206,.16)}
+.cifra-grande:active{transform:scale(.96)}
+.cifra-grande.acertada{animation:cifraBien .6s cubic-bezier(.34,1.56,.64,1) both;color:var(--menta-osc)}
+@keyframes cifraBien{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
