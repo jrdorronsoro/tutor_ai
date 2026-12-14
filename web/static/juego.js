@@ -101,6 +101,14 @@
     }
   }
 
+  // Espera a la voz, pero con tope: un audio que no arranca nunca no puede
+  // dejar al niño con el acierto hecho y la pantalla quieta.
+  function decirConTope(texto, topeMs) {
+    const voz = decir(texto);
+    const reloj = new Promise(r => programar(() => r(null), topeMs || 5000));
+    return Promise.race([voz, reloj]).then(dur => (typeof dur === 'number' ? dur : 0));
+  }
+
   async function decirCrudo(texto) {
     if (!texto) return;
     ultimoTexto = texto;
@@ -707,7 +715,7 @@
         zumba([16, 40, 16]);
         // Primero se dice la cuenta y luego el refuerzo: si sonaran a la vez, se
         // pisarían y no se entendería ninguna de las dos.
-        decir(`${enLetras(a)} más ${enLetras(b)} son ${enLetras(a + b)}`).then(dur => {
+        decirConTope(`${enLetras(a)} más ${enLetras(b)} son ${enLetras(a + b)}`, 5000).then(dur => {
           programar(() => acierto(), Math.max(1400, ((dur || 2.5) + 0.4) * 1000));
         });
       });
@@ -754,11 +762,7 @@
           h.classList.add('levantada');
           if (h.parentElement) h.parentElement.classList.add('abierto');
         }, k * 170));
-        const voz = decir(`${enLetras(visibles)} y ${enLetras(faltan)} son ${enLetras(nido)}`);
-        const reloj = new Promise(r => programar(() => r(null), 5000));
-        // Si la voz no llega, el paso avanza igual: la pantalla no se queda
-        // muerta esperando un audio que nunca suena.
-        Promise.race([voz, reloj]).then(dur => {
+        decirConTope(`${enLetras(visibles)} y ${enLetras(faltan)} son ${enLetras(nido)}`, 5000).then(dur => {
           programar(() => acierto(), dur ? Math.max(1400, (dur + 0.4) * 1000) : 1600);
         });
       }, true);
@@ -811,7 +815,7 @@
         // La letra se ve en gris muy claro: es el modelo que se copia. Sin él,
         // cuatro rayas no dicen qué palabra hay que formar.
         const guia = document.createElement('b');
-        guia.className = 'fantasma';
+        guia.className = 'letra-guia';   // no `.fantasma`: esa es la ficha flotante
         guia.textContent = palabra[i];
         h.appendChild(guia);
         huecos.appendChild(h);
@@ -821,12 +825,23 @@
 
       const letras = palabra.split('');
       let colocadas = 0;
+      const botonesLetra = [];
       const mezcladas = [...letras].sort(() => Math.random() - 0.5);
+      // La letra que toca va marcada con data-ok: sin eso la pista (`senalar`)
+      // no tenía a qué apuntar y el niño oía «mira otra vez» sin nada que mirar.
+      // Se vuelve a marcar después de cada acierto, que cambia cuál toca.
+      const marcarSiguiente = () => {
+        botonesLetra.forEach(b => delete b.dataset.ok);
+        const objetivo = letras[colocadas];
+        const libre = botonesLetra.find(b => !b.classList.contains('usada') && b.textContent === objetivo);
+        if (libre) libre.dataset.ok = '1';
+      };
       mezcladas.forEach((l, idx) => {
         const b = document.createElement('button');
         b.textContent = l;
         b.className = 'letra-suelta';
         b.dataset.pos = String(idx);
+        botonesLetra.push(b);
         b.addEventListener('click', () => {
           if (terminado || b.classList.contains('usada')) return;
           if (l === letras[colocadas]) {
@@ -835,6 +850,7 @@
             colocadas += 1;
             zumba(12);
             decir(l);
+            marcarSiguiente();
             if (colocadas === letras.length) setTimeout(acierto, 350);
             return;
           }
@@ -844,6 +860,7 @@
         });
         caja.appendChild(b);
       });
+      marcarSiguiente();
       return;
     }
 

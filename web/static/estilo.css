@@ -246,11 +246,15 @@ button,.ficha,.caja,.plato{touch-action:manipulation;-webkit-tap-highlight-color
 .plato.elegida{border-color:var(--cielo);box-shadow:0 0 0 4px rgba(58,160,255,.28)}
 
 /* serie de patrón */
-.serie{display:flex;gap:10px;overflow-x:auto;padding:8px 2px;flex:0 0 auto;align-items:center;
-  justify-content:center;scrollbar-width:none}
-.serie img{height:clamp(64px,11vh,112px);flex:0 0 auto;filter:drop-shadow(0 3px 0 rgba(22,18,51,.12))}
-.serie .hueco{width:clamp(64px,11vh,112px);height:clamp(64px,11vh,112px);border:4px dashed var(--violeta);
-  border-radius:18px;flex:0 0 auto;background:rgba(108,76,241,.05)}
+.serie{display:flex;gap:clamp(4px,1.4vw,10px);padding:8px 2px;flex:0 0 auto;align-items:center;
+  justify-content:center;flex-wrap:nowrap;min-width:0}
+/* Cinco piezas (cuatro + el hueco) tienen que caber: con `overflow-x:auto` la
+   primera se cortaba por la izquierda y la serie aparecía incompleta. Se
+   reparten el ancho, nunca un scroll lateral. */
+.serie img{height:clamp(46px,12.6vw,104px);width:auto;max-width:19%;flex:0 1 auto;min-width:0;
+  object-fit:contain;filter:drop-shadow(0 3px 0 rgba(22,18,51,.12))}
+.serie .hueco{width:clamp(46px,12.6vw,104px);height:clamp(46px,12.6vw,104px);flex:0 1 auto;min-width:0;
+  border:4px dashed var(--violeta);border-radius:18px;background:rgba(108,76,241,.05)}
 .opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-bottom:8px}
 .opciones button{aspect-ratio:1;border-radius:24px;background:#fff;border:var(--borde) solid var(--linea);
   box-shadow:var(--sombra);display:grid;place-items:center;padding:12%;
@@ -355,7 +359,7 @@ body.adulto{background:#fbfaff}
   .platos{max-width:620px;margin-inline:auto;gap:18px}
   .plato{min-height:176px}
   .plato img{max-height:120px}
-  .serie img,.serie .hueco{height:96px}
+  .serie img,.serie .hueco{height:clamp(46px,10vh,96px);width:auto;max-width:19%}
   .numeros{max-width:620px;margin-inline:auto}
   .numeros button{min-height:118px;font-size:72px}
   .opciones{max-width:520px;margin-inline:auto}
@@ -381,7 +385,7 @@ body.adulto{background:#fbfaff}
   .numeros button{min-height:52px;font-size:clamp(26px,7vh,44px);border-radius:16px}
   .numeros{gap:8px;padding-bottom:4px}
   .opciones{gap:8px}
-  .serie img,.serie .hueco{height:52px}
+  .serie img,.serie .hueco{height:clamp(34px,9vh,52px);width:auto;max-width:19%}
   .serie{gap:6px}
   .pie-juego{padding:2px 12px 4px}
   .reloj,.adulto{font-size:12px}
@@ -516,7 +520,9 @@ body.adulto{background:#fbfaff}
 .hueco-letra{flex:0 0 auto;width:clamp(52px,15vw,74px);aspect-ratio:1;border:3px dashed var(--violeta);
   border-radius:14px;background:rgba(108,76,241,.05);
   display:grid;place-items:center;font-size:clamp(26px,7vw,36px);font-weight:900;line-height:1}
-.hueco-letra .fantasma{opacity:.32}
+.hueco-letra .letra-guia{opacity:.32;font-weight:900}
+.hueco-letra .letra-guia,
+.hueco-letra .puesta{font-size:clamp(26px,7vw,40px);line-height:1;color:var(--tinta)}
 .hueco-letra .puesta{color:var(--violeta)}
 .altavoz.sonando{animation:late .5s ease-in-out infinite}
 @keyframes late{50%{transform:scale(1.06);box-shadow:0 0 0 10px rgba(58,160,255,.18)}}
@@ -548,6 +554,21 @@ body.adulto{background:#fbfaff}
   .altavoz{width:clamp(64px,18vh,100px)}
   #opciones.fila button{min-height:clamp(54px,13vh,80px)}
   .opciones{padding-bottom:0}
+  /* En apaisado el alto manda: con `aspect-ratio:1` a 844 px de ancho cada
+     tecla salía de 350 px y la actividad se iba a 460. Se acota por altura. */
+  .opciones{grid-template-columns:repeat(2,minmax(0,1fr));max-width:min(100%,620px);
+    margin-inline:auto;gap:8px}
+  .opciones button{aspect-ratio:auto;height:clamp(72px,26vh,150px);padding:4%}
+  /* Percentages on a grid item's max-height don't resolve against a button
+     whose height comes from clamp: the image stayed at 280 px and pushed the
+     page to 533. Se acota en vh, que sí es definido. */
+  .opciones button img{height:clamp(44px,16vh,96px);width:auto;max-width:100%;object-fit:contain}
+  #opciones button,#numeros button{font-size:clamp(24px,7vh,44px)}
+  .letra-suelta{min-width:clamp(44px,11vh,72px);min-height:clamp(44px,11vh,72px);
+    font-size:clamp(24px,7vh,42px)}
+  .huecos{gap:6px}
+  .hueco-letra{width:clamp(40px,10vh,64px)}
+  .hueco-letra .letra-guia,.hueco-letra .puesta{font-size:clamp(22px,6vh,36px)}
   .escena{gap:4px;padding:0 10px}
 }
 
