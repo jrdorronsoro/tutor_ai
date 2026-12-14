@@ -129,8 +129,9 @@
         ficha.style.visibility = 'hidden';
         if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) { /* no */ } }
       }
+      // 28 px por encima del dedo: la mano tapa lo que arrastra si va centrada.
       fantasma.style.left = (e.clientX - 36) + 'px';
-      fantasma.style.top = (e.clientY - 36) + 'px';
+      fantasma.style.top = (e.clientY - 72) + 'px';
       const bajo = document.elementFromPoint(e.clientX, e.clientY);
       const en = bajo && bajo.closest ? bajo.closest('[data-destino]') : null;
       destino = (en && destinos.indexOf(en) >= 0) ? en : null;
