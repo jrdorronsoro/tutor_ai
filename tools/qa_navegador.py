@@ -49,6 +49,8 @@ SONDA = r"""(() => {
     serie_scroll: (() => { const s = document.querySelector('.serie'); return s ? s.scrollWidth - s.clientWidth : 0; })(),
     hay_ok: !!ok,
     ok_visible: ok ? (r(ok)[2] > 0 && r(ok)[3] > 0) : false,
+    vp: innerWidth,
+    cw: document.documentElement.clientWidth,
     doc: document.documentElement.scrollHeight,
     ventana: innerHeight,
     ancho_doc: document.documentElement.scrollWidth,
@@ -188,6 +190,7 @@ async def caso(c, url, ancho, alto):
     })()""")
     except RuntimeError as e:
         intento = {"tipo": "navego", "nav": "navigated" in str(e)}
+    datos["ancho_pedido"] = ancho
     datos["intento"] = intento
     datos["avanzo"] = bool(intento and intento.get("nav"))
     # Al resolver, la vista previa salta a /adulto: preguntar por location.href
@@ -226,6 +229,13 @@ def veredicto(d):
     fuera = [c for c in d.get("serie", []) if c[0] < -1 or c[0] + c[2] > d.get("ventana_ancho", 99999) + 1]
     if fuera or d.get("serie_scroll", 0) > 1:
         fallos.append(f"serie cortada ({len(fuera)} piezas fuera, scroll {d.get('serie_scroll')} px)")
+    # Si la página no encoge, el móvil amplía: innerWidth deja de ser el pedido y
+    # todo se ve diminuto. `doc` y `ventana` crecen juntos y no lo delatan.
+    # `innerWidth` incluye la barra de desplazamiento (+15): lo que delata que el
+    # móvil ha ampliado la página es el ancho del documento, no el de la ventana.
+    pedido = d.get("ancho_pedido") or 0
+    if pedido and d.get("cw") and d["cw"] > pedido + 2:
+        fallos.append(f"la página se ha ido a {d['cw']} px (contenido que no encoge)")
     if d.get("doc", 0) > d.get("ventana", 0) + 1:
         fallos.append(f"desborde vertical {d['doc']} > {d['ventana']}")
     if d.get("ancho_doc", 0) > d.get("ventana_ancho", 0) + 1:
@@ -307,6 +317,15 @@ async def main(puerto, ancho, alto, pin, solo=None):
 
 
 if __name__ == "__main__":
+    # Dos pasadas a la vez se pelean por el Chrome y dan fallos falsos (me pasó:
+    # 24/45 con una segunda corriendo). Candado y a otra cosa.
+    import fcntl
+    cerrojo = open("/tmp/qa_tutor.lock", "w")
+    try:
+        fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("otra pasada de QA en marcha: salgo sin tocar nada")
+        sys.exit(2)
     args = sys.argv[1:]
     kw = {"puerto": 8033, "ancho": 390, "alto": 844, "pin": "1234"}
     solo = []

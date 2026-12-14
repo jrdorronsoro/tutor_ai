@@ -1071,7 +1071,8 @@ def figura(ident: str) -> str:
 {luz(31, 30, 10, 5.5)}''')
 
     if ident.startswith("pokeball"):
-        c = "#2f6fd0" if "azul" in ident else "#e23b3b"
+        # el color sale del id: antes era azul o rojo a fuego y «verde» se pintaba roja
+        c = _color(ident, "#e23b3b")
         s = tono(c)
         return hoja(f'''
 <circle cx="50" cy="50" r="39" fill="{c}" stroke="none"/>
@@ -1317,6 +1318,10 @@ ARTE = (
     ("capa", "azul", "r-capa-azul.png"),
     ("plato", "azul", "r-plato-azul.png"),
     ("plato", "rojo", "r-plato-rojo.png"),
+    ("escudo", "rojo", "r-escudo-rojo.png"),
+    ("escudo", "azul", "r-escudo-azul.png"),
+    ("escudo", "amarillo", "r-escudo-amarillo.png"),
+    ("escudo", "verde", "r-escudo-verde.png"),
     ("caja", None, "r-caja.png"),
     ("huella", None, "r-huella.png"),
     ("galleta", None, "r-galleta.png"),

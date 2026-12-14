@@ -730,10 +730,17 @@
       // —cuántas hojas hay— en vez de restarse de cabeza, que es lo que pide
       // descomponer el 4 a esta edad. Antes había UNA hoja para cualquier
       // cantidad oculta y el dibujo decía «queda una» con la respuesta en dos.
+      // La rejilla la elige el total, no la pantalla: 2 columnas hasta 4 (el 4
+      // queda en cuadrado exacto), 3 con 5 o 6 (5 es 3+2 centrado) y 5 a partir
+      // de 7, como el marco de diez. En filas explícitas, porque así el 3 y el 5
+      // quedan centrados de verdad y no como un escalón pegado a la izquierda.
+      const columnas = nido <= 4 ? 2 : (nido <= 6 ? 3 : 5);
       const fila = document.createElement('div');
       fila.className = 'nido-fila';
+      fila.style.setProperty('--cols', String(columnas));
       const hojas = [];
       const faltan = Math.max(0, nido - visibles);
+      const sitios = [];
       for (let i = 0; i < nido; i += 1) {
         const sitio = document.createElement('div');
         if (i < visibles) {
@@ -752,7 +759,13 @@
           sitio.appendChild(hoja);
           hojas.push(hoja);
         }
-        fila.appendChild(sitio);
+        sitios.push(sitio);
+      }
+      for (let i = 0; i < sitios.length; i += columnas) {
+        const linea = document.createElement('div');
+        linea.className = 'nido-linea';
+        sitios.slice(i, i + columnas).forEach(s => linea.appendChild(s));
+        fila.appendChild(linea);
       }
       zona2.appendChild(fila);
       zona.appendChild(zona2);

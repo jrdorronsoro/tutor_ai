@@ -41,6 +41,21 @@ COLORES = {
 
 CON_COLOR = {"balon", "pokeball", "capa", "escudo"}
 
+# Colores que el set sabe dibujar de verdad, por familia. El generador fabrica ids
+# nuevos (`pokeball-verde-3`) y lo que no tiene arte cae al SVG de respaldo: una
+# pokébola «verde» se pintaba roja porque el SVG tenía el color a fuego. Si un
+# color no está aquí, no se pide.
+COLORES_CON_ARTE = {
+    "balon": {"rojo", "azul", "verde"},
+    "pokeball": {"rojo", "azul"},
+    "capa": {"rojo", "azul"},
+    "escudo": {"rojo", "azul", "amarillo", "verde"},
+}
+
+
+def _colores(familia: str) -> list[str]:
+    return sorted(COLORES_CON_ARTE.get(familia, [])) or sorted(COLORES)
+
 # todas las formas en que un color puede aparecer en un id
 TOKENS_COLOR = {forma for formas in COLORES.values() for forma in formas}
 
@@ -74,7 +89,7 @@ def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None
     familia = _familia_para(semilla, [f for f in FAMILIAS if f != "capa"])
     plural, singular, genero = FAMILIAS[familia]
     cantidad = int(cantidad or min(8, 3 + 2 * (nivel - 1)))
-    color = rng.choice(list(COLORES)) if familia in CON_COLOR else None
+    color = rng.choice(_colores(familia)) if familia in CON_COLOR else None
 
     if color:
         plural_dicho = f"{plural} {_color(color, genero, plural=True)}"
@@ -97,7 +112,9 @@ def filtrar_color(habilidad: str, nivel: int, semilla: str) -> dict:
     rng = random.Random(f"filtrar:{semilla}")
     familia = _familia_para(semilla, ["capa", "balon", "pokeball", "escudo"])
     plural, singular, genero = FAMILIAS[familia]
-    dentro, fuera = rng.sample(list(COLORES), 2)
+    # solo colores que el set dibuja para esa familia (ver COLORES_CON_ARTE)
+    disponibles = _colores(familia)
+    dentro, fuera = rng.sample(disponibles, 2)
 
     n_dentro = 2 + (nivel - 1)
     n_fuera = 2
@@ -133,6 +150,50 @@ def repartir(habilidad: str, nivel: int, semilla: str, cantidad: int | None = No
     }
 
 
+# Las tres formas del set, con cómo se dicen. `huevo` va en masculino.
+FORMAS = {
+    "huevo-circulo": ("redondos", "redondo"),
+    "huevo-cuadrado": ("cuadrados", "cuadrado"),
+    "huevo-triangulo": ("de tres puntas", "de tres puntas"),
+}
+
+
+def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
+    """Misma habilidad (reconocer la forma), otra forma pedida en cada paso.
+
+    Cambiar el objeto por otro de distinta forma sí cambia lo que se practica,
+    pero cambiar *cuál* de las tres se pide, no: sigue siendo discriminación de
+    forma. Antes esta rama devolvía None y el niño veía doce veces la misma
+    pantalla con dos huevos redondos.
+    """
+    formas = list(FORMAS)
+    # Girar con el índice del paso: así dos seguidos nunca piden la misma forma.
+    try:
+        paso = int(str(semilla).rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        paso = 0
+    sesion = str(semilla).rsplit(":", 1)[0]
+    base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
+    pedida = formas[(base + paso) % 3]
+    otra = formas[(base + paso + 1) % 3]
+    plural, singular = FORMAS[pedida]
+
+    n_dentro = 2 + (nivel - 1)
+    n_fuera = 2
+    imagenes = ([f"{pedida}-{i}" for i in range(1, n_dentro + 1)]
+                + [f"{otra}-{i}" for i in range(1, n_fuera + 1)])
+    return {
+        "imagenes": imagenes,
+        "validos": [i for i in imagenes if i.startswith(pedida)],
+        # «Mete en la caja los huevos de tres puntas» son nueve palabras; el
+        # tope de la casa para una consigna son ocho.
+        "instruccion": f"Mete los huevos {plural}.",
+        "refuerzo": [f"Los {singular}, dentro. ¡Bien!"],
+        "ayuda": f"Mira la forma: si es {singular}, va dentro.",
+        "cierre": "Formas clasificadas. ¡A otra cosa!",
+    }
+
+
 def variar(act: dict, nivel: int, semilla: str) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
@@ -149,6 +210,9 @@ def variar(act: dict, nivel: int, semilla: str) -> dict | None:
         validos = act["parametros"].get("validos") or []
         if validos and any(tiene_color(v) for v in validos):
             return filtrar_color(act["habilidad"], nivel, semilla)
+        # Formas: se cambia cuál se pide, no el objeto.
+        if any(str(v).startswith("huevo-") or "huevo" in str(v) for v in validos):
+            return filtrar_forma(act["habilidad"], nivel, semilla)
         return None
 
     return None
