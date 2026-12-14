@@ -13,19 +13,35 @@
       <div class="lucero b"></div>
       <div class="lucero c"></div>
       <div class="polvo"></div>
+      <span class="luciernaga f1"></span>
+      <span class="luciernaga f2"></span>
+      <span class="luciernaga f3"></span>
+      <span class="luciernaga f4"></span>
+      <span class="luciernaga f5"></span>
     </div>
 
     <header class="hud">
       <div class="quien" aria-hidden="true">
-        <img class="careta" id="careta" src="/img/carita.svg" alt="">
+        <img class="careta" id="careta" src="/static/arte/r-cohete.png" alt="">
       </div>
       <div class="pips" id="pips" aria-label="Progreso"></div>
-      <button class="redondo" id="repetir" aria-label="Repetir la consigna">
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-          <path d="M4 9v4h4M20 15v-4h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M5.5 13a6.8 6.8 0 0 1 11.6-4.3l1.6 1.6M18.5 11a6.8 6.8 0 0 1-11.6 4.3l-1.6-1.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-        </svg>
-      </button>
+      <div class="mandos">
+        <button class="redondo" id="repetir" aria-label="Repetir la consigna">
+          <svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M38 24a14 14 0 1 1-4.1-9.9" stroke="#7CF3E6" stroke-width="3.2"/>
+            <path d="M34 6v9h-9" stroke="#FFC24B" stroke-width="3.2"/>
+            <path d="M24 18a6 6 0 1 0 6 6" stroke="#E8F4FF" stroke-width="2.4" opacity=".7"/>
+          </svg>
+        </button>
+        <button class="redondo" id="silencio" aria-label="Silenciar">
+          <svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 19h7l9-7v22l-9-7H8z" fill="#2C4A6E" stroke="#7FA6CC" stroke-width="2.6"/>
+            <path class="onda" d="M31 17c3 3.5 3 10.5 0 14" stroke="#FFC24B" stroke-width="3"/>
+            <path class="onda" d="M37 12c5.5 6 5.5 18 0 24" stroke="#FFD97A" stroke-width="3" opacity=".7"/>
+            <path class="cruz" d="M31 18l10 12M41 18l-10 12" stroke="#FF9E6B" stroke-width="3.4"/>
+          </svg>
+        </button>
+      </div>
     </header>
 
     <main class="juego" id="juego">
@@ -45,7 +61,9 @@
     <div class="inicio" id="inicio">
       <div class="tarjeta-inicio">
         <div class="orbe" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="54" height="54"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <path d="M17 11v26l21-13z" fill="#06261f"/>
+          </svg>
         </div>
         <p class="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
         <p class="pista-inicio">Toca el círculo para empezar</p>
@@ -55,7 +73,18 @@
     <svg class="pradera" viewBox="0 0 390 120" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 78c40-16 84 8 128 2s74-26 120-18 96 30 142 20v38H0z" fill="#0b3d3a" opacity=".82"/>
       <path d="M0 96c52-10 96 10 148 6s92-18 140-12 84 14 102 10v24H0z" fill="#082a2b" opacity=".95"/>
+      <g fill="#3fe0c5" opacity=".55">
+        <circle cx="42" cy="84" r="2.2"/><circle cx="64" cy="79" r="1.6"/><circle cx="118" cy="86" r="2"/>
+        <circle cx="210" cy="80" r="1.7"/><circle cx="268" cy="84" r="2.3"/><circle cx="322" cy="79" r="1.6"/>
+        <circle cx="352" cy="88" r="2"/>
+      </g>
+      <g fill="#b7f56b" opacity=".45">
+        <path d="M96 96c2-8 4-12 6-16 1 5 2 10 2 16z"/>
+        <path d="M236 94c2-6 4-10 6-13 1 4 2 8 2 13z"/>
+        <path d="M300 98c2-7 4-11 6-15 1 5 2 10 2 15z"/>
+      </g>
     </svg>
+    <div class="lucecita"></div>
   </div>
   <script src="/static/v2.js?v={{ version }}" defer></script>
 </body>

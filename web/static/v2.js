@@ -109,9 +109,72 @@
   }
   function aro(elx) { const a = el('span', 'aro'); elx.appendChild(a); setTimeout(() => a.remove(), 650); }
 
+  // ----------------------------------------------------------- arrastre ---
+  // Arrastrar de verdad: una copia flotante sigue al dedo, el destino se
+  // enciende al pasar por encima y al soltar cae ahí. Tocar (ficha y luego
+  // destino) también vale: a los cuatro años el arrastre fino no siempre sale.
+  let ultimoArrastre = 0;
+  function arrastrarFicha(ficha, destinos, alSoltar) {
+    let origen = null, fantasma = null, movido = false, destino = null, pid = null;
+    const apagar = () => destinos.forEach(d => d.classList.remove('listo'));
+
+    const mover = (e) => {
+      if (!origen || (pid !== null && e.pointerId !== pid)) return;
+      if (!movido && Math.hypot(e.clientX - origen.x, e.clientY - origen.y) < 8) return;
+      if (!movido) {
+        movido = true;
+        fantasma = ficha.cloneNode(true);
+        fantasma.className = 'ficha fantasma';
+        document.body.appendChild(fantasma);
+        ficha.style.visibility = 'hidden';
+        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) { /* no */ } }
+      }
+      fantasma.style.left = (e.clientX - 36) + 'px';
+      fantasma.style.top = (e.clientY - 36) + 'px';
+      const bajo = document.elementFromPoint(e.clientX, e.clientY);
+      const en = bajo && bajo.closest ? bajo.closest('[data-destino]') : null;
+      destino = (en && destinos.indexOf(en) >= 0) ? en : null;
+      destinos.forEach(d => d.classList.toggle('listo', d === destino));
+    };
+    const terminar = (e) => {
+      if (!origen) return;
+      origen = null;
+      document.removeEventListener('pointermove', mover);
+      document.removeEventListener('pointerup', terminar);
+      document.removeEventListener('pointercancel', terminar);
+      const fue = movido, r = destino;
+      movido = false; destino = null; pid = null;
+      apagar();
+      if (fantasma) { fantasma.remove(); fantasma = null; }
+      ficha.style.visibility = '';
+      if (fue) {
+        ultimoArrastre = Date.now();
+        if (r) alSoltar(r);
+      }
+    };
+    ficha.addEventListener('pointerdown', (e) => {
+      if (S.terminado) return;
+      origen = { x: e.clientX, y: e.clientY };
+      movido = false; destino = null; pid = e.pointerId;
+      // Se escucha en el documento: la ficha puede quedarse sin captura (el
+      // CDP y algunos WebView no la dan) y sin esto la copia no se movía.
+      document.addEventListener('pointermove', mover);
+      document.addEventListener('pointerup', terminar);
+      document.addEventListener('pointercancel', terminar);
+    });
+  }
+
   // --------------------------------------------------------- resolución ---
+  function reaccion(clase) {
+    const c = $('#careta');
+    if (!c) return;
+    c.classList.remove('salta', 'duda'); void c.offsetWidth; c.classList.add(clase);
+    setTimeout(() => c.classList.remove(clase), 700);
+  }
+
   function fallo(elx) {
     S.fallos += 1;
+    reaccion('duda');
     if (elx) { elx.classList.add('mal'); setTimeout(() => elx.classList.remove('mal'), 420); }
     if (S.fallos === 1) decir(voz().ayuda || 'Mira otra vez.');
     else { decir('Casi. Mira otra vez.'); senalar(); }
@@ -132,8 +195,23 @@
     } catch (e) { /* se sigue */ }
     await cargar(S.i + 1);
   }
+  function vuelaEstrella(origen) {
+    const pip = document.querySelector('.pip.ahora') || document.querySelector('.pip.hecho');
+    if (!origen || !pip) return;
+    const a = origen.getBoundingClientRect(), b = pip.getBoundingClientRect();
+    const s = el('span', 'vuela', '★');
+    s.style.left = (a.left + a.width / 2 - 10) + 'px';
+    s.style.top = (a.top + a.height / 2 - 14) + 'px';
+    s.style.setProperty('--dx', (b.left + b.width / 2 - (a.left + a.width / 2)) + 'px');
+    s.style.setProperty('--dy', (b.top + b.height / 2 - (a.top + a.height / 2)) + 'px');
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 800);
+  }
+
   async function exito(elx, frase) {
     if (elx) aro(elx);
+    reaccion('salta');
+    vuelaEstrella(elx);
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
     if (frase) await decir(frase);
@@ -378,8 +456,10 @@
       const tab = el('div', 'tablero');
       [p1, p2].forEach((p, idx) => {
         p.appendChild(img(platos[idx] || (idx ? 'plato-rojo' : 'plato-azul')));
+        p.setAttribute('data-destino', '1');
         p.appendChild(el('div', 'dentro'));
         p.addEventListener('click', () => {
+          if (Date.now() - ultimoArrastre < 350) return;
           const sel = document.querySelector('.ficha.sel');
           if (!sel) return;
           p.querySelector('.dentro').appendChild(img(sel.dataset.id));
@@ -393,8 +473,14 @@
         const f = el('button', 'ficha arrastrable');
         f.dataset.id = id; f.appendChild(img(id));
         f.addEventListener('click', () => {
+          if (Date.now() - ultimoArrastre < 350) return;
           document.querySelectorAll('.ficha.sel').forEach(o => o.classList.remove('sel'));
           f.classList.add('sel');
+        });
+        arrastrarFicha(f, [p1, p2], (dest) => {
+          dest.querySelector('.dentro').appendChild(img(id));
+          f.remove();
+          comprobar();
         });
         tab.appendChild(f);
       }
@@ -443,6 +529,7 @@
     // filtrar: caja y fichas buenas/malas
     const validos = esc.validos || par.validos || [];
     const cajaEl = el('div', 'caja');
+    cajaEl.setAttribute('data-destino', '1');
     cajaEl.appendChild(el('div', 'dentro'));
     zona.appendChild(cajaEl);
     const tab = el('div', 'tablero');
@@ -452,7 +539,7 @@
       f.dataset.id = id;
       if (validos.indexOf(id) >= 0) f.dataset.ok = '1';
       f.appendChild(img(id));
-      f.addEventListener('click', () => {
+      const meter = () => {
         if (S.terminado) return;
         if (!f.dataset.ok) { fallo(f); return; }
         cajaEl.querySelector('.dentro').appendChild(img(id));
@@ -460,7 +547,9 @@
         cajaEl.classList.remove('recibe'); void cajaEl.offsetWidth; cajaEl.classList.add('recibe');
         decir('¡Dentro!');
         if (!tab.querySelector('.ficha[data-ok="1"]')) { S.terminado = true; exito(cajaEl); }
-      });
+      };
+      f.addEventListener('click', () => { if (Date.now() - ultimoArrastre < 350) return; meter(); });
+      arrastrarFicha(f, [cajaEl], () => meter());
       tab.appendChild(f);
     });
     zona.appendChild(tab);
@@ -481,6 +570,11 @@
     const d = S.data, act = d.actividad, esc = d.escalon, par = act.parametros || {};
     S.terminado = false; S.fallos = 0; S.empezado = Date.now();
     pips(d.indice, d.total);
+    const careta = $('#careta');
+    if (careta) {
+      const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[(d.companero || {}).id] || 'r-cohete';
+      careta.src = '/static/arte/' + arte + '.png';
+    }
     const escEl = $('#escena');
     escEl.dataset.indice = String(d.indice);
     escEl.dataset.actividad = act.id;
@@ -533,6 +627,13 @@
     }
     const rep = $('#repetir');
     if (rep) rep.addEventListener('click', () => { despertarAudio(); if (S.data) decir(voz().instruccion || ''); });
+    const sil = $('#silencio');
+    if (sil) sil.addEventListener('click', () => {
+      S.mudo = !S.mudo;
+      sil.classList.toggle('mudo', S.mudo);
+      if (S.mudo) { if (ctx && fuente) { try { fuente.stop(); } catch (e) { /* ya */ } } }
+      else if (S.data) decir(voz().instruccion || '');
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
