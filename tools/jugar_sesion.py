@@ -118,6 +118,13 @@ async def jugar(base, clave, dir_sal, paso_a_paso):
                 estado = json.loads(info or "{}")
                 if "fin" in estado:
                     break
+                # Dos pasos seguidos con la misma pinta son un «bucle» para el niño
+                # aunque la mecánica avance: se avisa.
+                firma = (estado.get("actividad"), estado.get("modo"), estado.get("instruccion"),
+                         estado.get("a"), estado.get("b"), estado.get("items"))
+                if vista is not None and firma == vista:
+                    print(f"   ¡ojo! el paso {n} se ve igual que el anterior: {firma}", flush=True)
+                vista = firma
                 captura = await c.cmd("Page.captureScreenshot", format="png")
                 open(os.path.join(dir_sal, f"paso_{n:02d}.png"), "wb").write(base64.b64decode(captura["data"]))
                 # Al resolver el último paso la app navega a /fin y el evaluate
