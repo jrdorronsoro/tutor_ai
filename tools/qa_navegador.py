@@ -192,10 +192,12 @@ async def caso(c, url, ancho, alto):
     datos["avanzo"] = bool(intento and intento.get("nav"))
     # Al resolver, la vista previa salta a /adulto: preguntar por location.href
     # después revienta con «target navigated». Ese error *es* la prueba.
+    # En arrastre la escena avanza sin cambiar de página: no se puede pisar lo
+    # que ya dijo el intento.
     try:
-        datos["avanzo"] = "/adulto" in (await c.js("location.href") or "")
+        datos["avanzo"] = bool(datos["avanzo"]) or "/adulto" in (await c.js("location.href") or "")
     except RuntimeError as e:
-        datos["avanzo"] = "navigated" in str(e)
+        datos["avanzo"] = bool(datos["avanzo"]) or "navigated" in str(e)
     datos["errores"] = list(c.errores)
     c.errores.clear()
     return datos
