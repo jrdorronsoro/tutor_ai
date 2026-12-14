@@ -158,6 +158,39 @@ FORMAS = {
 }
 
 
+# Sumas por nivel: el YAML trae un solo par por escalón (n1 1+1, n2 2+1, n3 2+2)
+# y una sesión encadena cinco o siete pasos del mismo nivel: el niño veía «2+1»
+# seis veces seguidas y parecía que la app no avanzaba.
+SUMAS = {
+    1: [(1, 1), (1, 2), (2, 1)],
+    2: [(2, 1), (1, 2), (2, 2), (3, 1)],
+    3: [(2, 2), (3, 1), (1, 3), (3, 2)],
+}
+
+
+def suma(act: dict, nivel: int, semilla: str) -> dict:
+    """Otra suma del mismo escalón, distinta de la del paso anterior."""
+    pares = SUMAS.get(int(nivel), SUMAS[2])
+    try:
+        paso = int(str(semilla).rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        paso = 0
+    sesion = str(semilla).rsplit(":", 1)[0]
+    base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
+    a, b = pares[(base + paso) % len(pares)]
+    total = a + b
+    objetos = list((act.get("parametros") or {}).get("imagenes") or ["balon-rojo"])
+    voz = act.get("voz") or {}
+    return {
+        "a": a, "b": b,
+        "imagenes": [objetos[i % len(objetos)] for i in range(total)],
+        "instruccion": voz.get("instruccion", "¿Cuántos hay en total?"),
+        "refuerzo": list(voz.get("refuerzo") or [""]),
+        "ayuda": voz.get("ayuda", ""),
+        "cierre": voz.get("cierre", ""),
+    }
+
+
 def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
     """Misma habilidad (reconocer la forma), otra forma pedida en cada paso.
 
@@ -198,6 +231,9 @@ def variar(act: dict, nivel: int, semilla: str) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
         return contar(act["habilidad"], nivel, semilla)
+
+    if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "suma":
+        return suma(act, nivel, semilla)
 
     if act["mecanica"] == "arrastrar-a-la-caja":
         if act["parametros"].get("patron"):

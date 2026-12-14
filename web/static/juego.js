@@ -30,6 +30,8 @@
   const cache = new Map();
   let ctx = null;
   let fuente = null;
+  let turnoVoz = 0;
+  let esperando = false;      // acierto en curso: ignora más toques
   let vozServidor = true;
   let fallosSeguidos = 0;
   let pendiente = null;
@@ -65,7 +67,7 @@
     window.speechSynthesis.speak(u);
   }
 
-  async function sonarServidor(texto) {
+  async function sonarServidor(texto, mio) {
     if (!ctx) return 'permiso';
     if (ctx.state !== 'running') {
       try { await ctx.resume(); } catch (e) { /* sigue abajo */ }
@@ -80,6 +82,9 @@
       if (cache.size > 80) cache.clear();
       cache.set(url, bufer);
     }
+    // Si mientras se descargaba esta frase ya se pidió otra, esta no arranca:
+    // si no, la número que tocó el niño y la frase de la suma sonaban juntas.
+    if (mio !== undefined && mio !== turnoVoz) return 'ok';
     ultimaDuracion = bufer.duration || 2.5;
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } }
     fuente = ctx.createBufferSource();
@@ -111,6 +116,7 @@
 
   async function decirCrudo(texto) {
     if (!texto) return;
+    const mio = ++turnoVoz;
     ultimoTexto = texto;
     dichoHace = Date.now();
     try {
@@ -121,13 +127,14 @@
 
     if (mudo) return;
     if (vozServidor) {
-      const resultado = await sonarServidor(texto);
+      const resultado = await sonarServidor(texto, mio);
       if (resultado === 'ok') { fallosSeguidos = 0; return ultimaDuracion; }
       if (resultado === 'permiso') { pendiente = texto; return; }
       fallosSeguidos += 1;
       if (fallosSeguidos < 2) return;
       vozServidor = false;
     }
+    if (mio !== turnoVoz) return;      // llegó tarde: ya hay otra voz mandando
     decirNavegador(texto);
     return 2.5;
   }
@@ -198,7 +205,10 @@
     callar();
     const despedida = d.despedida || '';
     const irse = () => { try { window.location.href = '/fin?motivo=' + encodeURIComponent(motivo || 'tiempo'); } catch (e) { /* sin salida */ } };
-    if (despedida) { decir(despedida).then(irse); programar(irse, 6000); } else irse();
+    // La despedida no puede retener el cierre: si el audio no arranca, a los
+    // 2,5 s se va igual (antes eran 6 y el niño se quedaba mirando la última
+    // pantalla como si estuviera colgada).
+    if (despedida) { decirConTope(despedida, 2500).then(irse); programar(irse, 4000); } else irse();
   }
 
   function acierto() {
@@ -225,7 +235,7 @@
       .then(r => r.json())
       .then(res => {
         if (d.preview) { window.location.href = '/adulto'; return; }
-        setTimeout(() => siguiente(d.indice + 1), acierto ? 1700 : 1200);
+        setTimeout(() => siguiente(d.indice + 1), acierto ? 1400 : 1100);
       })
       .catch(() => { window.location.href = d.preview ? '/adulto' : '/fin'; });
   }
@@ -666,6 +676,8 @@
         b.addEventListener('click', () => {
           if (terminado) return;
           if (String(v) === String(correcta)) {
+            if (esperando) return;           // ya se está celebrando este acierto
+            esperando = true;
             b.classList.add('bien');
             setTimeout(() => b.classList.remove('bien'), 900);
             alAcertar();
@@ -1045,6 +1057,7 @@
 
   // ------------------------------------------------------------- arranque ---
   function montar({ conSaludo = true } = {}) {
+    esperando = false;
     const ds = escena.dataset;
     d = {
       actividad: ds.actividad, mecanica: ds.mecanica, indice: Number(ds.indice || 0),

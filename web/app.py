@@ -602,7 +602,7 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
                 act = dict(act)
                 act["voz"] = {**act["voz"], **{k: cambios[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre")}}
                 escalon["imagenes"] = cambios["imagenes"]
-                for clave in ("maximo", "total", "validos"):
+                for clave in ("maximo", "total", "validos", "a", "b"):
                     if clave in cambios:
                         escalon[clave] = cambios[clave]
                 act["_generada"] = True
