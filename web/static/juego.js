@@ -32,6 +32,8 @@
   let fuente = null;
   let turnoVoz = 0;
   let esperando = false;      // acierto en curso: ignora más toques
+  let hablando = false;       // hay una frase sonando ahora mismo
+  let vozActual = Promise.resolve();
   let vozServidor = true;
   let fallosSeguidos = 0;
   let pendiente = null;
@@ -87,23 +89,34 @@
     if (mio !== undefined && mio !== turnoVoz) return 'ok';
     ultimaDuracion = bufer.duration || 2.5;
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } }
-    fuente = ctx.createBufferSource();
-    fuente.buffer = bufer;
-    fuente.connect(ctx.destination);
-    fuente.start();
+    const nodo = ctx.createBufferSource();
+    nodo.buffer = bufer;
+    nodo.connect(ctx.destination);
+    fuente = nodo;
+    // Se espera a que suene entera (con un tope por si el navegador no dispara
+    // `ended`): así quien decide «pasar de pantalla» no corta la frase.
+    await new Promise(resolve => {
+      let hecho = false;
+      const fin = () => { if (!hecho) { hecho = true; resolve(); } };
+      nodo.onended = fin;
+      setTimeout(fin, Math.round((ultimaDuracion + 1.5) * 1000));
+      try { nodo.start(); } catch (e) { fin(); }
+    });
     return 'ok';
   }
 
-  async function decir(texto) {
+  function decir(texto) {
     // El bocadillo late mientras el compañero habla: da la sensación de que la
     // frase sale de él y no de la nada.
     const globo = document.getElementById('bocadillo');
     if (globo) globo.classList.add('hablando');
-    try {
-      return await decirCrudo(texto);
-    } finally {
+    hablando = true;
+    const promesa = decirCrudo(texto).finally(() => {
+      hablando = false;
       if (globo) globo.classList.remove('hablando');
-    }
+    });
+    vozActual = promesa.catch(() => {});
+    return promesa;
   }
 
   // Espera a la voz, pero con tope: un audio que no arranca nunca no puede
@@ -126,17 +139,13 @@
     } catch (e) { /* sin registro se sigue jugando */ }
 
     if (mudo) return;
-    if (vozServidor) {
-      const resultado = await sonarServidor(texto, mio);
-      if (resultado === 'ok') { fallosSeguidos = 0; return ultimaDuracion; }
-      if (resultado === 'permiso') { pendiente = texto; return; }
-      fallosSeguidos += 1;
-      if (fallosSeguidos < 2) return;
-      vozServidor = false;
-    }
-    if (mio !== turnoVoz) return;      // llegó tarde: ya hay otra voz mandando
-    decirNavegador(texto);
-    return 2.5;
+    const resultado = await sonarServidor(texto, mio);
+    if (resultado === 'ok') { fallosSeguidos = 0; return ultimaDuracion; }
+    if (resultado === 'permiso') { pendiente = texto; return; }
+    // Si el servidor falla NO se cambia a la voz del navegador: es la que sonaba
+    // robótica y se mezclaba con la buena. Se calla y se reintenta en la siguiente.
+    fallosSeguidos += 1;
+    return;
   }
 
   function callar() {
@@ -235,7 +244,12 @@
       .then(r => r.json())
       .then(res => {
         if (d.preview) { window.location.href = '/adulto'; return; }
-        setTimeout(() => siguiente(d.indice + 1), acierto ? 1400 : 1100);
+        // Se deja oír el refuerzo entero antes de cambiar de pantalla; el tope
+        // de 7 s evita que una voz colgada atasque el paso.
+        const pausa = new Promise(r => setTimeout(r, acierto ? 1200 : 900));
+        const tope = new Promise(r => setTimeout(r, 7000));
+        Promise.race([Promise.all([pausa, vozActual]), tope])
+          .then(() => { if (!cerrado) siguiente(d.indice + 1); });
       })
       .catch(() => { window.location.href = d.preview ? '/adulto' : '/fin'; });
   }
@@ -672,7 +686,11 @@
         if (String(v) === String(correcta)) b.dataset.ok = '1';
         // El número se oye al tocarlo, antes del resultado: así el botón no es
         // un símbolo mudo.
-        b.addEventListener('pointerdown', () => { if (!terminado) decir(String(v)); });
+        b.addEventListener('pointerdown', () => {
+          // Si la consigna o el refuerzo están sonando, no se pisa: el número
+          // espera. Antes el toque cortaba la frase a media palabra.
+          if (!terminado && !hablando) decir(String(v));
+        });
         b.addEventListener('click', () => {
           if (terminado) return;
           if (String(v) === String(correcta)) {
@@ -727,8 +745,8 @@
         zumba([16, 40, 16]);
         // Primero se dice la cuenta y luego el refuerzo: si sonaran a la vez, se
         // pisarían y no se entendería ninguna de las dos.
-        decirConTope(`${enLetras(a)} más ${enLetras(b)} son ${enLetras(a + b)}`, 5000).then(dur => {
-          programar(() => acierto(), Math.max(1400, ((dur || 2.5) + 0.4) * 1000));
+        decirConTope(`${enLetras(a)} más ${enLetras(b)} son ${enLetras(a + b)}`, 6000).then(() => {
+          programar(() => acierto(), 400);
         });
       });
       return;
@@ -787,8 +805,8 @@
           h.classList.add('levantada');
           if (h.parentElement) h.parentElement.classList.add('abierto');
         }, k * 170));
-        decirConTope(`${enLetras(visibles)} y ${enLetras(faltan)} son ${enLetras(nido)}`, 5000).then(dur => {
-          programar(() => acierto(), dur ? Math.max(1400, (dur + 0.4) * 1000) : 1600);
+        decirConTope(`${enLetras(visibles)} y ${enLetras(faltan)} son ${enLetras(nido)}`, 6000).then(() => {
+          programar(() => acierto(), 400);
         });
       }, true);
       return;
