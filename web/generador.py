@@ -168,8 +168,13 @@ SUMAS = {
 }
 
 
-def suma(act: dict, nivel: int, semilla: str) -> dict:
-    """Otra suma del mismo escalón, distinta de la del paso anterior."""
+def suma(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> dict:
+    """Otra suma del mismo escalón, distinta de la del paso anterior.
+
+    `evitar` es el par del paso anterior: los escalones comparten pares (1+2 y
+    2+1 están en los tres), así que al subir o bajar de nivel la rotación podía
+    caer otra vez en el mismo. Se salta al siguiente si coincide.
+    """
     pares = SUMAS.get(int(nivel), SUMAS[2])
     try:
         paso = int(str(semilla).rsplit(":", 1)[1])
@@ -177,7 +182,13 @@ def suma(act: dict, nivel: int, semilla: str) -> dict:
         paso = 0
     sesion = str(semilla).rsplit(":", 1)[0]
     base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
-    a, b = pares[(base + paso) % len(pares)]
+    i = (base + paso) % len(pares)
+    if evitar:
+        for k in range(len(pares)):
+            if pares[(i + k) % len(pares)] != tuple(evitar):
+                i = (i + k) % len(pares)
+                break
+    a, b = pares[i]
     total = a + b
     objetos = list((act.get("parametros") or {}).get("imagenes") or ["balon-rojo"])
     voz = act.get("voz") or {}
@@ -227,13 +238,13 @@ def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
     }
 
 
-def variar(act: dict, nivel: int, semilla: str) -> dict | None:
+def variar(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
         return contar(act["habilidad"], nivel, semilla)
 
     if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "suma":
-        return suma(act, nivel, semilla)
+        return suma(act, nivel, semilla, evitar)
 
     if act["mecanica"] == "arrastrar-a-la-caja":
         if act["parametros"].get("patron"):

@@ -42,10 +42,16 @@ RESOLVER = r"""(async () => {
     const toca = el => { el.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'touch'}));
                          el.click(); };
     let hecho = 'nada';
-    // 1) opción correcta (números o letras o palabras)
-    const ok = document.querySelector('#numeros button[data-ok="1"], #opciones button[data-ok="1"]');
-    if (ok) { toca(ok); hecho = 'opcion'; }
-    else {
+    // 1) opción correcta (números o letras) — en 'palabra' hay que tocar varias
+    // letras seguidas: cada acierto mueve data-ok a la siguiente.
+    if (document.querySelector('#numeros button[data-ok="1"], #opciones button[data-ok="1"]')) {
+        for (let k = 0; k < 8 && !vivo(); k += 1) {
+            const o = document.querySelector('#numeros button[data-ok="1"], #opciones button[data-ok="1"]');
+            if (!o) break;
+            toca(o); hecho = 'opcion';
+            await espera(600);
+        }
+    } else {
         const mec = ((document.querySelector('.escena') || {dataset: {}}).dataset || {}).mecanica || '';
         const modo = (((document.querySelector('.zona') || {}).dataset || {}).modo || '') + ' ' +
                      (((document.querySelector('.escena') || {}).dataset || {}).modo || '');
@@ -72,7 +78,9 @@ RESOLVER = r"""(async () => {
             hecho = 'ficha';
         }
     }
-    for (let i = 0; i < 40 && !vivo(); i += 1) await espera(300);
+    // El cierre espera a la despedida (tope 7 s) y la salida forzada es a 9 s:
+    // 24 s de margen antes de cantar «no avanza».
+    for (let i = 0; i < 80 && !vivo(); i += 1) await espera(300);
     return JSON.stringify({hecho, antes, despues: indice(), fin: location.href.indexOf('/fin') >= 0});
 })()"""
 
@@ -114,6 +122,8 @@ async def jugar(base, clave, dir_sal, paso_a_paso):
                         a: (document.querySelector('.zona') || {dataset: {}}).dataset.a || '',
                         b: (document.querySelector('.zona') || {dataset: {}}).dataset.b || '',
                         items: e.dataset.items || '',
+                        palabra: (document.querySelector('.zona') || {dataset: {}}).dataset.palabra || '',
+                        nido: (document.querySelector('.zona') || {dataset: {}}).dataset.nido || '',
                         doc: document.documentElement.scrollHeight, ventana: innerHeight}); })()""")
                 estado = json.loads(info or "{}")
                 if "fin" in estado:
@@ -121,7 +131,8 @@ async def jugar(base, clave, dir_sal, paso_a_paso):
                 # Dos pasos seguidos con la misma pinta son un «bucle» para el niño
                 # aunque la mecánica avance: se avisa.
                 firma = (estado.get("actividad"), estado.get("modo"), estado.get("instruccion"),
-                         estado.get("a"), estado.get("b"), estado.get("items"))
+                         estado.get("a"), estado.get("b"), estado.get("items"), estado.get("palabra"),
+                         estado.get("nido"))
                 if vista is not None and firma == vista:
                     print(f"   ¡ojo! el paso {n} se ve igual que el anterior: {firma}", flush=True)
                 vista = firma

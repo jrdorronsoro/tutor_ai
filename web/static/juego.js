@@ -88,7 +88,9 @@
     }
     // Si mientras se descargaba esta frase ya se pidió otra, esta no arranca:
     // si no, la número que tocó el niño y la frase de la suma sonaban juntas.
-    if (mio !== undefined && mio !== turnoVoz) return 'ok';
+    // Llegó tarde: no suena. Se dice «descartada», no «ok», para que no cuente
+    // como refuerzo oído ni resetee los fallos.
+    if (mio !== undefined && mio !== turnoVoz) return 'descartada';
     ultimaDuracion = bufer.duration || 2.5;
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya parada */ } }
     const nodo = ctx.createBufferSource();
@@ -113,9 +115,12 @@
     const globo = document.getElementById('bocadillo');
     if (globo) globo.classList.add('hablando');
     hablando = true;
-    const promesa = decirCrudo(texto).finally(() => {
-      hablando = false;
-      if (globo) globo.classList.remove('hablando');
+    const yo = ++turnoVoz;    // esta frase es el turno de ahora
+    const promesa = decirCrudo(texto, yo).finally(() => {
+      // Solo la frase que sigue mandando apaga la bandera: si otra la sustituyó,
+      // esta termina después y dejaba «hablando=false» mientras la nueva suena.
+      if (yo === turnoVoz) hablando = false;
+      if (globo && yo === turnoVoz) globo.classList.remove('hablando');
     });
     vozActual = promesa.catch(() => {});
     return promesa;
@@ -129,9 +134,9 @@
     return Promise.race([voz, reloj]).then(dur => (typeof dur === 'number' ? dur : 0));
   }
 
-  async function decirCrudo(texto) {
+  async function decirCrudo(texto, turno) {
     if (!texto) return;
-    const mio = ++turnoVoz;
+    const mio = turno !== undefined ? turno : ++turnoVoz;
     ultimoTexto = texto;
     dichoHace = Date.now();
     try {
@@ -143,6 +148,7 @@
     if (mudo) return;
     const resultado = await sonarServidor(texto, mio);
     if (resultado === 'ok') { fallosSeguidos = 0; return ultimaDuracion; }
+    if (resultado === 'descartada') return;
     if (resultado === 'permiso') { pendiente = texto; return; }
     // Si el servidor falla NO se cambia a la voz del navegador: es la que sonaba
     // robótica y se mezclaba con la buena. Se calla y se reintenta en la siguiente.
@@ -219,7 +225,9 @@
     // La despedida no puede retener el cierre: si el audio no arranca, a los
     // 2,5 s se va igual (antes eran 6 y el niño se quedaba mirando la última
     // pantalla como si estuviera colgada).
-    if (despedida) { decirConTope(despedida, 2500).then(irse); programar(irse, 4000); } else irse();
+    // Las despedidas del set duran hasta ~5,7 s (p90 3,3): con 2,5 s se cortaban
+    // a mitad. 7 s de tope, 9 s de salida forzada.
+    if (despedida) { decirConTope(despedida, 7000).then(irse); programar(irse, 9000); } else irse();
   }
 
   function acierto() {

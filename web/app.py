@@ -548,6 +548,42 @@ def _total_items(act: dict, escalon: dict) -> int:
     return 3
 
 
+def aplicar_variedad(act: dict, escalon: dict, cambios: dict) -> tuple[dict, dict]:
+    """Mete los cambios del generador en la actividad y el escalón.
+
+    La voz solo cambia si el generador la trae: la suma deja la frase del YAML.
+    """
+    act = dict(act)
+    voz = {k: cambios[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre") if k in cambios}
+    if voz:
+        act["voz"] = {**act["voz"], **voz}
+    escalon = dict(escalon)
+    if cambios.get("imagenes"):
+        escalon["imagenes"] = cambios["imagenes"]
+    for clave in ("maximo", "total", "validos", "a", "b"):
+        if clave in cambios:
+            escalon[clave] = cambios[clave]
+    return act, escalon
+
+
+def _par_anterior(plan: list, sesion_id, indice: int, act: dict) -> tuple | None:
+    """Par (a, b) del paso anterior si es la misma suma; None en otro caso.
+
+    El paso 0 no varía (juega el par del YAML), así que su par sale del escalón.
+    """
+    if not (act.get("mecanica") == "elegir" and (act.get("parametros") or {}).get("modo") == "suma"):
+        return None
+    prev = plan[indice - 1]
+    if prev.get("id") != act.get("id"):
+        return None
+    n_prev = prev.get("_nivel", 1)
+    if indice - 1 == 0:
+        esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
+        return (esc.get("a"), esc.get("b"))
+    d = generador.suma(prev, n_prev, f"{sesion_id}:{indice - 1}")
+    return (d["a"], d["b"])
+
+
 def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     plan = json.loads(fila["plan"])
     if plan and plan[0].get("_plan") != PLAN_VERSION:
@@ -598,14 +634,10 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
     # enseña lo mismo, pero mañana cambia.
     if indice > 0:
         try:
-            cambios = generador.variar(act, nivel, f"{fila['id']}:{indice}")
+            evitar = _par_anterior(plan, fila["id"], indice, act)
+            cambios = generador.variar(act, nivel, f"{fila['id']}:{indice}", evitar)
             if cambios:
-                act = dict(act)
-                act["voz"] = {**act["voz"], **{k: cambios[k] for k in ("instruccion", "refuerzo", "ayuda", "cierre")}}
-                escalon["imagenes"] = cambios["imagenes"]
-                for clave in ("maximo", "total", "validos", "a", "b"):
-                    if clave in cambios:
-                        escalon[clave] = cambios[clave]
+                act, escalon = aplicar_variedad(act, escalon, cambios)
                 act["_generada"] = True
         except Exception as exc:
             print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
@@ -778,10 +810,21 @@ def ver(request: Request, ident: str, nivel: int = 1, pin: str = ""):
     nivel = max(1, min(int(nivel or 1), len(escalones)))
     act["_nivel"] = nivel
     escalon = escalones[nivel - 1]
+    # La previa enseña una variante como la que tocaría en sesión: si no, la suma
+    # salía siempre con el par fijo del YAML (2+1 en el nivel 2) y parecía que la
+    # variedad no estaba arreglada. Cambia al recargar.
+    try:
+        cambios = generador.variar(act, nivel, f"ver:{ident}:{nivel}:{time.time_ns() % 997}")
+        if cambios:
+            act, escalon = aplicar_variedad(act, escalon, cambios)
+    except Exception as exc:
+        print(f"[tutor] previa sin variedad: {type(exc).__name__}: {exc}")
     total = _total_items(act, escalon)
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": 0,
-        "total_actividades": 1, "presupuesto": 3600,
+        # 12 como en una sesión de verdad: si no, la previa esconde lo que el
+        # encabezado hace a 390 px con doce pasos (estiraba la página a 473).
+        "total_actividades": 12, "presupuesto": 3600,
         "inicio": time.time(), "mensaje": "", "total_items": total, "preview": True,
         "companero": COMPANEROS[2], "paso": 1, "final": False, "habilidad_foco": act["habilidad"],
         "pronuncia": cargar_pronunciacion()})
