@@ -104,12 +104,16 @@ async def jugar(base, clave, dir_sal, paso_a_paso):
                 if (b) b.click(); return !!b; })()""")
             await asyncio.sleep(1.5)
 
+            vista = None
             for n in range(1, 16):
                 info = await c.js("""(() => { const e = document.querySelector('.escena');
                     if (!e) return JSON.stringify({fin: location.href});
                     return JSON.stringify({indice: e.dataset.indice, mecanica: e.dataset.mecanica,
                         actividad: e.dataset.actividad, modo: (document.querySelector('.zona') || {dataset: {}}).dataset.modo || '',
                         instruccion: e.dataset.instruccion, total: document.querySelectorAll('main .punto').length,
+                        a: (document.querySelector('.zona') || {dataset: {}}).dataset.a || '',
+                        b: (document.querySelector('.zona') || {dataset: {}}).dataset.b || '',
+                        items: e.dataset.items || '',
                         doc: document.documentElement.scrollHeight, ventana: innerHeight}); })()""")
                 estado = json.loads(info or "{}")
                 if "fin" in estado:
