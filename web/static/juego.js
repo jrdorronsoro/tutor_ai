@@ -75,7 +75,9 @@
       try { await ctx.resume(); } catch (e) { /* sigue abajo */ }
       if (ctx.state !== 'running') return 'permiso';
     }
-    const url = '/api/voz?t=' + encodeURIComponent(texto);
+    // La voz va en la URL: el WAV se cachea una semana y sin la huella el móvil
+    // seguía sirviendo frases con la voz vieja a mitad de sesión.
+    const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (d.versionVoz || '');
     let bufer = cache.get(url);
     if (!bufer) {
       const r = await fetch(url);
@@ -1086,7 +1088,8 @@
       instruccion: ds.instruccion || '', ayuda: ds.ayuda || '',
       refuerzo: ds.refuerzo || '¡Muy bien!', cierre: ds.cierre || '',
       modo: ds.modo || 'filtrar', preview: ds.preview === '1',
-      versionImg: ds.versionImg || '', paso: Number(ds.paso || 1),
+      versionImg: ds.versionImg || '', versionVoz: ds.versionVoz || '',
+      paso: Number(ds.paso || 1),
       totalPasos: Number(ds.totalPasos || 6), final: ds.final === '1',
       companero: ds.companero || '', saludo: ds.saludo || '',
       despedida: ds.despedida || '',

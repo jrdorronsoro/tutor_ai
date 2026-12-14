@@ -81,6 +81,7 @@ plantillas = Jinja2Templates(directory=str(RAIZ / "templates"))
 plantillas.env.globals["version"] = VERSION
 # se resuelve al pintar la primera plantilla: figura() se define más abajo
 plantillas.env.globals["version_img"] = lambda: version_imagenes()
+plantillas.env.globals["version_voz"] = lambda: version_voz()
 
 
 # ------------------------------------------------------------------ datos ----
@@ -1264,9 +1265,27 @@ def api_voz(t: str = ""):
                         headers={"Cache-Control": "public, max-age=604800"})
 
 
+_VERSION_VOZ: str | None = None
+
+
+def version_voz() -> str:
+    """Huella de la voz (modelo + ritmo) para la URL del audio.
+
+    El WAV se sirve con `max-age` de una semana: si el móvil cacheó una frase
+    con la voz vieja (davefx), la sigue sirviendo aunque el servidor ya use
+    sharvard, y en mitad de una sesión el niño oye dos voces. La URL lleva la
+    huella, así que al cambiar de voz cambia la URL y el móvil pide la nueva.
+    """
+    global _VERSION_VOZ
+    if _VERSION_VOZ is None:
+        _VERSION_VOZ = hashlib.sha256(
+            f"{tts._modelo().name}|{tts.LENTO}".encode()).hexdigest()[:8]
+    return _VERSION_VOZ
+
+
 @app.get("/api/voz/estado")
 def api_voz_estado():
-    return {"disponible": tts.disponible(), "ritmo": tts.LENTO}
+    return {"disponible": tts.disponible(), "ritmo": tts.LENTO, "version": version_voz()}
 
 
 _VERSION_IMG: str | None = None

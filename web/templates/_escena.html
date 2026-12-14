@@ -14,6 +14,7 @@
       data-modo="{% if actividad.parametros.patron %}patron{% elif actividad.parametros.total %}repartir{% else %}filtrar{% endif %}"
       data-preview="{{ '1' if preview is defined and preview else '' }}"
       data-version-img="{{ version_img() }}"
+      data-version-voz="{{ version_voz() }}"
       data-pronuncia="{{ pronuncia|tojson|forceescape }}"
       data-paso="{{ paso }}" data-total-pasos="{{ total_actividades }}"
       data-final="{{ '1' if final else '' }}"
