@@ -757,16 +757,26 @@ def portada(request: Request):
 
 
 @app.get("/ver/{ident}", response_class=HTMLResponse)
-def ver(request: Request, ident: str):
-    """Vista previa de una actividad, para que el adulto la revise sin jugar."""
-    if request.cookies.get(COOKIE_ADULTO) != _firma("adulto"):
+def ver(request: Request, ident: str, nivel: int = 1, pin: str = ""):
+    """Vista previa de una actividad, para que el adulto la revise sin jugar.
+
+    `?nivel=2` abre ese escalón: los fallos de contenido viven en un nivel
+    concreto (el nido con dos escondidas no se parece al de una), y revisar
+    siempre el primero deja media actividad sin mirar.
+    """
+    # El PIN sirve para abrir una vista previa suelta (enlace del panel o una
+    # captura desde otro sitio): misma clave que el panel, ni un atajo nuevo.
+    if not (hmac.compare_digest(pin or "", PIN) or
+            request.cookies.get(COOKIE_ADULTO) == _firma("adulto")):
         return RedirectResponse("/adulto", status_code=303)
     act = next((a for a in cargar_actividades() if a["id"] == ident), None)
     if act is None:
         raise HTTPException(404)
     act = dict(act)
-    act["_nivel"] = 1
-    escalon = act["escalones"][0]
+    escalones = act.get("escalones") or [{}]
+    nivel = max(1, min(int(nivel or 1), len(escalones)))
+    act["_nivel"] = nivel
+    escalon = escalones[nivel - 1]
     total = _total_items(act, escalon)
     return plantillas.TemplateResponse(request, "juego.html", {
         "actividad": act, "escalon": escalon, "indice": 0,
@@ -1270,8 +1280,15 @@ def version_imagenes() -> str:
         # el arte también versiona: si cambia una pieza, la URL cambia y el
         # navegador no sigue enseñando el SVG viejo durante 24 h de caché
         fuente = (inspect.getsource(figura) + inspect.getsource(_color)
-                  + str(sorted(COLORES.items())) + repr(ARTE))
-        _VERSION_IMG = hashlib.sha256(fuente.encode()).hexdigest()[:8]
+                  + str(sorted(COLORES.items())) + repr(ARTE)).encode()
+        # Y los bytes de cada pieza: regenerar un PNG no cambia el código, así
+        # que sin esto el móvil seguía un día entero con el dibujo anterior.
+        huella = hashlib.sha256(fuente)
+        for _fam, _col, fichero in ARTE:
+            ruta = RAIZ / "static" / "arte" / fichero
+            if ruta.is_file():
+                huella.update(ruta.read_bytes())
+        _VERSION_IMG = huella.hexdigest()[:8]
     return _VERSION_IMG
 
 
@@ -1283,22 +1300,34 @@ def version_imagenes() -> str:
 # mezclar PNG rojo con SVG amarillo deja la pantalla con dos estilos y, peor,
 # pregunta por un color que no está. Sin arte del color pedido se usa figura().
 ARTE = (
-    ("huevo-circulo", None, "r-huevo-redondo.png"),
+    # Las tres formas son tres dibujos distintos: con el mismo PNG para cuadrado
+    # y triángulo la actividad de reconocer formas no tenía nada que mirar.
+    ("huevo-circulo", None, "r-huevo-circulo.png"),
     ("huevo-cuadrado", None, "r-huevo-cuadrado.png"),
-    ("huevo-triangulo", None, "r-huevo-cuadrado.png"),
-    ("pokeball", "roja", "r-pokebol.png"),
-    ("pokebol", "roja", "r-pokebol.png"),
+    ("huevo-triangulo", None, "r-huevo-triangulo.png"),
+    ("pokeball", "roja", "r-pokebol-roja.png"),
+    ("pokeball", "azul", "r-pokebol-azul.png"),
+    ("pokebol", "roja", "r-pokebol-roja.png"),
+    ("pokebol", "azul", "r-pokebol-azul.png"),
+    ("balon", "rojo", "r-balon-rojo.png"),
+    ("balon", "azul", "r-balon-azul.png"),
+    ("balon", "blanco", "r-balon-blanco.png"),
+    ("balon", "verde", "r-balon-verde.png"),
+    ("capa", "roja", "r-capa-roja.png"),
+    ("capa", "azul", "r-capa-azul.png"),
+    ("plato", "azul", "r-plato-azul.png"),
+    ("plato", "rojo", "r-plato-rojo.png"),
     ("caja", None, "r-caja.png"),
     ("huella", None, "r-huella.png"),
     ("galleta", None, "r-galleta.png"),
-    ("balon", "roja", "r-balon.png"),
     ("tenedor", None, "r-tenedor.png"),
-    ("capa", "roja", "r-capa.png"),
-    ("plato", None, "r-plato.png"),
+    ("hoja", None, "r-hoja.png"),
 )
 
-COLOR_ARTE = {"roja": ("roja", "rojo"), "azul": ("azul",), "amarilla": ("amarilla", "amarillo"),
-              "verde": ("verde",), "morada": ("morada", "morado")}
+COLOR_ARTE = {"rojo": ("rojo", "roja"), "roja": ("roja", "rojo"), "azul": ("azul",),
+              "amarillo": ("amarillo", "amarilla"), "amarilla": ("amarilla", "amarillo"),
+              "verde": ("verde",), "blanco": ("blanco", "blanca"), "blanca": ("blanca", "blanco"),
+              "morada": ("morada", "morado")}
 
 
 @app.get("/img/{ident}.svg")
@@ -1308,9 +1337,12 @@ def imagen(ident: str):
             if color is not None:
                 # el id trae su color: solo vale si coincide con el del dibujo
                 pedido = [c for c in ("azul", "amarilla", "amarillo", "roja", "rojo",
-                                      "verde", "morada", "morado") if c in ident]
+                                      "blanca", "blanco", "verde", "morada", "morado") if c in ident]
                 if not pedido or not set(pedido) <= set(COLOR_ARTE[color]):
-                    break
+                    # Ojo: `continue` y no `break`. Con una entrada por familia el
+                    # break caía al SVG; ahora hay una por color y el break se
+                    # llevaba por delante la entrada buena (pokébola azul → SVG).
+                    continue
             ruta = RAIZ / "static" / "arte" / fichero
             if ruta.is_file():
                 return FileResponse(ruta, media_type="image/png",

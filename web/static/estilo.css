@@ -154,7 +154,10 @@ body.juego{
 
 .bocadillo{margin:0;background:var(--papel);border:var(--borde) solid var(--linea);border-radius:20px;
   padding:14px 18px;font-size:clamp(19px,2.6vh,24px);font-weight:800;text-align:center;
-  box-shadow:var(--sombra);position:relative;line-height:1.25}
+  box-shadow:var(--sombra);position:relative;line-height:1.25;
+  /* es hijo de un flex: sin min-width:0 no baja de su ancho de contenido y en
+     apaisado empuja la fila fuera de la pantalla */
+  min-width:0}
 .bocadillo::after{content:"";position:absolute;left:26px;top:-11px;width:18px;height:18px;
   background:var(--papel);border-left:var(--borde) solid var(--linea);border-top:var(--borde) solid var(--linea);
   transform:rotate(45deg);border-radius:4px 0 0 0}
@@ -474,18 +477,25 @@ body.adulto{background:#fbfaff}
   border:3px dashed var(--linea-suave);border-radius:20px;padding:8px;max-width:48vw}
 .grupo .ficha{width:clamp(44px,12vw,72px);border-radius:16px}
 .signo{font-size:clamp(34px,9vw,52px);font-weight:900;color:var(--tinta);line-height:1}
-.tapado{position:relative;width:clamp(48px,13vw,76px);aspect-ratio:1;border-radius:16px;
-  border:var(--borde) solid var(--linea);background:#fff;box-shadow:var(--sombra);
-  display:grid;place-items:center;overflow:hidden}
-.tapado svg{position:absolute;inset:6%;width:88%;height:88%}
-.tapado span{position:relative;font-size:clamp(24px,6vw,34px);font-weight:900;
-  color:var(--tinta);text-shadow:0 0 6px #fff, 0 0 6px #fff, 0 0 6px #fff}
-.total-nido{display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;
-  background:#fff;border:var(--borde) solid var(--linea);box-shadow:var(--sombra)}
-.total-nido .num{font-size:clamp(30px,8vw,44px);font-weight:900;line-height:1;color:var(--violeta)}
-.total-nido .puntos-nido{font-size:clamp(16px,4.4vw,22px);letter-spacing:2px;color:var(--violeta);
-  opacity:.75}
-.grupo.nido{max-width:none;padding:12px 14px}
+/* Nido de descomponer: el contenedor enseña cuántos caben y cada hueco o tiene
+   su huella o su hoja. Contenedor discontinuo, objeto sólido (regla de la app). */
+.nido-fila{display:flex;flex-wrap:nowrap;gap:clamp(4px,1.6vw,10px);justify-content:center;
+  align-items:center;border:3px dashed var(--linea-suave);border-radius:22px;
+  padding:clamp(8px,2.4vw,14px);background:#fff}
+.nido-fila .sitio{position:relative;width:clamp(50px,13.5vw,82px);aspect-ratio:1;
+  display:grid;place-items:center}
+.nido-fila .sitio>img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.nido-fila .sitio.escondido .dentro-hoja{opacity:0;transition:opacity .28s ease}
+.hoja{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  transition:transform .42s cubic-bezier(.2,.8,.25,1), opacity .42s ease;
+  filter:drop-shadow(0 3px 3px rgba(36,50,74,.16))}
+.sitio.abierto .hoja{transform:translateY(-58%) rotate(-9deg);opacity:.9}
+/* Tres clases: si no, `.nido-fila .sitio.escondido .dentro-hoja` (opacity 0)
+   gana por especificidad y la huella no aparece al levantar la hoja. */
+.nido-fila .sitio.abierto .dentro-hoja{opacity:1}
+/* Puntos bajo la cifra: la cantidad se empareja sin leer el número. */
+.puntos-op{display:block;font-size:clamp(9px,2.4vw,13px);line-height:1;letter-spacing:1px;
+  opacity:.6;margin-top:2px}
 .letra-grande{font-size:clamp(88px,24vw,150px);font-weight:900;line-height:1;color:var(--violeta);
   text-shadow:0 6px 0 rgba(22,18,51,.12)}
 .altavoz{width:clamp(84px,22vw,118px);aspect-ratio:1;border-radius:50%;background:var(--papel);
@@ -529,8 +539,10 @@ body.adulto{background:#fbfaff}
   .pie-juego{padding:0 14px 4px}
   .zona.trazo{gap:4px}
   .trazo-pista{font-size:14px}
-  .grupo .ficha,.tapado{width:clamp(40px,7vh,60px)}
-  .total-nido .num{font-size:clamp(24px,5vh,34px)}
+  .grupo .ficha,.nido-fila .sitio{width:clamp(34px,6.5vh,54px)}
+  .nido-fila{padding:4px 6px;gap:3px}
+  /* la burbuja no puede empujar el ancho: en apaisado el alto manda */
+  .bocadillo{max-width:100%;box-sizing:border-box}
   .escena-elegir{gap:6px}
   .letra-grande{font-size:clamp(64px,20vh,110px)}
   .altavoz{width:clamp(64px,18vh,100px)}

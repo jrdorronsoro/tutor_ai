@@ -264,12 +264,12 @@ actividades:
     estado: propuesto
     objetivo: decir cuántos huevos quedan tapados para completar los cuatro del nido
     voz:
-      instruccion: ¿Cuántas huellas hay tapadas?
-      ejemplo: En el nido caben cuatro. Mira cuántos se ven.
+      instruccion: ¿Cuántas huellas se esconden?
+      ejemplo: En el nido caben cuatro. Cuenta las hojas.
       refuerzo:
         - ¡Ese es! Lo has visto sin contarlo todo.
         - Has pensado cuántos faltaban. ¡Muy bien!
-      ayuda: Mira los que se ven y piensa cuántos faltan.
+      ayuda: Cuenta las hojas, una por una.
       cierre: Nido completo. ¡A otra cosa!
     parametros:
       modo: descomponer

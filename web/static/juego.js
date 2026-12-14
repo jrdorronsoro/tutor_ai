@@ -637,10 +637,18 @@
       return s;
     }
 
-    function botones(valores, correcta, alAcertar) {
+    function botones(valores, correcta, alAcertar, conPuntos) {
       valores.forEach(v => {
         const b = document.createElement('button');
         b.textContent = v;
+        // A los cuatro años la cifra todavía se lee despacio: los puntos de
+        // debajo dejan emparejar la cantidad sin pasar por el número.
+        if (conPuntos && Number(v) > 0 && Number(v) <= 8) {
+          const pts = document.createElement('span');
+          pts.className = 'puntos-op';
+          pts.textContent = '●'.repeat(Number(v));
+          b.appendChild(pts);
+        }
         b.setAttribute('aria-label', String(v));
         b.dataset.valor = String(v);
         if (String(v) === String(correcta)) b.dataset.ok = '1';
@@ -709,44 +717,51 @@
     if (modo === 'descomponer') {
       const visibles = Number(zona.dataset.visibles || 0);
       const nido = Number(zona.dataset.nido || 4);
-      // El total no se escribe: se enseña. Un «4» grande con sus cuatro puntos
-      // dice «en el nido hay cuatro» sin que el niño tenga que leer nada, y la
-      // cesta es una sola pieza tapada —no una fila de huecos— para que la
-      // respuesta sea el complemento y no un recuento de signos de pregunta.
-      const total = document.createElement('div');
-      total.className = 'total-nido';
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = String(nido);
-      const puntos = document.createElement('span');
-      puntos.className = 'puntos-nido';
-      puntos.textContent = '●'.repeat(nido);
-      total.appendChild(num);
-      total.appendChild(puntos);
-      zona2.appendChild(total);
-
-      const g1 = document.createElement('div');
-      g1.className = 'grupo nido';
-      fichas(visibles, g1);
-      const cesta = document.createElement('div');
-      cesta.className = 'tapado';
-      // Una hoja encima: el niño ve «aquí hay algo tapado», no un hueco vacío.
-      cesta.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">'
-        + '<path d="M18 62c0-22 18-40 46-42 2 24-14 44-38 46-4 0-8 0-8-4z" fill="#7fc08a" stroke="#161233" stroke-width="5" stroke-linejoin="round"/>'
-        + '<path d="M24 80C34 66 46 54 62 44" fill="none" stroke="#161233" stroke-width="5" stroke-linecap="round"/></svg>'
-        + '<span>?</span>';
-      g1.appendChild(cesta);
-      zona2.appendChild(g1);
+      // El nido se dibuja entero: tantos sitios como caben, los que se ven con
+      // su huella y los que faltan con una hoja cada uno. La respuesta se cuenta
+      // —cuántas hojas hay— en vez de restarse de cabeza, que es lo que pide
+      // descomponer el 4 a esta edad. Antes había UNA hoja para cualquier
+      // cantidad oculta y el dibujo decía «queda una» con la respuesta en dos.
+      const fila = document.createElement('div');
+      fila.className = 'nido-fila';
+      const hojas = [];
+      const faltan = Math.max(0, nido - visibles);
+      for (let i = 0; i < nido; i += 1) {
+        const sitio = document.createElement('div');
+        if (i < visibles) {
+          sitio.className = 'sitio';
+          sitio.appendChild(objeto(i));
+        } else {
+          sitio.className = 'sitio escondido';
+          const oculta = objeto(i);
+          oculta.className = 'dentro-hoja';
+          const hoja = document.createElement('img');
+          hoja.className = 'hoja';
+          hoja.alt = '';
+          hoja.src = '/img/hoja.svg?v=' + d.versionImg;
+          hoja.draggable = false;
+          sitio.appendChild(oculta);
+          sitio.appendChild(hoja);
+          hojas.push(hoja);
+        }
+        fila.appendChild(sitio);
+      }
+      zona2.appendChild(fila);
       zona.appendChild(zona2);
-      const correcta = nido - visibles;
-      botones(opcionesDeNumero(correcta, cuantas), correcta, () => {
-        // La hoja que tapa la cesta se levanta y deja ver el número que faltaba.
-        const marca = cesta.querySelector('span');
-        if (marca) { marca.textContent = String(correcta); marca.classList.add('puesta'); }
-        decir(`${enLetras(visibles)} y ${enLetras(correcta)} son ${enLetras(nido)}`).then(dur => {
-          programar(() => acierto(), Math.max(1400, ((dur || 2.5) + 0.4) * 1000));
+      botones(opcionesDeNumero(faltan, cuantas), faltan, () => {
+        // Se levantan las hojas una a una: el niño ve las dos partes del cuatro.
+        hojas.forEach((h, k) => programar(() => {
+          h.classList.add('levantada');
+          if (h.parentElement) h.parentElement.classList.add('abierto');
+        }, k * 170));
+        const voz = decir(`${enLetras(visibles)} y ${enLetras(faltan)} son ${enLetras(nido)}`);
+        const reloj = new Promise(r => programar(() => r(null), 5000));
+        // Si la voz no llega, el paso avanza igual: la pantalla no se queda
+        // muerta esperando un audio que nunca suena.
+        Promise.race([voz, reloj]).then(dur => {
+          programar(() => acierto(), dur ? Math.max(1400, (dur + 0.4) * 1000) : 1600);
         });
-      });
+      }, true);
       return;
     }
 
@@ -1031,7 +1046,10 @@
         carita.innerHTML = '<img class="carita-img" alt=""><span class="carita-emoji"></span>';
       }
       const img = carita.querySelector('.carita-img');
-      const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[d.id] || 'r-cohete';
+      // El compañero se elige por su id, que es el campo que trae la escena.
+      // Con d.id (que no existe) siempre salía el cohete: Rex y Piko perdían
+      // la cara a mitad de sesión.
+      const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[d.companero] || 'r-cohete';
       if (img && img.getAttribute('src') !== '/static/arte/' + arte + '.png') {
         img.onerror = () => img.classList.add('roto');
         img.src = '/static/arte/' + arte + '.png';
