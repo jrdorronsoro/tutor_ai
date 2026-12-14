@@ -520,7 +520,9 @@ body.adulto{background:#fbfaff}
   display:grid;place-items:center}
 .nido-fila .sitio>img{width:100%;height:100%;object-fit:contain;pointer-events:none;
   filter:drop-shadow(0 4px 0 rgba(36,50,74,.12))}
-.nido-fila .sitio.escondido .dentro-hoja{opacity:0;transition:opacity .28s ease}
+/* La huella tapada asoma por debajo de la hoja: así se ve que hay una huella
+   escondida y no una hoja suelta. Antes estaba a opacidad 0 y solo se veía hoja. */
+.nido-fila .sitio.escondido .dentro-hoja{opacity:1}
 .hoja{position:absolute;inset:9% 7% 5% 9%;width:84%;height:86%;object-fit:contain;
   transform:rotate(-6deg);
   transition:transform .42s cubic-bezier(.2,.8,.25,1), opacity .42s ease;
