@@ -857,6 +857,40 @@ def jugar(request: Request, indice: int):
     return _respuesta_juego(request, fila, indice)
 
 
+@app.get("/v2", response_class=HTMLResponse)
+def juego_v2(request: Request):
+    """Jardín de luces: front-end nuevo (v2), lee /api/escena en JSON."""
+    _exige(request)
+    return plantillas.TemplateResponse(request, "v2.html", {})
+
+
+@app.get("/api/escena")
+def api_escena(request: Request, i: int = 0):
+    fila = sesion(request)
+    if fila is None:
+        raise HTTPException(303, headers={"Location": "/entrar"})
+    if fila["inicio"] and not queda_tiempo(fila):
+        return JSONResponse({"fin": True, "motivo": "tiempo"})
+    ctx = _contexto_juego(fila, i)
+    if ctx is None:
+        return JSONResponse({"fin": True})
+    act = ctx["actividad"]
+    comp = ctx["companero"]
+    return JSONResponse({
+        "indice": i, "paso": ctx["paso"], "total": ctx["total_actividades"],
+        "final": bool(ctx["final"]), "total_items": ctx["total_items"],
+        "escalon": ctx["escalon"],
+        "actividad": {"id": act["id"], "mecanica": act["mecanica"],
+                      "modo": (act.get("parametros") or {}).get("modo", ""),
+                      "parametros": act.get("parametros") or {},
+                      "voz": act.get("voz") or {}, "objetivo": act.get("objetivo", ""),
+                      "habilidad": act.get("habilidad", "")},
+        "companero": {k: comp.get(k) for k in ("id", "nombre", "emoji", "saludo", "animo", "despedida")},
+        "versionImg": version_imagenes(), "versionVoz": version_voz(),
+        "presupuesto": ctx["presupuesto"], "inicio": ctx["inicio"],
+    })
+
+
 @app.post("/api/intento")
 async def intento(request: Request):
     fila = _exige(request)

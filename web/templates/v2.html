@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Tutor · Jardín de luces</title>
+  <link rel="stylesheet" href="/static/v2.css?v={{ version }}">
+</head>
+<body class="v2">
+  <div class="app" id="app">
+    <div class="cielo" aria-hidden="true">
+      <div class="lucero a"></div>
+      <div class="lucero b"></div>
+      <div class="lucero c"></div>
+      <div class="polvo"></div>
+    </div>
+
+    <header class="hud">
+      <div class="quien" aria-hidden="true">
+        <img class="careta" id="careta" src="/img/carita.svg" alt="">
+      </div>
+      <div class="pips" id="pips" aria-label="Progreso"></div>
+      <button class="redondo" id="repetir" aria-label="Repetir la consigna">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+          <path d="M4 9v4h4M20 15v-4h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5.5 13a6.8 6.8 0 0 1 11.6-4.3l1.6 1.6M18.5 11a6.8 6.8 0 0 1-11.6 4.3l-1.6-1.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="juego" id="juego">
+      <section class="escena" id="escena" data-indice="0">
+        <div class="bocadillo" id="bocadillo">
+          <span class="bocadillo-txt" id="bocadillo-txt"></span>
+        </div>
+        <div class="zona" id="zona"></div>
+        <div class="respuestas" id="opciones"></div>
+      </section>
+    </main>
+
+    <footer class="pie">
+      <a class="adulto" href="/adulto">Adulto</a>
+    </footer>
+
+    <div class="inicio" id="inicio">
+      <div class="tarjeta-inicio">
+        <div class="orbe" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="54" height="54"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+        </div>
+        <p class="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
+        <p class="pista-inicio">Toca el círculo para empezar</p>
+      </div>
+    </div>
+
+    <svg class="pradera" viewBox="0 0 390 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 78c40-16 84 8 128 2s74-26 120-18 96 30 142 20v38H0z" fill="#0b3d3a" opacity=".82"/>
+      <path d="M0 96c52-10 96 10 148 6s92-18 140-12 84 14 102 10v24H0z" fill="#082a2b" opacity=".95"/>
+    </svg>
+  </div>
+  <script src="/static/v2.js?v={{ version }}" defer></script>
+</body>
+</html>

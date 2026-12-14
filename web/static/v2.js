@@ -1,0 +1,539 @@
+/* ======================================================================
+   v2 · El jardín de luces — motor nuevo.
+   La escena se construye aquí a partir de /api/escena (JSON). Nada del
+   motor anterior: misma voz del servidor, mismo /api/intento.
+   ====================================================================== */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const PAL = { 1:'uno',2:'dos',3:'tres',4:'cuatro',5:'cinco',6:'seis',7:'siete',8:'ocho',9:'nueve',10:'diez' };
+
+  const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false };
+  let ctx = null, fuente = null, turno = 0, hablando = false, vozActual = Promise.resolve();
+  const cache = new Map();
+
+  // ------------------------------------------------------------- audio ---
+  function despertarAudio() {
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) ctx = new C();
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+  async function sonar(texto, mio) {
+    const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
+    let bufer = cache.get(url);
+    if (!bufer) {
+      const r = await fetch(url);
+      if (!r.ok) return 'error';
+      bufer = await ctx.decodeAudioData(await r.arrayBuffer());
+      cache.set(url, bufer);
+    }
+    if (mio !== turno) return 'descartada';
+    if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } }
+    const nodo = ctx.createBufferSource();
+    nodo.buffer = bufer; nodo.connect(ctx.destination);
+    const dur = bufer.duration || 2.5;
+    await new Promise(res => {
+      let hecho = false;
+      const fin = () => { if (!hecho) { hecho = true; res(); } };
+      nodo.onended = fin;
+      setTimeout(fin, Math.round((dur + 1.5) * 1000));
+      try { nodo.start(); } catch (e) { fin(); }
+    });
+    return 'ok';
+  }
+  function decir(texto) {
+    if (!texto) return Promise.resolve();
+    const globo = $('#bocadillo');
+    if (globo) globo.classList.add('hablando');
+    hablando = true;
+    const yo = ++turno;
+    const p = (async () => {
+      if (S.mudo || !ctx || !texto) return;
+      if (ctx.state !== 'running') {
+        try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) { /* sigue */ }
+      }
+      if (ctx.state !== 'running') return;
+      await sonar(texto, yo);
+    })().catch(() => {}).finally(() => {
+      if (yo === turno) { hablando = false; if (globo) globo.classList.remove('hablando'); }
+    });
+    vozActual = p;
+    return p;
+  }
+
+  // --------------------------------------------------------- utilidades ---
+  function el(tag, cls, txt) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt !== undefined) n.textContent = txt;
+    return n;
+  }
+  function img(id) {
+    const i = document.createElement('img');
+    i.src = '/img/' + id + '.svg?v=' + (S.data.versionImg || '');
+    i.alt = ''; i.draggable = false;
+    return i;
+  }
+  function barajar(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
+  function voz() { return (S.data && S.data.actividad.voz) || {}; }
+  function refuerzo() { const r = voz().refuerzo || []; return r[S.fallos > 0 ? 1 : 0] || r[0] || '¡Muy bien!'; }
+  function animo() { return voz().cierre ? 'Casi. Mira otra vez.' : 'Casi. Mira otra vez.'; }
+
+  function pips(indice, total) {
+    const c = $('#pips'); c.innerHTML = '';
+    for (let k = 0; k < total; k++) {
+      const d = el('span', 'pip' + (k < indice ? ' hecho' : (k === indice ? ' ahora' : '')));
+      c.appendChild(d);
+    }
+  }
+  function destellos(elx) {
+    if (!elx) return;
+    const r = elx.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const col = ['#ffe08a', '#b7f56b', '#3fe0c5', '#ff93b5', '#ffffff'];
+    for (let k = 0; k < 16; k++) {
+      const d = el('div', 'destello');
+      const ang = Math.random() * Math.PI * 2, dist = 50 + Math.random() * 90;
+      d.style.left = cx + 'px'; d.style.top = cy + 'px';
+      d.style.background = col[k % col.length];
+      d.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+      d.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+      d.style.width = d.style.height = (6 + Math.random() * 8) + 'px';
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 800);
+    }
+    const luz = document.querySelector('.lucecita') || (() => { const l = el('div', 'lucecita'); document.body.appendChild(l); return l; })();
+    luz.classList.add('on'); setTimeout(() => luz.classList.remove('on'), 260);
+  }
+  function aro(elx) { const a = el('span', 'aro'); elx.appendChild(a); setTimeout(() => a.remove(), 650); }
+
+  // --------------------------------------------------------- resolución ---
+  function fallo(elx) {
+    S.fallos += 1;
+    if (elx) { elx.classList.add('mal'); setTimeout(() => elx.classList.remove('mal'), 420); }
+    if (S.fallos === 1) decir(voz().ayuda || 'Mira otra vez.');
+    else { decir('Casi. Mira otra vez.'); senalar(); }
+  }
+  function senalar() {
+    const ok = document.querySelector('[data-ok="1"]');
+    if (ok) ok.classList.add('pista');
+  }
+  async function enviar(acierto, ayuda) {
+    const ms = Date.now() - S.empezado;
+    try {
+      const r = await fetch('/api/intento', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ indice: S.i, acierto, ayuda: ayuda || false, ms }),
+      });
+      const res = await r.json();
+      if (res.fin) { cerrar(res.motivo || 'fin'); return; }
+    } catch (e) { /* se sigue */ }
+    await cargar(S.i + 1);
+  }
+  async function exito(elx, frase) {
+    if (elx) aro(elx);
+    destellos(elx || $('#opciones'));
+    if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
+    if (frase) await decir(frase);
+    await decir(refuerzo());
+    await new Promise(r => setTimeout(r, 320));
+    await enviar(true, S.fallos > 0);
+  }
+  function resolver(elx, ok, alAcertar) {
+    if (S.terminado) return;
+    if (!ok) { fallo(elx); return; }
+    S.terminado = true;
+    elx.classList.add('bien');
+    let frase = null;
+    if (alAcertar) { try { frase = alAcertar(); } catch (e) { /* sigue */ } }
+    exito(elx, frase);
+  }
+
+  // ---------------------------------------------------------- construir ---
+  function botonesNum(valores, correcta, alAcertar) {
+    const caja = $('#opciones');
+    valores.forEach(v => {
+      const b = el('button', 'num', String(v));
+      if (Number(v) === Number(correcta)) b.dataset.ok = '1';
+      b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(v)); });
+      b.addEventListener('click', () => resolver(b, Number(v) === Number(correcta), alAcertar));
+      caja.appendChild(b);
+    });
+  }
+  function opcionesAlrededor(n, cuantas) {
+    const out = new Set([n]); let d = 1;
+    while (out.size < cuantas && d < 9) {
+      if (n - d >= 1) out.add(n - d);
+      if (out.size < cuantas) out.add(n + d);
+      d += 1;
+    }
+    return barajar([...out]);
+  }
+
+  function buildContar(act, esc, par) {
+    const total = S.data.total_items;
+    const lista = esc.imagenes || par.imagenes || [];
+    const cont = el('div', 'objetos');
+    const tocadas = new Set();
+    for (let k = 0; k < total; k++) {
+      const o = img(lista[k % Math.max(1, lista.length)]);
+      o.classList.add('obj');
+      o.addEventListener('click', () => {
+        if (S.terminado) return;
+        if (tocadas.has(k)) return;
+        tocadas.add(k);
+        o.classList.add('contada');
+        decir(PAL[tocadas.size] || String(tocadas.size));
+      });
+      cont.appendChild(o);
+    }
+    $('#zona').appendChild(cont);
+    botonesNum(opcionesAlrededor(total, 3), total);
+  }
+
+  function buildElegir(act, esc, par) {
+    const modo = act.modo || '';
+    const zona = $('#zona'), caja = $('#opciones');
+    const lista = esc.imagenes || par.imagenes || [];
+
+    if (modo === 'suma') {
+      const a = Number(esc.a || 0), b = Number(esc.b || 0);
+      const cuenta = el('div', 'cuenta');
+      const g1 = el('div', 'grupo'), g2 = el('div', 'grupo');
+      for (let k = 0; k < a; k++) g1.appendChild(img(lista[k % lista.length]));
+      for (let k = 0; k < b; k++) g2.appendChild(img(lista[(a + k) % lista.length]));
+      const res = el('div', 'resultado', '?');
+      cuenta.append(g1, el('span', 'signo', '+'), g2, el('span', 'signo', '='), res);
+      zona.appendChild(cuenta);
+      cuenta.querySelectorAll('img').forEach(i => i.classList.add('obj'));
+      // Al acertar se lee la cuenta en voz alta y el hueco se llena.
+      botonesNum(opcionesAlrededor(a + b, 3), a + b, () => {
+        res.textContent = String(a + b); res.classList.add('lleno');
+        return `${PAL[a]} más ${PAL[b]} son ${PAL[a + b]}`;
+      });
+      return;
+    }
+
+    if (modo === 'cifra') {
+      const cifra = Number(esc.cifra || 0);
+      const grupos = esc.grupos || [];
+      const grande = el('button', 'cifra-grande', String(cifra));
+      grande.addEventListener('click', () => { if (!S.terminado && !hablando) decir(PAL[cifra] || String(cifra)); });
+      zona.appendChild(grande);
+      grupos.forEach(n => {
+        const b = el('button', 'op-grupo');
+        if (n === cifra) b.dataset.ok = '1';
+        for (let k = 0; k < n; k++) b.appendChild(img(lista[k % Math.max(1, lista.length)]));
+        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(n)); });
+        b.addEventListener('click', () => resolver(b, n === cifra, () => { grande.classList.add('acertada'); }));
+        caja.appendChild(b);
+      });
+      caja.style.flexDirection = 'column'; caja.style.alignItems = 'stretch';
+      caja.style.gap = '10px'; caja.style.padding = '0 4px 8px';
+      return;
+    }
+
+    if (modo === 'descomponer') {
+      const nido = Number(esc.total_nido || par.total_nido || 4);
+      const visibles = Number(esc.visibles || 0);
+      const faltan = Math.max(0, nido - visibles);
+      const cols = nido <= 4 ? 2 : (nido <= 6 ? 3 : 5);
+      const fila = el('div', 'nido-fila');
+      fila.style.setProperty('--sitio', 'clamp(56px, min(17vw, 14vh), 96px)');
+      const hojas = [];
+      for (let k = 0; k < nido; k++) {
+        if (k % cols === 0) { } // se agrupa abajo
+      }
+      const sitios = [];
+      for (let k = 0; k < nido; k++) {
+        const s = el('div', 'sitio');
+        const o = img(lista[k % Math.max(1, lista.length)]);
+        if (k < visibles) { s.appendChild(o); }
+        else {
+          const hoja = img('hoja'); hoja.classList.add('hoja');
+          s.append(o, hoja); hojas.push(hoja);
+        }
+        sitios.push(s);
+      }
+      for (let k = 0; k < sitios.length; k += cols) {
+        const linea = el('div', 'nido-linea');
+        sitios.slice(k, k + cols).forEach(s => linea.appendChild(s));
+        fila.appendChild(linea);
+      }
+      zona.appendChild(fila);
+      botonesNum(opcionesAlrededor(faltan, 3), faltan);
+      caja.addEventListener('click', e => {
+        if (e.target.closest('button[data-ok="1"]')) {
+          hojas.forEach((h, k) => setTimeout(() => { h.parentElement.classList.add('abierto'); }, k * 160));
+        }
+      }, true);
+      return;
+    }
+
+    if (modo === 'letra') {
+      const letra = (esc.letra || 'E').trim();
+      zona.appendChild(el('div', 'letra-grande', letra));
+      const pool = (par.letras || 'E,A,I,O,U,M,S,P,L').split(',').map(l => l.trim().toLowerCase()).filter(Boolean);
+      const correcta = letra.toLowerCase();
+      const otras = barajar([...new Set(pool.filter(l => l !== correcta))]);
+      const vals = barajar([correcta, ...otras.slice(0, 2)]);
+      vals.forEach(v => {
+        const b = el('button', 'letra-op', v);
+        if (v === correcta) b.dataset.ok = '1';
+        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
+        b.addEventListener('click', () => resolver(b, v === correcta));
+        caja.appendChild(b);
+      });
+      return;
+    }
+
+    if (modo === 'sonido') {
+      const palabra = (esc.palabra || '').trim();
+      const letra = (esc.letra || 'E').trim().toUpperCase();
+      const alt = el('button', 'altavoz', '🔊');
+      alt.addEventListener('click', () => { alt.style.animation = 'none'; void alt.offsetWidth; decir(palabra); });
+      zona.appendChild(alt);
+      decir(palabra);
+      const pool = (par.letras || 'E,A,I,O,U,M,S,P,L').split(',').map(l => l.trim().toUpperCase()).filter(Boolean);
+      const otras = barajar([...new Set(pool.filter(l => l !== letra))]);
+      const vals = barajar([letra, ...otras.slice(0, 2)]);
+      vals.forEach(v => {
+        const b = el('button', 'letra-op', v);
+        if (v === letra) b.dataset.ok = '1';
+        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
+        b.addEventListener('click', () => resolver(b, v === letra));
+        caja.appendChild(b);
+      });
+      return;
+    }
+
+    if (modo === 'palabra') {
+      const palabra = (esc.palabra || 'DINO').toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
+      const huecos = el('div', 'huecos');
+      for (const l of palabra) {
+        const h = el('span', 'hueco-letra');
+        h.appendChild(el('b', 'letra-guia', l));
+        huecos.appendChild(h);
+      }
+      zona.appendChild(huecos);
+      let colocadas = 0;
+      const botones = [];
+      const letras = palabra.split('');
+      const mezcladas = barajar(letras.slice());
+      const marcar = () => {
+        botones.forEach(b => b.classList.remove('usada'));
+        const objetivo = letras[colocadas];
+        for (let k = 0; k < botones.length; k++) {
+          if (!botones[k].dataset.usada && botones[k].textContent === objetivo) {
+            botones[k].dataset.ok = '1'; return;
+          }
+        }
+      };
+      // Uno por cada letra, con su botón propio (para no depender de repetidas)
+      const usados = new Set();
+      mezcladas.forEach(l => {
+        const b = el('button', 'letra-op', l);
+        b.addEventListener('click', () => {
+          if (S.terminado || b.dataset.usada) return;
+          if (l === letras[colocadas]) {
+            b.dataset.usada = '1'; b.style.visibility = 'hidden';
+            usados.add(b);
+            const h = huecos.children[colocadas];
+            h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
+            colocadas += 1;
+            decir(l.toLowerCase());
+            if (colocadas === letras.length) { S.terminado = true; exito(huecos); return; }
+            delete b.dataset.ok;
+            // siguiente letra: primer botón libre con esa letra
+            let marcado = false;
+            botones.forEach((o, i) => {
+              if (o.dataset.ok) { delete o.dataset.ok; }
+              if (!marcado && !o.dataset.usada && o !== b && o.textContent === letras[colocadas]) { o.dataset.ok = '1'; marcado = true; }
+            });
+          } else { fallo(b); }
+        });
+        botones.push(b);
+        caja.appendChild(b);
+      });
+      marcar();
+      return;
+    }
+
+    // Modo desconocido: se pasa para no dejar la pantalla muerta.
+    setTimeout(() => { S.terminado = true; exito(null); }, 800);
+  }
+
+  function buildArrastrar(act, esc, par) {
+    const zona = $('#zona'), caja = $('#opciones');
+    const lista = esc.imagenes || par.imagenes || [];
+
+    if (par.total) { // repartir en dos platos
+      const total = Number(esc.total || par.total || lista.length);
+      const platos = lista.filter(i => i.indexOf('plato') >= 0).slice(0, 2);
+      const fichas = lista.filter(i => i.indexOf('plato') < 0).slice(0, total);
+      const cont = el('div', 'platos');
+      const p1 = el('div', 'plato'), p2 = el('div', 'plato');
+      const tab = el('div', 'tablero');
+      [p1, p2].forEach((p, idx) => {
+        p.appendChild(img(platos[idx] || (idx ? 'plato-rojo' : 'plato-azul')));
+        p.appendChild(el('div', 'dentro'));
+        p.addEventListener('click', () => {
+          const sel = document.querySelector('.ficha.sel');
+          if (!sel) return;
+          p.querySelector('.dentro').appendChild(img(sel.dataset.id));
+          sel.remove();
+          comprobar();
+        });
+        cont.appendChild(p);
+      });
+      zona.append(cont, tab);
+      function repartir(id) {
+        const f = el('button', 'ficha arrastrable');
+        f.dataset.id = id; f.appendChild(img(id));
+        f.addEventListener('click', () => {
+          document.querySelectorAll('.ficha.sel').forEach(o => o.classList.remove('sel'));
+          f.classList.add('sel');
+        });
+        tab.appendChild(f);
+      }
+      fichas.forEach(repartir);
+      function comprobar() {
+        if (tab.querySelectorAll('.ficha').length > 0) return;
+        const a = p1.querySelectorAll('.dentro img').length;
+        const b = p2.querySelectorAll('.dentro img').length;
+        if (a === b) { S.terminado = true; exito(p1); return; }
+        decir('Hay más en un plato. Pasa una al otro.');
+        const lleno = a > b ? p1 : p2;
+        const im = lleno.querySelector('.dentro img');
+        if (im) {
+          const id = im.src.split('/').pop().split('.')[0];
+          im.remove();
+          repartir(id || 'galleta-1');
+          tab.querySelectorAll('.ficha.sel').forEach(o => o.classList.remove('sel'));
+        }
+      }
+      return;
+    }
+
+    if (par.patron && par.patron.length) {
+      const patron = esc.patron || par.patron;
+      const visibles = Number(esc.visibles || 2);
+      const serie = el('div', 'serie');
+      for (let k = 0; k < visibles; k++) {
+        const d = el('div', 'ficha'); d.appendChild(img(patron[k % patron.length])); d.classList.add('usada'); d.style.opacity = 1; d.style.boxShadow = 'none'; d.style.background = 'none'; d.style.width = 'auto'; d.style.height = 'auto';
+        d.querySelector('img').style.width = 'clamp(52px,15vw,80px)'; d.querySelector('img').style.height = 'clamp(52px,15vw,80px)';
+        serie.appendChild(d);
+      }
+      serie.appendChild(el('div', 'hueco', '?'));
+      zona.appendChild(serie);
+      const correcta = patron[visibles % patron.length];
+      const opciones = [...new Set(patron)];
+      barajar(opciones).forEach(col => {
+        const b = el('button', 'ficha');
+        b.appendChild(img(col));
+        if (col === correcta) b.dataset.ok = '1';
+        b.addEventListener('click', () => resolver(b, col === correcta));
+        caja.appendChild(b);
+      });
+      return;
+    }
+
+    // filtrar: caja y fichas buenas/malas
+    const validos = esc.validos || par.validos || [];
+    const cajaEl = el('div', 'caja');
+    cajaEl.appendChild(el('div', 'dentro'));
+    zona.appendChild(cajaEl);
+    const tab = el('div', 'tablero');
+    const fichas = lista.slice();
+    fichas.forEach(id => {
+      const f = el('button', 'ficha arrastrable');
+      f.dataset.id = id;
+      if (validos.indexOf(id) >= 0) f.dataset.ok = '1';
+      f.appendChild(img(id));
+      f.addEventListener('click', () => {
+        if (S.terminado) return;
+        if (!f.dataset.ok) { fallo(f); return; }
+        cajaEl.querySelector('.dentro').appendChild(img(id));
+        f.remove();
+        cajaEl.classList.remove('recibe'); void cajaEl.offsetWidth; cajaEl.classList.add('recibe');
+        decir('¡Dentro!');
+        if (!tab.querySelector('.ficha[data-ok="1"]')) { S.terminado = true; exito(cajaEl); }
+      });
+      tab.appendChild(f);
+    });
+    zona.appendChild(tab);
+    if (tab.querySelectorAll('.ficha').length && !tab.querySelector('.ficha[data-ok="1"]')) {
+      setTimeout(() => { S.terminado = true; exito(null); }, 900);
+    }
+  }
+
+  function build(act, esc, par) {
+    if (act.mecanica === 'contar-y-elegir' || act.mecanica === 'contar-y-tocar') return buildContar(act, esc, par);
+    if (act.mecanica === 'elegir') return buildElegir(act, esc, par);
+    if (act.mecanica === 'arrastrar-a-la-caja') return buildArrastrar(act, esc, par);
+    setTimeout(() => { S.terminado = true; exito(null); }, 800);
+  }
+
+  // ------------------------------------------------------------- flujo ---
+  function montar() {
+    const d = S.data, act = d.actividad, esc = d.escalon, par = act.parametros || {};
+    S.terminado = false; S.fallos = 0; S.empezado = Date.now();
+    pips(d.indice, d.total);
+    const escEl = $('#escena');
+    escEl.dataset.indice = String(d.indice);
+    escEl.dataset.actividad = act.id;
+    escEl.dataset.mecanica = act.mecanica;
+    escEl.dataset.modo = act.modo || '';
+    escEl.dataset.instruccion = (act.voz || {}).instruccion || '';
+    $('#bocadillo-txt').textContent = (act.voz || {}).instruccion || '';
+    $('#zona').innerHTML = ''; $('#opciones').innerHTML = '';
+    $('#opciones').style.cssText = '';
+    build(act, esc, par);
+    [...escEl.children].forEach((n, i) => n.style.setProperty('--i', i));
+    escEl.classList.remove('dentro', 'sale');
+    void escEl.offsetWidth;
+    requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
+    decir((act.voz || {}).instruccion || '');
+  }
+
+  async function cargar(i) {
+    const r = await fetch('/api/escena?i=' + i, { headers: { Accept: 'application/json' } });
+    if (r.status === 401 || r.status === 403) { location.href = '/entrar'; return; }
+    const datos = await r.json();
+    if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
+    S.i = i; S.data = datos;
+    if (!S.data.versionImg) S.data.versionImg = '';
+    montar();
+  }
+
+  function cerrar(motivo) {
+    if (S.cerrado) return;
+    S.cerrado = true; S.terminado = true;
+    const des = (S.data && S.data.companero && S.data.companero.despedida) || '';
+    const irse = () => { location.href = '/fin?motivo=' + encodeURIComponent(motivo || 'fin'); };
+    if (des) { Promise.race([decir(des), new Promise(r => setTimeout(r, 7000))]).then(irse); setTimeout(irse, 9000); }
+    else irse();
+  }
+
+  // ------------------------------------------------------------- arranque --
+  function empezar() {
+    despertarAudio();
+    const ini = $('#inicio');
+    if (ini) { ini.classList.add('fuera'); setTimeout(() => ini.remove(), 350); }
+    cargar(0);
+  }
+  function init() {
+    const ini = $('#inicio');
+    if (ini) {
+      const orb = ini.querySelector('.orbe');
+      if (orb) orb.addEventListener('click', empezar);
+      ini.addEventListener('click', e => { if (e.target === ini) empezar(); });
+    }
+    const rep = $('#repetir');
+    if (rep) rep.addEventListener('click', () => { despertarAudio(); if (S.data) decir(voz().instruccion || ''); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
