@@ -466,13 +466,15 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     # crece y la sesión llega a los doce minutos sin estirar un paso seis veces.
     # Tres pasos fijos de lectura (sílabas/letras) aunque el foco sea la suma:
     # sin esto un plan entero podía salir de sumas y ni una pantalla de leer.
-    bloques = ["refuerzo", "refuerzo", "lectura", "refuerzo", "refuerzo", "lectura",
-               "mantenimiento", "refuerzo", "exploracion", "lectura", "refuerzo", "refuerzo"]
-    if not any(a["habilidad"] in LECTURA for a in acts):
+    bloques = ["refuerzo", "lectura", "calculo", "refuerzo", "lectura", "refuerzo",
+               "mantenimiento", "refuerzo", "exploracion", "calculo", "lectura", "refuerzo"]
+    # Huecos fijos de lectura (3) y de cálculo (2). Si el foco ya es leer, las
+    # plazas de lectura sobran y vuelven a refuerzo; si no hay sumas en el
+    # banco, lo mismo con las de cálculo.
+    if not any(a["habilidad"] in LECTURA for a in acts) or foco in LECTURA:
         bloques = [b if b != "lectura" else "refuerzo" for b in bloques]
-        hay_lectura = False
-    else:
-        hay_lectura = True
+    if not any(a["habilidad"] == "DE-12" for a in acts):
+        bloques = [b if b != "calculo" else "refuerzo" for b in bloques]
     # El nivel de cada paso de refuerzo: empieza por debajo de su banda, sube y
     # termina por encima. Lo que el niño ve es una escalera, no seis pantallas
     # iguales.
@@ -497,6 +499,14 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             act = exploracion
             nivel = max(1, base - 1) if exploracion["habilidad"] == foco else _nivel_para(
                 dom.get(exploracion["habilidad"], {}).get("p", 0.6))
+        elif bloque == "calculo":
+            sumas = [a for a in acts if a["habilidad"] == "DE-12" and a["id"] != anterior]
+            if sumas:
+                act = rnd.choice(sumas)
+                nivel = _nivel_para(dom.get("DE-12", {}).get("p", 0.5))
+            else:
+                act = rnd.choice([a for a in por_habilidad[foco] if a["id"] != anterior] or por_habilidad[foco])
+                nivel = base
         elif bloque == "lectura":
             lec = [a for a in acts if a["habilidad"] in LECTURA and a["id"] != anterior]
             if lec:
@@ -527,6 +537,14 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             else:
                 act = por_habilidad[foco][0]
 
+        # Ninguna destreza más de 5 veces: si el foco es lectura (o suma), la
+        # sesión no puede ser doce pantallas de lo mismo.
+        if usos.get(act["habilidad"], 0) >= 5:
+            otras = [a for a in acts if a["habilidad"] != act["habilidad"] and a["id"] != anterior]
+            if otras:
+                otras.sort(key=lambda a: puntua(a["habilidad"]))
+                act = rnd.choice(otras[:4])
+                nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
         if act["habilidad"] == "DE-12" and usos.get("DE-12", 0) >= 4:
             otras = [a for a in acts if a["habilidad"] != "DE-12" and a["id"] != anterior]
             if otras:
