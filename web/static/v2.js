@@ -14,11 +14,17 @@
   // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
   // y sin esto la pantalla no avanzaba nunca (ni la voz, ni el intento, ni la
   // escena siguiente). Todo lo que cruza la red pasa por aquí.
-  async function pedir(url, opciones, ms) {
+  async function pedir(url, opciones, ms, leer) {
     const ctl = new AbortController();
     const reloj = setTimeout(() => ctl.abort(), ms || 6000);
-    try { return await fetch(url, { ...(opciones || {}), signal: ctl.signal }); }
-    finally { clearTimeout(reloj); }
+    try {
+      const r = await fetch(url, { ...(opciones || {}), signal: ctl.signal });
+      // El tope cubre también el cuerpo: si `json()` se queda colgado (red que
+      // corta a medias), el reloj sigue vivo hasta leerlo.
+      if (leer === 'json') return { r, datos: await r.json() };
+      if (leer === 'buffer') return { r, datos: await r.arrayBuffer() };
+      return { r };
+    } finally { clearTimeout(reloj); }
   }
 
   // ------------------------------------------------------------- audio ---
@@ -33,19 +39,20 @@
     const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
     let bufer = cache.get(url);
     if (!bufer) {
-      const r = await pedir(url, null, 4000);
-      if (!r.ok) return 'error';
-      bufer = await ctx.decodeAudioData(await r.arrayBuffer());
+      const res = await pedir(url, null, 4000, 'buffer');
+      if (!res.r.ok) return 'error';
+      bufer = await ctx.decodeAudioData(res.datos);
       cache.set(url, bufer);
     }
     if (mio !== turno) return 'descartada';
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } }
     const nodo = ctx.createBufferSource();
     nodo.buffer = bufer; nodo.connect(ctx.destination);
+    fuente = nodo;   // para detener la voz anterior y para el silencio
     const dur = bufer.duration || 2.5;
     await new Promise(res => {
       let hecho = false;
-      const fin = () => { if (!hecho) { hecho = true; res(); } };
+      const fin = () => { if (!hecho) { hecho = true; if (fuente === nodo) fuente = null; res(); } };
       nodo.onended = fin;
       setTimeout(fin, Math.round((dur + 1.5) * 1000));
       try { nodo.start(); } catch (e) { fin(); }
@@ -199,10 +206,10 @@
     let res = null;
     for (let n = 0; n < 2 && !res; n += 1) {
       try {
-        const r = await pedir('/api/intento', {
+        const env = await pedir('/api/intento', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo,
-        }, 5000);
-        res = await r.json();
+        }, 5000, 'json');
+        res = env.datos;
       } catch (e) { /* se reintenta una vez */ }
     }
     if (res && res.fin) { cerrar(res.motivo || 'fin'); return; }
@@ -639,28 +646,37 @@
     // La consigna espera a la felicitación anterior (con tope) para no pisarla.
     const ins = (act.voz || {}).instruccion || '';
     Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
-      .then(() => { if (S.i === d.indice && !S.cerrado) decir(ins); });
+      .then(() => { if (S.i === d.indice && !S.cerrado && !S.terminado) decir(ins); });
   }
 
   async function cargar(i) {
     for (let n = 0; n < 4; n += 1) {
+      let datos = null;
       try {
-        const r = await pedir('/api/escena?i=' + i, { headers: { Accept: 'application/json' } }, 6000);
-        if (r.status === 401 || r.status === 403) { location.href = '/entrar'; return; }
-        const datos = await r.json();
-        if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
-        S.i = i; S.data = datos;
-        if (!S.data.versionImg) S.data.versionImg = '';
-        montar();
-        return;
-      } catch (e) { await new Promise(r2 => setTimeout(r2, 500 * (n + 1))); }
+        const { r, datos: cuerpo } = await pedir('/api/escena?i=' + i,
+          { headers: { Accept: 'application/json' } }, 6000, 'json');
+        // Sesión caducada: el fetch sigue el 303 hasta /entrar (HTML 200).
+        if (r.status === 401 || r.status === 403 || r.redirected || /\/entrar/.test(r.url || '')) {
+          location.href = '/entrar'; return;
+        }
+        if (!r.ok || !cuerpo) throw new Error('escena inválida');
+        datos = cuerpo;
+      } catch (e) { await new Promise(r2 => setTimeout(r2, 500 * (n + 1))); continue; }
+      if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
+      if (!datos.actividad) { await new Promise(r2 => setTimeout(r2, 400)); continue; }
+      S.i = i; S.data = datos;
+      if (!S.data.versionImg) S.data.versionImg = '';
+      montar();   // fuera del try: un fallo de pintado no es «sin conexión»
+      return;
     }
-    // Cuatro intentos sin red: se dice y se deja reintentar con un toque.
+    // Cuatro intentos sin red: se dice y se deja reintentar tocando la escena.
     const b = $('#bocadillo-txt');
     if (b) b.textContent = 'Sin conexión. Toca aquí para seguir.';
     S.terminado = true;
-    const glo = $('#bocadillo');
-    if (glo) glo.addEventListener('click', () => { S.terminado = false; cargar(i); }, { once: true });
+    const seguir = () => { S.terminado = false; cargar(i); };
+    ['#bocadillo', '#escena'].forEach(sel => {
+      const elx = $(sel); if (elx) elx.addEventListener('click', seguir, { once: true });
+    });
   }
 
   function cerrar(motivo) {

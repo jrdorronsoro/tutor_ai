@@ -102,14 +102,14 @@ def _fase(c, sesion_id: int, indice: int, act_id: str, **campos) -> None:
     Es la métrica de avance: si una fila tiene `vista` y no tiene
     `completado`, esa pantalla se quedó colgada.
     """
-    hay = c.execute("SELECT 1 FROM fases WHERE sesion=? AND indice=?",
-                    (sesion_id, indice)).fetchone()
-    if hay is None:
-        c.execute("INSERT INTO fases(sesion, indice, actividad) VALUES(?,?,?)",
-                  (sesion_id, indice, act_id))
-    sets = ", ".join(f"{k}=?" for k in campos)
-    c.execute(f"UPDATE fases SET {sets} WHERE sesion=? AND indice=?",
-              (*campos.values(), sesion_id, indice))
+    # INSERT OR IGNORE + UPDATE: dos peticiones a la vez (vista e intento)
+    # no pueden chocar con la llave primaria.
+    c.execute("INSERT OR IGNORE INTO fases(sesion, indice, actividad) VALUES(?,?,?)",
+              (sesion_id, indice, act_id))
+    if campos:
+        sets = ", ".join(f"{k}=?" for k in campos)
+        c.execute(f"UPDATE fases SET {sets} WHERE sesion=? AND indice=?",
+                  (*campos.values(), sesion_id, indice))
 
 
 def crear_bd() -> None:
@@ -647,8 +647,8 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
                           (json.dumps(plan, ensure_ascii=False), fila["id"]))
         except Exception as exc:
             print(f"[tutor] plan no guardado: {type(exc).__name__}: {exc}")
-        indice = min(indice, len(plan) - 1)
-    if indice >= len(plan):
+        indice = max(0, min(indice, len(plan) - 1)) if plan else 0
+    if not plan or indice >= len(plan):
         return None
     act = plan[indice]
     nivel = act.get("_nivel", 1)
@@ -960,9 +960,14 @@ def ver_v2(request: Request, ident: str, nivel: int = 1, pin: str = ""):
 def api_escena(request: Request, i: int = 0):
     fila = sesion(request)
     if fila is None:
-        raise HTTPException(303, headers={"Location": "/entrar"})
+        # 401 en JSON: un 303 aquí, seguido por fetch, acababa en el HTML de
+        # /entrar y el cliente se quedaba intentando leer JSON hasta rendirse.
+        return JSONResponse({"error": "sesion"}, status_code=401)
     if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
+    plan_i = json.loads(fila["plan"] or "[]")
+    if not (0 <= i < len(plan_i)):
+        return JSONResponse({"fin": True})
     ctx = _contexto_juego(fila, i)
     if ctx is None:
         return JSONResponse({"fin": True})
@@ -985,21 +990,26 @@ def api_escena(request: Request, i: int = 0):
 
 @app.post("/api/intento")
 async def intento(request: Request):
-    fila = _exige(request)
+    fila = sesion(request)
+    if fila is None:
+        return JSONResponse({"error": "sesion"}, status_code=401)
     if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
     cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
     acierto = bool(cuerpo.get("acierto"))
-    ayuda = bool(cuerpo.get("ayuda"))
+    ayuda = cuerpo.get("ayuda", False)
     ms = int(cuerpo.get("ms", 0))
-    plan = json.loads(fila["plan"])
-    if indice >= len(plan):
+    plan = json.loads(fila["plan"] or "[]")
+    if not (0 <= indice < len(plan)):
         return JSONResponse({"fin": True})
 
     act = plan[indice]
     # ayuda: 0 = solo; 1 = con pista; 2 = guiado (el niño toca lo que le señalamos)
-    nivel_ayuda = int(ayuda) if isinstance(ayuda, int) else int(bool(ayuda))
+    # 0 = solo, 1 = con pista, 2 = guiado. `bool` es `int` en Python: antes
+    # bool(2) lo dejaba en 1 y la bajada de nivel por guiado no existía.
+    nivel_ayuda = int(ayuda) if isinstance(ayuda, int) and not isinstance(ayuda, bool) else int(bool(ayuda))
+    nivel_ayuda = max(0, min(2, nivel_ayuda))
     if not act.get("_previa"):
         # La previa no es un intento: no suma ni mueve el dominio.
         actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
@@ -1033,10 +1043,12 @@ async def api_vista(request: Request):
     vista y sin completado es una pantalla colgada (y así se detecta sin
     mirar la consola del niño).
     """
-    fila = _exige(request)
+    fila = sesion(request)
+    if fila is None:
+        return JSONResponse({"error": "sesion"}, status_code=401)
     cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
-    plan = json.loads(fila["plan"])
+    plan = json.loads(fila["plan"] or "[]")
     if indice >= len(plan):
         return JSONResponse({"ok": False})
     act = plan[indice]
@@ -1057,17 +1069,17 @@ def api_salud(request: Request, sesion_id: int = 0, pin: str = ""):
         with bd() as c:
             r = c.execute("SELECT id FROM sesiones ORDER BY id DESC LIMIT 1").fetchone() \
                 if not sesion_id else {"id": sesion_id}
+            if r is None:
+                return JSONResponse({"error": "sin sesión"}, status_code=404)
             ses = c.execute("SELECT * FROM sesiones WHERE id=?", (int(r["id"]),)).fetchone()
     else:
         ses = fila
-        with bd() as c:
-            pass
     if ses is None:
         return JSONResponse({"error": "sin sesión"}, status_code=404)
     sid = int(ses["id"])
     with bd() as c:
         fases = [dict(x) for x in c.execute("SELECT * FROM fases WHERE sesion=? ORDER BY indice", (sid,))]
-    plan = json.loads(ses["plan"])
+    plan = json.loads(ses["plan"] or "[]")
     por_indice = {f["indice"]: f for f in fases}
     pasos = []
     for i, p in enumerate(plan):
