@@ -8,7 +8,7 @@
   const $ = s => document.querySelector(s);
   const PAL = { 1:'uno',2:'dos',3:'tres',4:'cuatro',5:'cinco',6:'seis',7:'siete',8:'ocho',9:'nueve',10:'diez' };
 
-  const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false };
+  const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false, pista: false, iniciado: false };
   let ctx = null, fuente = null, turno = 0, hablando = false, vozActual = Promise.resolve();
   const cache = new Map();
   // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
@@ -79,6 +79,19 @@
     return p;
   }
 
+  async function calentar(texto) {
+    // Deja el audio en caché desde ya: cuando toque sonar no se espera al TTS.
+    if (!texto || !ctx || S.mudo) return;
+    const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
+    if (cache.has(url)) return;
+    try {
+      const res = await pedir(url, null, 4000, 'buffer');
+      if (!res.r.ok) return;
+      cache.set(url, await ctx.decodeAudioData(res.datos));
+      if (cache.size > 32) cache.delete(cache.keys().next().value);
+    } catch (e) { /* da igual: se pedirá al hablar */ }
+  }
+
   // --------------------------------------------------------- utilidades ---
   function el(tag, cls, txt) {
     const n = document.createElement(tag);
@@ -135,13 +148,13 @@
     return b;
   }
   // Cuenta en voz alta y con números: 1, 2, 3… esperando a que suene cada uno.
-  async function numerar(elementos, desde) {
+  async function numerar(elementos, desde, callar) {
     let n = desde || 1;
     for (const o of elementos) {
       badgeSobre(o, n);
       try { o.classList.add('contada'); } catch (e) { /* no */ }
-      await decir(PAL[n] || String(n));
-      await new Promise(r => setTimeout(r, 90));
+      if (!callar) await decir(PAL[n] || String(n));
+      await new Promise(r => setTimeout(r, callar ? 70 : 90));
       n += 1;
     }
     return n - 1;
@@ -220,25 +233,36 @@
   }
   function senalar() {
     const ok = document.querySelector('[data-ok="1"]');
-    if (ok) ok.classList.add('pista');
+    if (ok) { ok.classList.add('pista'); S.pista = true; }
   }
-  async function enviar(acierto, ayuda) {
+  async function pedirIntento(acierto, ayuda) {
     const ms = Date.now() - S.empezado;
-    const cuerpo = JSON.stringify({ indice: S.i, acierto, ayuda: ayuda || false, ms });
-    let res = null;
-    for (let n = 0; n < 2 && !res; n += 1) {
+    const cuerpo = JSON.stringify({ indice: S.i, acierto, ayuda, ms });
+    for (let n = 0; n < 2; n += 1) {
       try {
         const env = await pedir('/api/intento', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo,
         }, 5000, 'json');
-        res = env.datos;
+        if (env.r.ok) return env.datos;
+        if (env.r.status === 401) { location.href = '/entrar'; return null; }
       } catch (e) { /* se reintenta una vez */ }
     }
+    return null;
+  }
+  async function trasIntento(res) {
     if (res && res.fin) { cerrar(res.motivo || 'fin'); return; }
     // El servidor devuelve la escena siguiente en la misma respuesta (un viaje
     // de red por paso). Si no viene —reintento fallido—, se pide aparte.
     if (res && res.escena && aplicar(S.i + 1, res.escena)) return;
     await cargar(S.i + 1);
+  }
+  async function enviar(acierto, ayuda) {
+    await trasIntento(await pedirIntento(acierto, ayuda));
+  }
+  function nivelAyuda() {
+    // 0 solo · 1 con pista · 2 guiado (se le señaló y la tocó): así el servidor
+    // puede bajar el nivel cuando toca.
+    return S.pista ? 2 : (S.fallos > 0 ? 1 : 0);
   }
   function vuelaEstrella(origen) {
     const pip = document.querySelector('.pip.ahora') || document.querySelector('.pip.hecho');
@@ -259,15 +283,16 @@
     vuelaEstrella(elx);
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
-    if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } await new Promise(r => setTimeout(r, 60)); }
-    // El avance NO espera a la voz. Antes, `await decir(...)` iba delante del
-    // intento: si el audio tardaba o se colgaba (red mala, TTS lento) la
-    // pantalla no cambiaba nunca. Ahora se manda el intento y la felicitación
-    // suena mientras ya se está pidiendo la escena siguiente.
+    const es = $('#escena'); if (es) es.classList.add('explicando');
+    // El intento sale a la red ya: mientras se cuenta la explicación, el
+    // servidor ya está mandando la escena siguiente (se solapan, no se suman).
+    const promesa = pedirIntento(true, nivelAyuda());
+    if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } }
     const une = (a, b) => (a ? String(a).replace(/[.!?…\s]+$/, '') + '. ' + b : b);
     decir(frase ? une(frase, refuerzo()) : refuerzo());
-    await new Promise(r => setTimeout(r, 380));
-    await enviar(true, S.fallos > 0);
+    const res = await promesa;
+    await new Promise(r => setTimeout(r, explicar ? 60 : 300));
+    await trasIntento(res);
   }
   function resolver(elx, ok, alAcertar) {
     if (S.terminado) return;
@@ -357,7 +382,7 @@
           await numerar(o1, 1);
           g1.classList.remove('foco');
           g2.classList.add('foco');
-          badgeSobre(g2, b);
+          await numerar(o2, 1, true);      // números encima, sin voz
           await decir(`más ${PAL[b] || b}`);
           g2.classList.remove('foco');
           res.textContent = String(a + b); res.classList.add('lleno');
@@ -429,11 +454,6 @@
         },
         frase: visibles ? `${nom(visibles)} y ${nom(faltan)} son ${nom(nido)}.` : `Faltan ${nom(faltan)}.`,
       }));
-      caja.addEventListener('click', e => {
-        if (e.target.closest('button[data-ok="1"]')) {
-          hojas.forEach((h, k) => setTimeout(() => { h.parentElement.classList.add('abierto'); }, k * 160));
-        }
-      }, true);
       return;
     }
 
@@ -526,7 +546,7 @@
         b.addEventListener('click', () => {
           if (S.terminado || b.dataset.usada) return;
           if (s === sil[puestas]) {
-            b.dataset.usada = '1'; b.style.visibility = 'hidden';
+            b.dataset.usada = '1'; b.classList.add('usada');
             const h = huecos.querySelectorAll('.hueco-silaba')[puestas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', s));
             puestas += 1; marcarHueco(); marcar();
@@ -579,7 +599,7 @@
         b.addEventListener('click', () => {
           if (S.terminado || b.dataset.usada) return;
           if (l === letras[colocadas]) {
-            b.dataset.usada = '1'; b.style.visibility = 'hidden';
+            b.dataset.usada = '1'; b.classList.add('usada');
             usados.add(b);
             const h = huecos.children[colocadas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
@@ -752,7 +772,7 @@
   // ------------------------------------------------------------- flujo ---
   function montar() {
     const d = S.data, act = d.actividad, esc = d.escalon, par = act.parametros || {};
-    S.terminado = false; S.fallos = 0; S.empezado = Date.now();
+    S.terminado = false; S.fallos = 0; S.pista = false; S.empezado = Date.now();
     pips(d.indice, d.total);
     const careta = $('#careta');
     if (careta) {
@@ -771,11 +791,13 @@
     $('#opciones').style.cssText = '';
     build(act, esc, par);
     [...escEl.children].forEach((n, i) => n.style.setProperty('--i', i));
-    escEl.classList.remove('dentro', 'sale');
+    escEl.classList.remove('dentro', 'sale', 'explicando');
     void escEl.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
     // La consigna espera a la felicitación anterior (con tope) para no pisarla.
     const ins = (act.voz || {}).instruccion || '';
+    calentar(ins);
+    calentar((act.voz || {}).ayuda || '');
     Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
       .then(() => { if (S.i === d.indice && !S.cerrado && !S.terminado) decir(ins); });
   }
@@ -828,6 +850,8 @@
 
   // ------------------------------------------------------------- arranque --
   function empezar() {
+    if (S.iniciado) return;
+    S.iniciado = true;
     despertarAudio();
     const ini = $('#inicio');
     if (ini) { ini.classList.add('fuera'); setTimeout(() => ini.remove(), 350); }
@@ -846,6 +870,7 @@
     if (sil) sil.addEventListener('click', () => {
       S.mudo = !S.mudo;
       sil.classList.toggle('mudo', S.mudo);
+      sil.setAttribute('aria-pressed', String(S.mudo));
       if (S.mudo) { if (ctx && fuente) { try { fuente.stop(); } catch (e) { /* ya */ } } }
       else if (S.data) decir(voz().instruccion || '');
     });

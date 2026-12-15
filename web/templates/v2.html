@@ -33,7 +33,7 @@
             <path d="M24 18a6 6 0 1 0 6 6" stroke="#E8F4FF" stroke-width="2.4" opacity=".7"/>
           </svg>
         </button>
-        <button class="redondo" id="silencio" aria-label="Silenciar">
+        <button class="redondo" id="silencio" aria-label="Silenciar" aria-pressed="false">
           <svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M8 19h7l9-7v22l-9-7H8z" fill="#2C4A6E" stroke="#7FA6CC" stroke-width="2.6"/>
             <path class="onda" d="M31 17c3 3.5 3 10.5 0 14" stroke="#FFC24B" stroke-width="3"/>
@@ -46,7 +46,7 @@
 
     <main class="juego" id="juego">
       <section class="escena" id="escena" data-indice="0">
-        <div class="bocadillo" id="bocadillo">
+        <div class="bocadillo" id="bocadillo" aria-live="polite" aria-atomic="true">
           <span class="bocadillo-txt" id="bocadillo-txt"></span>
         </div>
         <div class="zona" id="zona"></div>
@@ -60,13 +60,13 @@
 
     <div class="inicio" id="inicio">
       <div class="tarjeta-inicio">
-        <div class="orbe" aria-hidden="true">
+        <button class="orbe" type="button" aria-label="Empezar">
           <svg viewBox="0 0 48 48" aria-hidden="true">
             <path d="M24 4c1.7 8.7 6.1 13.1 14.8 14.8C30.1 20.5 25.7 24.9 24 33.6 22.3 24.9 17.9 20.5 9.2 18.8 17.9 17.1 22.3 12.7 24 4z" fill="#06261f"/>
             <circle cx="37.5" cy="36.5" r="2.7" fill="#06261f" opacity=".7"/>
             <circle cx="11" cy="39" r="1.8" fill="#06261f" opacity=".55"/>
           </svg>
-        </div>
+        </button>
         <p class="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
         <p class="pista-inicio">Toca el círculo para empezar</p>
       </div>

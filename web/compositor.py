@@ -273,16 +273,8 @@ def prefetch(actividades: list[dict], escalones: dict, imagenes: dict,
             if cand:
                 with conectar() as bd:
                     guardar(bd, act, tema, nivel, cand)
-                # el audio se deja listo: la variante no debe esperar a Piper
-                try:
-                    try:
-                        from . import voz as tts
-                    except ImportError:
-                        import voz as tts
-                    for frase in [cand["instruccion"], cand["ayuda"], cand["cierre"], *cand.get("refuerzo", [])]:
-                        tts.hablar(frase)
-                except Exception:
-                    pass
+                # (no se sintetiza aquí: el TTS tiene un lock global y estas
+                # frases acaparaban el de la consigna que suena en la sesión)
 
         # tres a la vez: el modelo tarda, pero no bloquea la sesión
         with ThreadPoolExecutor(max_workers=3) as ex:

@@ -80,6 +80,7 @@ app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
 # Compresión para HTML/JSON y cache larga de estáticos que llevan ?v= (huella
 # de versión: si el archivo cambia, cambia la URL).
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+from fastapi import Body  # noqa: E402
 
 app.add_middleware(GZipMiddleware, minimum_size=700)
 
@@ -104,8 +105,10 @@ def bd() -> sqlite3.Connection:
     lugar de fallar con «database is locked» (que el cliente leía como fin)."""
     c = sqlite3.connect(BD, timeout=10)
     c.row_factory = sqlite3.Row
-    c.execute("PRAGMA journal_mode=WAL")
+    # WAL se fija una vez en crear_bd (es persistente en el fichero); aquí
+    # solo lo barato: esperas en vez de error y commits sin fsync completo.
     c.execute("PRAGMA busy_timeout=10000")
+    c.execute("PRAGMA synchronous=NORMAL")
     return c
 
 
@@ -128,6 +131,7 @@ def _fase(c, sesion_id: int, indice: int, act_id: str, **campos) -> None:
 def crear_bd() -> None:
     BD.parent.mkdir(parents=True, exist_ok=True)
     with bd() as c:
+        c.execute("PRAGMA journal_mode=WAL")
         c.executescript(
             """
             CREATE TABLE IF NOT EXISTS sesiones(
@@ -165,6 +169,13 @@ def crear_bd() -> None:
               PRIMARY KEY (sesion, indice));
             """
         )
+        # Índices que faltaban: el historial crece y se consulta por sesión y
+        # por destreza en cada intento.
+        for _sql in ("CREATE INDEX IF NOT EXISTS ix_int_ses ON intentos(sesion)",
+                     "CREATE INDEX IF NOT EXISTS ix_int_hab ON intentos(habilidad, creado)",
+                     "CREATE INDEX IF NOT EXISTS ix_fas_ses ON fases(sesion)",
+                     "CREATE INDEX IF NOT EXISTS ix_var_atn ON variantes(actividad, tema, nivel)"):
+            c.execute(_sql)
         # bases creadas antes de tener compañero: se añade la columna
         cols = {f[1] for f in c.execute("PRAGMA table_info(sesiones)")}
         if "companero" not in cols:
@@ -218,21 +229,34 @@ def cargar_misiones() -> list[dict]:
 
 
 def cargar_imagenes() -> dict:
-    """Manifiesto de imágenes: ids válidos y su tema."""
+    """Manifiesto de imágenes: ids válidos y su tema (cacheado por mtime)."""
     ruta = next((p for p in (RAIZ / "assets" / "img" / "manifest.yaml",
                              RAIZ.parent / "assets" / "img" / "manifest.yaml") if p.exists()), None)
     if ruta is None:
         return {}
+    m = ruta.stat().st_mtime
+    guardado = _cache.get("imagenes")
+    if guardado and guardado[0] == m:
+        return guardado[1]
     with ruta.open(encoding="utf-8") as f:
-        return (yaml.safe_load(f) or {}).get("imagenes", {})
+        datos = (yaml.safe_load(f) or {}).get("imagenes", {})
+    _cache["imagenes"] = (m, datos)
+    return datos
 
 
 def cargar_pronunciacion() -> list[dict]:
-    """Pares de reemplazo para el TTS. Solo afecta al audio, no al texto."""
+    """Pares de reemplazo para el TTS (cacheado por mtime). Solo afecta al audio."""
+    ruta = CURRICULO / "pronunciacion.yaml"
+    m = ruta.stat().st_mtime if ruta.exists() else 0
+    guardado = _cache.get("pronuncia")
+    if guardado and guardado[0] == m:
+        return guardado[1]
     try:
-        return cargar_yaml("pronunciacion.yaml")["reemplazos"]
+        datos = cargar_yaml("pronunciacion.yaml")["reemplazos"]
     except (FileNotFoundError, KeyError, TypeError):
-        return []
+        datos = []
+    _cache["pronuncia"] = (m, datos)
+    return datos
 
 
 def mision_por_id(ident: str) -> dict | None:
@@ -906,7 +930,7 @@ def entrar(request: Request, clave: str = Form("")):
         sid = cur.lastrowid
     try:
         imagenes = cargar_imagenes()
-        compositor.prefetch(plan, {}, imagenes, evitar=[a["voz"]["instruccion"] for a in plan])
+        compositor.prefetch(plan[:6], {}, imagenes, evitar=[a["voz"]["instruccion"] for a in plan])
     except Exception as exc:
         print(f"[tutor] precarga de variantes: {type(exc).__name__}: {exc}")
 
@@ -1073,13 +1097,13 @@ def api_escena(request: Request, i: int = 0):
 
 
 @app.post("/api/intento")
-async def intento(request: Request):
+def intento(request: Request, cuerpo: dict = Body(...)):
+    # def (no async): SQLite es síncrono y en async bloqueaba el event loop.
     fila = sesion(request)
     if fila is None:
         return JSONResponse({"error": "sesion"}, status_code=401)
     if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
-    cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
     acierto = bool(cuerpo.get("acierto"))
     ayuda = cuerpo.get("ayuda", False)
@@ -1094,7 +1118,11 @@ async def intento(request: Request):
     # bool(2) lo dejaba en 1 y la bajada de nivel por guiado no existía.
     nivel_ayuda = int(ayuda) if isinstance(ayuda, int) and not isinstance(ayuda, bool) else int(bool(ayuda))
     nivel_ayuda = max(0, min(2, nivel_ayuda))
-    if not act.get("_previa"):
+    with bd() as c:
+        _f = c.execute("SELECT completado FROM fases WHERE sesion=? AND indice=?",
+                       (fila["id"], indice)).fetchone()
+    repetido = bool(_f and _f["completado"])
+    if not act.get("_previa") and not repetido:
         # La previa no es un intento: no suma ni mueve el dominio.
         actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
         with bd() as c:
@@ -1111,7 +1139,7 @@ async def intento(request: Request):
                 siguiente = plan[indice + 1]
                 siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
             c.execute("UPDATE sesiones SET plan=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), fila["id"]))
-    if not act.get("_previa"):
+    if not act.get("_previa") and not repetido:
         print(f"[v2] fase sesion={fila['id']} paso={indice + 1} completada {act['id']} "
               f"acierto={int(acierto)} ayuda={nivel_ayuda} ms={ms}", flush=True)
     siguiente = indice + 1
@@ -1130,7 +1158,7 @@ async def intento(request: Request):
 
 
 @app.post("/api/vista")
-async def api_vista(request: Request):
+def api_vista(request: Request, cuerpo: dict = Body(...)):
     """Latido de fase: la escena `indice` se acaba de pintar en la pantalla.
 
     /api/intento dice que se completó; esto, que se llegó a ver. Una fase con
@@ -1140,7 +1168,6 @@ async def api_vista(request: Request):
     fila = sesion(request)
     if fila is None:
         return JSONResponse({"error": "sesion"}, status_code=401)
-    cuerpo = await request.json()
     indice = int(cuerpo.get("indice", 0))
     plan = json.loads(fila["plan"] or "[]")
     if indice >= len(plan):
@@ -1236,7 +1263,7 @@ def prorroga(request: Request, pin: str = Form(""), minutos: int = Form(5)):
     fila = _exige(request)
     if not hmac.compare_digest((pin or "").strip(), PIN):
         return RedirectResponse("/fin?motivo=tiempo&pin=no", status_code=303)
-    extra = max(60, min(15, minutos)) * 60
+    extra = max(1, min(15, int(minutos or 5))) * 60
     with bd() as c:
         c.execute("UPDATE sesiones SET prorroga=? WHERE id=?", (extra, fila["id"]))
     # Se vuelve al paso donde se cerró, no al principio.
