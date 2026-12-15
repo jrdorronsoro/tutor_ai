@@ -178,7 +178,7 @@ FORMAS = {
 SUMAS = {
     1: [(1, 1), (1, 2), (2, 1)],
     2: [(2, 1), (1, 2), (2, 2), (3, 1)],
-    3: [(2, 2), (3, 1), (1, 3), (3, 2)],
+    3: [(2, 2), (3, 1), (1, 3), (3, 2), (4, 1), (2, 3)],
 }
 
 
@@ -348,6 +348,36 @@ def sonido_inicial(act: dict, nivel: int, semilla: str, evitar: str | None = Non
             "instruccion": f"{palabra.capitalize()}. ¿Con qué letra empieza?"}
 
 
+# Leer por sílabas: MA + PA = MAPA. Ordenar letras sueltas (REX) no enseña a
+# leer; juntar dos sílabas sí. Todas son bisílabas de dos letras (CV-CV).
+SILABAS = {
+    1: ["MAPA", "PATO", "GATO", "SOPA"],
+    2: ["CASA", "LOBO", "MOTO", "NIDO"],
+    3: ["PELO", "LUNA", "MANO", "NIDO"],
+}
+
+
+def leer_silabas(act: dict, nivel: int, semilla: str, evitar: str | None = None) -> dict:
+    """Otra palabra bisílaba para juntar, distinta de la del paso anterior."""
+    grupo = SILABAS.get(max(1, min(3, int(nivel))), SILABAS[2])
+    try:
+        paso = int(str(semilla).rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        paso = 0
+    sesion = str(semilla).rsplit(":", 1)[0]
+    base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
+    i = (base + paso) % len(grupo)
+    if evitar:
+        for k in range(len(grupo)):
+            if grupo[(i + k) % len(grupo)] != evitar:
+                i = (i + k) % len(grupo)
+                break
+    palabra = grupo[i]
+    s = [palabra[:2], palabra[2:]]
+    return {"palabra": palabra, "silabas": s,
+            "instruccion": f"{s[0]}... {s[1]}... ¿Qué palabra sale?"}
+
+
 def variar(act: dict, nivel: int, semilla: str, evitar=None) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
@@ -365,6 +395,9 @@ def variar(act: dict, nivel: int, semilla: str, evitar=None) -> dict | None:
 
     if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "sonido":
         return sonido_inicial(act, nivel, semilla, evitar)
+
+    if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "silabas":
+        return leer_silabas(act, nivel, semilla, evitar)
 
     if act["mecanica"] == "arrastrar-a-la-caja":
         if act["parametros"].get("patron"):

@@ -29,7 +29,7 @@ MECANICAS = {"contar-y-elegir", "contar-y-tocar", "arrastrar-a-la-caja",
 # Modos de `elegir`: cada uno exige sus campos (sumandos, letra, palabra). Sin
 # esta comprobación, una suma sin sumandos pasa el validador y revienta delante
 # del niño.
-MODOS = {"suma", "descomponer", "letra", "sonido", "palabra", "cifra"}
+MODOS = {"suma", "descomponer", "letra", "sonido", "palabra", "cifra", "silabas"}
 ESTADOS = {"propuesto", "aprobado", "retirado"}
 PALABRAS_MAX = 8
 # En la ayuda no se corrige con negaciones: se muestra. En los refuerzos se

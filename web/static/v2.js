@@ -293,7 +293,7 @@
       cont.appendChild(o);
     }
     $('#zona').appendChild(cont);
-    botonesNum(opcionesAlrededor(total, 3), total);
+    botonesNum(opcionesAlrededor(total, 3), total, () => `Son ${PAL[total] || total}.`);
   }
 
   function buildElegir(act, esc, par) {
@@ -369,7 +369,9 @@
         fila.appendChild(linea);
       }
       zona.appendChild(fila);
-      botonesNum(opcionesAlrededor(faltan, 3), faltan);
+      const nom = n => PAL[n] || String(n);
+      botonesNum(opcionesAlrededor(faltan, 3), faltan,
+        () => (visibles ? `${nom(visibles)} y ${nom(faltan)} son ${nom(nido)}.` : `Faltan ${nom(faltan)}.`));
       caja.addEventListener('click', e => {
         if (e.target.closest('button[data-ok="1"]')) {
           hojas.forEach((h, k) => setTimeout(() => { h.parentElement.classList.add('abierto'); }, k * 160));
@@ -421,6 +423,59 @@
         b.addEventListener('click', () => resolver(b, v === letra));
         caja.appendChild(b);
       });
+      return;
+    }
+
+    if (modo === 'silabas') {
+      // Leer juntando: MA + PA = MAPA. Se toca cada sílaba (suena «ma», «pa»)
+      // y al final la palabra entera aparece y se dice.
+      const sil = (esc.silabas || par.silabas || []).map(s => String(s).toUpperCase());
+      const palabra = String(esc.palabra || sil.join('')).toUpperCase();
+      // Se ve como una cuenta: GA + TO = ?. Al completarla, el «?» se llena
+      // con la palabra (GATO) y se dice.
+      const huecos = el('div', 'huecos silabas');
+      sil.forEach((s, k) => {
+        if (k > 0) huecos.appendChild(el('span', 'signo', '+'));
+        const h = el('span', 'hueco-letra hueco-silaba');
+        h.appendChild(el('b', 'letra-guia', s));
+        huecos.appendChild(h);
+      });
+      huecos.appendChild(el('span', 'signo', '='));
+      const res = el('span', 'silaba-res', '?');
+      huecos.appendChild(res);
+      zona.appendChild(huecos);
+      let puestas = 0;
+      const botones = [];
+      const marcarHueco = () => [...huecos.querySelectorAll('.hueco-silaba')].forEach((h, i) => h.classList.toggle('ahora', i === puestas));
+      // La sílaba que toca va marcada con data-ok: así la pista (`senalar`) y
+      // el QA saben cuál es la siguiente.
+      const marcar = () => {
+        botones.forEach(o => delete o.dataset.ok);
+        if (puestas >= sil.length) return;
+        const o = botones.find(x => !x.dataset.usada && x.textContent === sil[puestas]);
+        if (o) o.dataset.ok = '1';
+      };
+      barajar(sil.slice()).forEach(s => {
+        const b = el('button', 'letra-op silaba-op', s);
+        b.addEventListener('click', () => {
+          if (S.terminado || b.dataset.usada) return;
+          if (s === sil[puestas]) {
+            b.dataset.usada = '1'; b.style.visibility = 'hidden';
+            const h = huecos.querySelectorAll('.hueco-silaba')[puestas];
+            h.innerHTML = ''; h.appendChild(el('b', 'puesta', s));
+            puestas += 1; marcarHueco(); marcar();
+            decir(s.toLowerCase());
+            if (puestas === sil.length) {
+              S.terminado = true;
+              res.textContent = palabra; res.classList.add('lleno');
+              exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
+            }
+          } else { fallo(b); }
+        });
+        botones.push(b);
+        caja.appendChild(b);
+      });
+      marcar(); marcarHueco();
       return;
     }
 
@@ -532,7 +587,15 @@
         if (tab.querySelectorAll('.ficha').length > 0) return;
         const a = p1.querySelectorAll('.dentro img').length;
         const b = p2.querySelectorAll('.dentro img').length;
-        if (a === b) { S.terminado = true; exito(p1); return; }
+        if (a === b) {
+          S.terminado = true;
+          // La explicación a la vista: un número en cada plato y un «=» entre
+          // ellos; la voz dice «cuatro galletas: dos y dos».
+          [p1, p2].forEach(p => p.appendChild(el('span', 'cuenta-plato', String(a))));
+          p1.after(el('span', 'signo igual-platos', '='));
+          exito(p1, `${PAL[total] || total} galletas: ${PAL[a] || a} y ${PAL[a] || a}.`);
+          return;
+        }
         decir('Hay más en un plato. Pasa una al otro.');
         const lleno = a > b ? p1 : p2;
         const im = lleno.querySelector('.dentro img');

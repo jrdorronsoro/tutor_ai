@@ -480,3 +480,25 @@ body.v2{background:radial-gradient(120% 80% at 50% -6%,#1b2c62 0%,#0d1838 44%,#0
   background:linear-gradient(90deg,transparent,rgba(63,224,197,.40),transparent)}
 .pip{background:rgba(185,199,232,.34)}
 .pip.hecho{background:rgba(63,224,197,.82)}
+
+/* 15 · leer juntando sílabas (MA + PA = MAPA) y explicaciones al final */
+.huecos.silabas{gap:8px}
+.hueco-silaba{width:auto;min-width:70px;padding:0 9px}
+.hueco-silaba .letra-guia,.hueco-silaba .puesta{font-size:34px}
+.hueco-silaba .letra-guia{color:rgba(243,248,255,.86);-webkit-text-stroke:0}
+.huecos.silabas .signo{font-size:26px}
+.silaba-res{display:grid;place-items:center;min-width:92px;height:clamp(56px,15vw,72px);padding:0 10px;
+  border-radius:18px;border:2px dashed rgba(255,207,92,.85);background:rgba(12,24,58,.85);
+  color:var(--ambar);font-size:clamp(22px,6.6vw,30px);font-weight:900}
+.silaba-res.lleno{border-style:solid;border-color:rgba(183,245,107,.85);color:#06261f;
+  background:radial-gradient(circle at 35% 28%,#c7ff9c,#5fd07a 60%,#1f8a57);animation:palabraEntra .45s cubic-bezier(.2,.9,.25,1.4)}
+.silaba-op{width:auto;min-width:88px;padding:0 14px;font-size:36px}
+.palabra-grande{margin-top:2px;font-size:clamp(42px,12vw,60px);font-weight:900;letter-spacing:.06em;
+  color:var(--lima);text-shadow:0 0 22px rgba(183,245,107,.55);
+  animation:palabraEntra .5s cubic-bezier(.2,.9,.25,1.4)}
+@keyframes palabraEntra{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.platos{display:flex;align-items:flex-start;justify-content:center;gap:6px}
+.cuenta-plato{display:grid;place-items:center;margin:6px auto 0;width:32px;height:32px;border-radius:50%;
+  background:rgba(6,13,33,.78);border:1px solid rgba(63,224,197,.45);font-weight:900;font-size:19px;color:var(--tinta)}
+.igual-platos{align-self:center;margin-top:44px;font-size:36px;font-weight:900;color:var(--ambar);
+  text-shadow:0 0 14px rgba(255,207,92,.6)}

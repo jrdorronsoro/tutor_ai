@@ -602,7 +602,7 @@ def aplicar_variedad(act: dict, escalon: dict, cambios: dict) -> tuple[dict, dic
     escalon = dict(escalon)
     if cambios.get("imagenes"):
         escalon["imagenes"] = cambios["imagenes"]
-    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos", "palabra"):
+    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos", "palabra", "silabas"):
         if clave in cambios:
             escalon[clave] = cambios[clave]
     return act, escalon
@@ -615,17 +615,22 @@ def _par_anterior(plan: list, sesion_id, indice: int, act: dict):
     no varía (juega lo del YAML), así que su valor sale del escalón.
     """
     modo = (act.get("parametros") or {}).get("modo")
-    if act.get("mecanica") != "elegir" or modo not in ("suma", "palabra", "sonido"):
+    if act.get("mecanica") != "elegir" or modo not in ("suma", "palabra", "sonido", "silabas"):
         return None
     prev = plan[indice - 1]
     if prev.get("id") != act.get("id"):
         return None
     n_prev = prev.get("_nivel", 1)
-    if modo in ("palabra", "sonido"):
+    if modo in ("palabra", "sonido", "silabas"):
         if indice - 1 == 0:
             esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
             return esc.get("palabra") or (prev.get("parametros") or {}).get("palabra")
-        fn = generador.ordenar_palabra if modo == "palabra" else generador.sonido_inicial
+        if modo == "palabra":
+            fn = generador.ordenar_palabra
+        elif modo == "sonido":
+            fn = generador.sonido_inicial
+        else:
+            fn = generador.leer_silabas
         return fn(prev, n_prev, f"{sesion_id}:{indice - 1}").get("palabra")
     if indice - 1 == 0:
         esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]

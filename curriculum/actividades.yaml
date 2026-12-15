@@ -251,11 +251,13 @@ actividades:
     mision: mision-de3-galletas
 
   # --------------------------------------------------------------- DE-5 · arrastrar
+  # Retirada: clasificar huevos por forma (redondos, con puntas, cuadrados) no
+  # aporta a los cuatro años: ya la saben. Su hueco lo ocupa repartir igual.
   - id: act-de5-dino-nido
     habilidad: DE-5
     tema: dinosaurios
     mecanica: arrastrar-a-la-caja
-    estado: propuesto
+    estado: retirado
     objetivo: arrastrar a la caja solo los huevos con forma de círculo
     voz:
       instruccion: Mete en la caja los huevos redondos.
@@ -491,11 +493,13 @@ actividades:
     mision: mision-cr8-trazo
 
   # ------------------------------------- CR-3 · su nombre, letra a letra
+  # Retirada: ordenar letras sueltas (REX) no enseña a leer. La sustituye
+  # act-cr3-leer-silabas: MA + PA = MAPA.
   - id: act-cr3-ordenar-palabra
     habilidad: CR-3
     tema: dinosaurios
     mecanica: elegir
-    estado: propuesto
+    estado: retirado
     objetivo: tocar las letras en orden para formar una palabra conocida
     voz:
       instruccion: Toca las letras en orden.
@@ -519,3 +523,86 @@ actividades:
       - tipo: repite-letra
         respuesta: ir tapando las letras ya colocadas
     mision: mision-cr8-trazo
+
+  # ------------------------------------------- CR-3 · leer juntando sílabas
+  - id: act-cr3-leer-silabas
+    habilidad: CR-3
+    tema: casa
+    mecanica: elegir
+    estado: propuesto
+    objetivo: juntar dos sílabas para leer una palabra bisílaba y decirla al final
+    voz:
+      instruccion: MA... PA... ¿Qué palabra sale?
+      ejemplo: MA, PA... MAPA.
+      refuerzo:
+        - ¡MAPA! Lo has leído tú. Muy bien.
+        - Sílabas juntas, palabra leída. ¡Genial!
+      ayuda: Lee primero la de arriba y luego la de abajo.
+      cierre: Leer es juntar trozos. ¡Buen trabajo!
+    parametros:
+      modo: silabas
+      silabas: [MA, PA]
+      palabra: MAPA
+    escalones:
+      - {nivel: 1, palabra: MAPA, silabas: [MA, PA]}
+      - {nivel: 2, palabra: CASA, silabas: [CA, SA]}
+      - {nivel: 3, palabra: LUNA, silabas: [LU, NA]}
+    errores:
+      - tipo: lee-letra-a-letra
+        respuesta: decir la sílaba entera (ma) y juntar las dos de golpe
+    mision: mision-cr8-trazo
+
+  # ------------------------------------------- DE-12 · suma con dibujos (dino)
+  - id: act-de12-suma-huevos
+    habilidad: DE-12
+    tema: dinosaurios
+    mecanica: elegir
+    estado: propuesto
+    objetivo: juntar dos grupos de huevos y decir el total; el hueco se llena con la respuesta
+    voz:
+      instruccion: ¿Cuántos huevos hay entre los dos grupos?
+      ejemplo: Estos tres y este uno.
+      refuerzo:
+        - ¡Ese es el total! Muy bien.
+        - Has juntado los grupos. ¡Genial!
+      ayuda: Cuenta primero un grupo y sigue con el otro.
+      cierre: Sumar es juntar. ¡A jugar!
+    parametros:
+      modo: suma
+      imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1]
+    escalones:
+      - {nivel: 1, a: 1, b: 1}
+      - {nivel: 2, a: 2, b: 1}
+      - {nivel: 3, a: 3, b: 2}
+    errores:
+      - tipo: cuenta-un-grupo
+        respuesta: contar en voz alta el primero, luego el segundo y después todos
+    mision: mision-de12-suma
+
+  # ------------------------------------------- DE-3 · otra merienda (repartir)
+  - id: act-de3-merienda-platos
+    habilidad: DE-3
+    tema: casa
+    mecanica: arrastrar-a-la-caja
+    estado: propuesto
+    objetivo: repartir las galletas entre dos platos hasta que quede lo mismo en cada uno
+    voz:
+      instruccion: "Reparte las galletas: lo mismo en cada plato."
+      ejemplo: Una aquí, otra aquí.
+      refuerzo:
+        - "Iguales: lo mismo en los dos. ¡Bien repartido!"
+        - Reparto justo. ¡Genial!
+      ayuda: Pon una en cada plato, por turnos.
+      cierre: ¡A merendar! Buen trabajo.
+    parametros:
+      imagenes: [galleta-5, galleta-6, galleta-7, galleta-8, galleta-9, galleta-10, plato-azul, plato-rojo]
+      total: 4
+      criterio: las mismas galletas en los dos platos
+    escalones:
+      - {nivel: 1, total: 2, pregunta: reparto-igual}
+      - {nivel: 2, total: 4, pregunta: reparto-igual}
+      - {nivel: 3, total: 6, pregunta: reparto-igual}
+    errores:
+      - tipo: amontona-todas
+        respuesta: dar una galleta a cada plato alternando, en voz alta
+    mision: mision-de3-galletas
