@@ -526,7 +526,7 @@ actividades:
 
   # ------------------------------------------- CR-3 · leer juntando sílabas
   - id: act-cr3-leer-silabas
-    habilidad: CR-3
+    habilidad: CR-2
     tema: casa
     mecanica: elegir
     estado: propuesto
@@ -537,7 +537,7 @@ actividades:
       refuerzo:
         - ¡MAPA! Lo has leído tú. Muy bien.
         - Sílabas juntas, palabra leída. ¡Genial!
-      ayuda: Lee primero la de arriba y luego la de abajo.
+      ayuda: Toca la sílaba que has oído primero.
       cierre: Leer es juntar trozos. ¡Buen trabajo!
     parametros:
       modo: silabas
@@ -550,7 +550,7 @@ actividades:
     errores:
       - tipo: lee-letra-a-letra
         respuesta: decir la sílaba entera (ma) y juntar las dos de golpe
-    mision: mision-cr8-trazo
+    mision: mision-cr7-letras
 
   # ------------------------------------------- DE-12 · suma con dibujos (dino)
   - id: act-de12-suma-huevos

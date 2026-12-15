@@ -124,6 +124,28 @@
     luz.classList.add('on'); setTimeout(() => luz.classList.remove('on'), 260);
   }
   function aro(elx) { const a = el('span', 'aro'); elx.appendChild(a); setTimeout(() => a.remove(), 650); }
+  // Número flotante encima de un objeto (los <img> no pueden tener hijos: el
+  // globo va en <body>, en coordenadas de pantalla, y se borra al cambiar de escena).
+  function badgeSobre(elx, n) {
+    const r = elx.getBoundingClientRect();
+    const b = el('span', 'num-badge', String(n));
+    b.style.left = (r.right - 11) + 'px';
+    b.style.top = (r.top - 8) + 'px';
+    document.body.appendChild(b);
+    return b;
+  }
+  // Cuenta en voz alta y con números: 1, 2, 3… esperando a que suene cada uno.
+  async function numerar(elementos, desde) {
+    let n = desde || 1;
+    for (const o of elementos) {
+      badgeSobre(o, n);
+      try { o.classList.add('contada'); } catch (e) { /* no */ }
+      await decir(PAL[n] || String(n));
+      await new Promise(r => setTimeout(r, 90));
+      n += 1;
+    }
+    return n - 1;
+  }
 
   // ----------------------------------------------------------- arrastre ---
   // Arrastrar de verdad: una copia flotante sigue al dedo, el destino se
@@ -230,17 +252,19 @@
     setTimeout(() => s.remove(), 800);
   }
 
-  async function exito(elx, frase) {
+  async function exito(elx, frase, explicar) {
     if (elx) aro(elx);
     reaccion('salta');
     vuelaEstrella(elx);
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
+    if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } await new Promise(r => setTimeout(r, 60)); }
     // El avance NO espera a la voz. Antes, `await decir(...)` iba delante del
     // intento: si el audio tardaba o se colgaba (red mala, TTS lento) la
     // pantalla no cambiaba nunca. Ahora se manda el intento y la felicitación
     // suena mientras ya se está pidiendo la escena siguiente.
-    decir(frase ? `${frase} ${refuerzo()}` : refuerzo());
+    const une = (a, b) => (a ? String(a).replace(/[.!?…\s]+$/, '') + '. ' + b : b);
+    decir(frase ? une(frase, refuerzo()) : refuerzo());
     await new Promise(r => setTimeout(r, 380));
     await enviar(true, S.fallos > 0);
   }
@@ -249,9 +273,15 @@
     if (!ok) { fallo(elx); return; }
     S.terminado = true;
     elx.classList.add('bien');
-    let frase = null;
-    if (alAcertar) { try { frase = alAcertar(); } catch (e) { /* sigue */ } }
-    exito(elx, frase);
+    let frase = null, explicar = null;
+    if (alAcertar) {
+      try {
+        const r = alAcertar();
+        if (r && typeof r === 'object') { frase = r.frase; explicar = r.explicar; }
+        else frase = r;
+      } catch (e) { /* sigue */ }
+    }
+    exito(elx, frase, explicar);
   }
 
   // ---------------------------------------------------------- construir ---
@@ -293,7 +323,10 @@
       cont.appendChild(o);
     }
     $('#zona').appendChild(cont);
-    botonesNum(opcionesAlrededor(total, 3), total, () => `Son ${PAL[total] || total}.`);
+    botonesNum(opcionesAlrededor(total, 3), total, () => ({
+      explicar: () => numerar(cont.querySelectorAll('.obj'), 1),
+      frase: total === 1 ? 'Es uno.' : `Son ${PAL[total] || total}.`,
+    }));
   }
 
   function buildElegir(act, esc, par) {
@@ -312,10 +345,15 @@
       zona.appendChild(cuenta);
       cuenta.querySelectorAll('img').forEach(i => i.classList.add('obj'));
       // Al acertar se lee la cuenta en voz alta y el hueco se llena.
-      botonesNum(opcionesAlrededor(a + b, 3), a + b, () => {
-        res.textContent = String(a + b); res.classList.add('lleno');
-        return `${PAL[a]} más ${PAL[b]} son ${PAL[a + b]}`;
-      });
+      botonesNum(opcionesAlrededor(a + b, 3), a + b, () => ({
+        // Primero se cuentan todos seguidos (con el número encima de cada
+        // balón: 1, 2… 3) y después se dice la cuenta: dos más uno son tres.
+        explicar: async () => {
+          await numerar([...g1.children, ...g2.children], 1);
+          res.textContent = String(a + b); res.classList.add('lleno');
+        },
+        frase: `${PAL[a] || a} más ${PAL[b] || b} son ${PAL[a + b] || (a + b)}.`,
+      }));
       return;
     }
 
@@ -333,7 +371,10 @@
         b.style.setProperty('--cols', n <= 4 ? 2 : (n <= 6 ? 3 : (n <= 8 ? 4 : 5)));
         for (let k = 0; k < n; k++) b.appendChild(img(lista[k % Math.max(1, lista.length)]));
         b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(n)); });
-        b.addEventListener('click', () => resolver(b, n === cifra, () => { grande.classList.add('acertada'); }));
+        b.addEventListener('click', () => resolver(b, n === cifra, () => ({
+          explicar: () => numerar(b.querySelectorAll('img'), 1),
+          frase: `${PAL[cifra] || cifra}. Ese grupo tiene ${PAL[cifra] || cifra}.`,
+        })));
         caja.appendChild(b);
       });
       caja.style.flexDirection = 'column'; caja.style.alignItems = 'center';
@@ -370,8 +411,14 @@
       }
       zona.appendChild(fila);
       const nom = n => PAL[n] || String(n);
-      botonesNum(opcionesAlrededor(faltan, 3), faltan,
-        () => (visibles ? `${nom(visibles)} y ${nom(faltan)} son ${nom(nido)}.` : `Faltan ${nom(faltan)}.`));
+      botonesNum(opcionesAlrededor(faltan, 3), faltan, () => ({
+        explicar: async () => {
+          hojas.forEach((h, k) => setTimeout(() => h.parentElement.classList.add('abierto'), k * 120));
+          await new Promise(r => setTimeout(r, hojas.length * 120 + 200));
+          await numerar([...fila.querySelectorAll('.sitio')], 1);
+        },
+        frase: visibles ? `${nom(visibles)} y ${nom(faltan)} son ${nom(nido)}.` : `Faltan ${nom(faltan)}.`,
+      }));
       caja.addEventListener('click', e => {
         if (e.target.closest('button[data-ok="1"]')) {
           hojas.forEach((h, k) => setTimeout(() => { h.parentElement.classList.add('abierto'); }, k * 160));
@@ -427,17 +474,18 @@
     }
 
     if (modo === 'silabas') {
-      // Leer juntando: MA + PA = MAPA. Se toca cada sílaba (suena «ma», «pa»)
-      // y al final la palabra entera aparece y se dice.
-      const sil = (esc.silabas || par.silabas || []).map(s => String(s).toUpperCase());
+      // Leer juntando: GA + TO = GATO. Los huecos van en «?»: las sílabas se
+      // leen en los botones (o se recuerdan del audio), no vienen copiadas.
+      const crudoS = esc.silabas || par.silabas || [];
+      const sil = (Array.isArray(crudoS) ? crudoS : String(crudoS || '').split(','))
+        .map(s => String(s).trim().toUpperCase()).filter(Boolean);
+      if (!sil.length) { setTimeout(() => { S.terminado = true; exito(null); }, 800); return; }
       const palabra = String(esc.palabra || sil.join('')).toUpperCase();
-      // Se ve como una cuenta: GA + TO = ?. Al completarla, el «?» se llena
-      // con la palabra (GATO) y se dice.
       const huecos = el('div', 'huecos silabas');
       sil.forEach((s, k) => {
         if (k > 0) huecos.appendChild(el('span', 'signo', '+'));
         const h = el('span', 'hueco-letra hueco-silaba');
-        h.appendChild(el('b', 'letra-guia', s));
+        h.appendChild(el('b', 'letra-guia', '?'));
         huecos.appendChild(h);
       });
       huecos.appendChild(el('span', 'signo', '='));
@@ -446,6 +494,14 @@
       zona.appendChild(huecos);
       let puestas = 0;
       const botones = [];
+      // Distractores: nivel 1 solo las dos sílabas; desde el 2, una más que no toca.
+      const nivelS = Number(esc.nivel || 1);
+      const pozo = ['MA', 'PA', 'TA', 'LA', 'SA', 'CA', 'LO', 'MO', 'TO', 'GA', 'NI', 'DO', 'PE', 'LU', 'NA'];
+      const opciones = sil.slice();
+      for (const cand of barajar(pozo)) {
+        if (opciones.length >= sil.length + (nivelS >= 2 ? 1 : 0)) break;
+        if (opciones.indexOf(cand) < 0) opciones.push(cand);
+      }
       const marcarHueco = () => [...huecos.querySelectorAll('.hueco-silaba')].forEach((h, i) => h.classList.toggle('ahora', i === puestas));
       // La sílaba que toca va marcada con data-ok: así la pista (`senalar`) y
       // el QA saben cuál es la siguiente.
@@ -455,7 +511,7 @@
         const o = botones.find(x => !x.dataset.usada && x.textContent === sil[puestas]);
         if (o) o.dataset.ok = '1';
       };
-      barajar(sil.slice()).forEach(s => {
+      barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
         b.addEventListener('click', () => {
           if (S.terminado || b.dataset.usada) return;
@@ -464,12 +520,13 @@
             const h = huecos.querySelectorAll('.hueco-silaba')[puestas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', s));
             puestas += 1; marcarHueco(); marcar();
-            decir(s.toLowerCase());
             if (puestas === sil.length) {
               S.terminado = true;
               res.textContent = palabra; res.classList.add('lleno');
               exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
+              return;
             }
+            decir(s.toLowerCase());
           } else { fallo(b); }
         });
         botones.push(b);
@@ -518,8 +575,8 @@
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
             colocadas += 1;
             marcarHueco();
-            decir(l.toLowerCase());
             if (colocadas === letras.length) { S.terminado = true; exito(huecos); return; }
+            decir(l.toLowerCase());
             delete b.dataset.ok;
             // siguiente letra: primer botón libre con esa letra
             let marcado = false;
@@ -584,6 +641,7 @@
       }
       fichas.forEach(repartir);
       function comprobar() {
+        if (S.terminado) return;
         if (tab.querySelectorAll('.ficha').length > 0) return;
         const a = p1.querySelectorAll('.dentro img').length;
         const b = p2.querySelectorAll('.dentro img').length;
@@ -593,7 +651,12 @@
           // ellos; la voz dice «cuatro galletas: dos y dos».
           [p1, p2].forEach(p => p.appendChild(el('span', 'cuenta-plato', String(a))));
           p1.after(el('span', 'signo igual-platos', '='));
-          exito(p1, `${PAL[total] || total} galletas: ${PAL[a] || a} y ${PAL[a] || a}.`);
+          const imgsR = esc.imagenes || par.imagenes || [];
+          const cosa = imgsR.some(x => String(x).indexOf('tenedor') >= 0) ? 'tenedores'
+            : (imgsR.some(x => String(x).indexOf('balon') >= 0) ? 'balones' : 'galletas');
+          exito(p1, `${PAL[total] || total} ${cosa}: ${PAL[a] || a} y ${PAL[a] || a}.`,
+            async () => { await numerar(p1.querySelectorAll('.dentro img'), 1);
+                          await numerar(p2.querySelectorAll('.dentro img'), 1); });
           return;
         }
         decir('Hay más en un plato. Pasa una al otro.');
@@ -693,6 +756,7 @@
     escEl.dataset.modo = act.modo || '';
     escEl.dataset.instruccion = (act.voz || {}).instruccion || '';
     $('#bocadillo-txt').textContent = (act.voz || {}).instruccion || '';
+    document.querySelectorAll('.num-badge').forEach(x => x.remove());
     $('#zona').innerHTML = ''; $('#opciones').innerHTML = '';
     $('#opciones').style.cssText = '';
     build(act, esc, par);

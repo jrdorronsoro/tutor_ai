@@ -375,7 +375,9 @@ def leer_silabas(act: dict, nivel: int, semilla: str, evitar: str | None = None)
     palabra = grupo[i]
     s = [palabra[:2], palabra[2:]]
     return {"palabra": palabra, "silabas": s,
-            "instruccion": f"{s[0]}... {s[1]}... ¿Qué palabra sale?"}
+            "instruccion": f"{s[0]}... {s[1]}... ¿Qué palabra sale?",
+            "refuerzo": [f"¡{palabra}! Lo has leído tú. Muy bien.",
+                         "Sílabas juntas, palabra leída. ¡Genial!"]}
 
 
 def variar(act: dict, nivel: int, semilla: str, evitar=None) -> dict | None:

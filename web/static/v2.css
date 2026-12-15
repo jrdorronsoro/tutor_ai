@@ -502,3 +502,12 @@ body.v2{background:radial-gradient(120% 80% at 50% -6%,#1b2c62 0%,#0d1838 44%,#0
   background:rgba(6,13,33,.78);border:1px solid rgba(63,224,197,.45);font-weight:900;font-size:19px;color:var(--tinta)}
 .igual-platos{align-self:center;margin-top:44px;font-size:36px;font-weight:900;color:var(--ambar);
   text-shadow:0 0 14px rgba(255,207,92,.6)}
+
+/* 16 · explicación con números encima de los objetos (cuenta animada) */
+.num-badge{position:fixed;z-index:60;min-width:22px;height:22px;padding:0 5px;border-radius:11px;
+  display:grid;place-items:center;font-size:13px;font-weight:900;line-height:1;color:#06261f;pointer-events:none;
+  background:radial-gradient(circle at 35% 28%,#fff3c4,#ffcf5c 60%,#e8a025);
+  border:1px solid rgba(255,239,190,.9);box-shadow:0 2px 6px rgba(0,0,0,.5);
+  animation:badgePop .22s cubic-bezier(.2,.9,.25,1.5)}
+@keyframes badgePop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.contada{filter:drop-shadow(0 0 10px rgba(255,207,92,.75))}

@@ -370,7 +370,9 @@ def _inicio_penultima_sesion() -> float:
 # Sube cuando cambia la forma del plan (orden de escalones, número de pasos).
 # Las sesiones guardan su plan en la base: sin esto, un plan viejo se arrastra
 # para siempre y el niño ve la misma pantalla tres veces.
-PLAN_VERSION = 3
+PLAN_VERSION = 5
+# Destrezas de leer (sílabas y letras): cada sesión lleva tres pasos de estas.
+LECTURA = {"CR-2", "CR-7"}
 
 
 def _escalones(disponibles: list[dict], base: int) -> list[int]:
@@ -462,8 +464,15 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     # Doce pasos, como el arco de Synthesis: dos de calentamiento, seis que suben
     # de nivel, mantenimiento a mitad, y dos finales con el reto. El arco visible
     # crece y la sesión llega a los doce minutos sin estirar un paso seis veces.
-    bloques = ["refuerzo", "refuerzo"] + ["refuerzo"] * 5 + ["mantenimiento", "refuerzo",
-              "exploracion", "refuerzo", "refuerzo"]
+    # Tres pasos fijos de lectura (sílabas/letras) aunque el foco sea la suma:
+    # sin esto un plan entero podía salir de sumas y ni una pantalla de leer.
+    bloques = ["refuerzo", "refuerzo", "lectura", "refuerzo", "refuerzo", "lectura",
+               "mantenimiento", "refuerzo", "exploracion", "lectura", "refuerzo", "refuerzo"]
+    if not any(a["habilidad"] in LECTURA for a in acts):
+        bloques = [b if b != "lectura" else "refuerzo" for b in bloques]
+        hay_lectura = False
+    else:
+        hay_lectura = True
     # El nivel de cada paso de refuerzo: empieza por debajo de su banda, sube y
     # termina por encima. Lo que el niño ve es una escalera, no seis pantallas
     # iguales.
@@ -472,13 +481,14 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     # Con doce bloques el mantenimiento va en el octavo y la exploración en el
     # décimo: si no hay candidata, ese hueco vuelve al refuerzo.
     if mantenimiento is None:
-        bloques[7] = "refuerzo"
+        bloques[6] = "refuerzo"
     if exploracion is None:
-        bloques[9] = "refuerzo"
+        bloques[8] = "refuerzo"
 
     pasos: list[dict] = []
     anterior = None
     i_escalon = 0
+    usos: dict[str, int] = {}
     for i, bloque in enumerate(bloques):
         if bloque == "mantenimiento":
             act = rnd.choice(por_habilidad[mantenimiento])
@@ -487,24 +497,43 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             act = exploracion
             nivel = max(1, base - 1) if exploracion["habilidad"] == foco else _nivel_para(
                 dom.get(exploracion["habilidad"], {}).get("p", 0.6))
+        elif bloque == "lectura":
+            lec = [a for a in acts if a["habilidad"] in LECTURA and a["id"] != anterior]
+            if lec:
+                act = rnd.choice(lec)
+                nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.4))
+            else:
+                act = rnd.choice([a for a in por_habilidad[foco] if a["id"] != anterior] or por_habilidad[foco])
+                nivel = max(1, base - 1)
         else:
             nivel = rampa[i] if rampa[i] else escalones[i_escalon % len(escalones)]
             i_escalon += 1
             candidatas_paso = [a for a in por_habilidad[foco] if a["id"] != anterior]
-            if candidatas_paso:
-                act = rnd.choice(candidatas_paso)
-            elif i % 2 == 1:
-                # El foco tiene una sola actividad en el banco: jugados los diez
-                # pasos de refuerzo, sería la misma pantalla diez veces. Los
-                # impares se los quita otra destreza (la más floja de las demás).
+            # Cada tercer paso de refuerzo lo pone otra destreza: si no, con el
+            # foco en suma (o en reparto) la sesión entera es la misma familia
+            # de pantalla doce veces. Y si el foco solo tiene una actividad,
+            # los impares también salen a otra destreza.
+            otra = None
+            if i % 3 == 2 or not candidatas_paso:
                 otras = [a for a in acts if a["habilidad"] != foco and a["id"] != anterior]
                 otras.sort(key=lambda a: puntua(a["habilidad"]))
-                act = rnd.choice(otras[:3] or por_habilidad[foco])
-                if act["habilidad"] != foco:
-                    nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
+                if otras and (i % 3 == 2 or i % 2 == 1):
+                    otra = rnd.choice(otras[:3])
+            if otra is not None:
+                act = otra
+                nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
+            elif candidatas_paso:
+                act = rnd.choice(candidatas_paso)
             else:
                 act = por_habilidad[foco][0]
 
+        if act["habilidad"] == "DE-12" and usos.get("DE-12", 0) >= 4:
+            otras = [a for a in acts if a["habilidad"] != "DE-12" and a["id"] != anterior]
+            if otras:
+                otras.sort(key=lambda a: puntua(a["habilidad"]))
+                act = rnd.choice(otras[:4])
+                nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
+        usos[act["habilidad"]] = usos.get(act["habilidad"], 0) + 1
         anterior = act["id"]
         paso = dict(act)
         paso["_nivel"] = nivel
