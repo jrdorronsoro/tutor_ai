@@ -235,8 +235,9 @@
       } catch (e) { /* se reintenta una vez */ }
     }
     if (res && res.fin) { cerrar(res.motivo || 'fin'); return; }
-    // Aunque el POST no entre, el paso siguiente se pide igual: el índice va
-    // en la URL y no depende de que el intento haya llegado al servidor.
+    // El servidor devuelve la escena siguiente en la misma respuesta (un viaje
+    // de red por paso). Si no viene —reintento fallido—, se pide aparte.
+    if (res && res.escena && aplicar(S.i + 1, res.escena)) return;
     await cargar(S.i + 1);
   }
   function vuelaEstrella(origen) {
@@ -773,16 +774,21 @@
     escEl.classList.remove('dentro', 'sale');
     void escEl.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
-    // Latido de fase: el servidor apunta que esta pantalla se ha pintado. Con
-    // esto y /api/intento, /api/salud dice qué paso se quedó colgado.
-    pedir('/api/vista', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ indice: d.indice }),
-    }, 4000).catch(() => {});
     // La consigna espera a la felicitación anterior (con tope) para no pisarla.
     const ins = (act.voz || {}).instruccion || '';
     Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
       .then(() => { if (S.i === d.indice && !S.cerrado && !S.terminado) decir(ins); });
+  }
+
+  function aplicar(i, datos) {
+    // Pinta una escena ya recibida (de /api/escena o de la respuesta de /api/intento).
+    if (!datos || typeof datos !== 'object') return false;
+    if (datos.fin) { cerrar(datos.motivo || 'fin'); return true; }
+    if (!datos.actividad) return false;
+    S.i = i; S.data = datos;
+    if (!S.data.versionImg) S.data.versionImg = '';
+    montar();   // fuera del try: un fallo de pintado no es «sin conexión»
+    return true;
   }
 
   async function cargar(i) {
@@ -798,12 +804,8 @@
         if (!r.ok || !cuerpo) throw new Error('escena inválida');
         datos = cuerpo;
       } catch (e) { await new Promise(r2 => setTimeout(r2, 500 * (n + 1))); continue; }
-      if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
-      if (!datos.actividad) { await new Promise(r2 => setTimeout(r2, 400)); continue; }
-      S.i = i; S.data = datos;
-      if (!S.data.versionImg) S.data.versionImg = '';
-      montar();   // fuera del try: un fallo de pintado no es «sin conexión»
-      return;
+      if (aplicar(i, datos)) return;
+      await new Promise(r2 => setTimeout(r2, 400));
     }
     // Cuatro intentos sin red: se dice y se deja reintentar tocando la escena.
     const b = $('#bocadillo-txt');

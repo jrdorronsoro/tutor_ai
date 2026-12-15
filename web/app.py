@@ -77,6 +77,19 @@ VERSION = _version_estaticos()
 
 app = FastAPI(title="Tutor")
 app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
+# Compresión para HTML/JSON y cache larga de estáticos que llevan ?v= (huella
+# de versión: si el archivo cambia, cambia la URL).
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+
+app.add_middleware(GZipMiddleware, minimum_size=700)
+
+
+@app.middleware("http")
+async def cache_estaticos(request: Request, call_next):
+    respuesta = await call_next(request)
+    if request.url.path.startswith("/static/") and "v=" in request.url.query:
+        respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return respuesta
 plantillas = Jinja2Templates(directory=str(RAIZ / "templates"))
 plantillas.env.globals["version"] = VERSION
 # se resuelve al pintar la primera plantilla: figura() se define más abajo
@@ -1008,6 +1021,39 @@ def ver_v2(request: Request, ident: str, nivel: int = 1, pin: str = ""):
     return resp
 
 
+def _escena_payload(fila, i: int):
+    """JSON de la escena `i` (lo comparten /api/escena y /api/intento).
+
+    De paso apunta la fase como vista: así un solo viaje de red por paso basta
+    (el intento devuelve la escena siguiente) y /api/salud sigue sabiendo qué
+    pantalla se quedó colgada.
+    """
+    ctx = _contexto_juego(fila, i)
+    if ctx is None:
+        return None
+    act = ctx["actividad"]
+    comp = ctx["companero"]
+    if not act.get("_previa"):
+        try:
+            with bd() as c:
+                _fase(c, fila["id"], i, act["id"], vista=time.time())
+        except Exception as exc:
+            print(f"[v2] vista no anotada: {type(exc).__name__}: {exc}")
+    return {
+        "indice": i, "paso": ctx["paso"], "total": ctx["total_actividades"],
+        "final": bool(ctx["final"]), "total_items": ctx["total_items"],
+        "escalon": ctx["escalon"],
+        "actividad": {"id": act["id"], "mecanica": act["mecanica"],
+                      "modo": (act.get("parametros") or {}).get("modo", ""),
+                      "parametros": act.get("parametros") or {},
+                      "voz": act.get("voz") or {}, "objetivo": act.get("objetivo", ""),
+                      "habilidad": act.get("habilidad", "")},
+        "companero": {k: comp.get(k) for k in ("id", "nombre", "emoji", "saludo", "animo", "despedida")},
+        "versionImg": version_imagenes(), "versionVoz": version_voz(),
+        "presupuesto": ctx["presupuesto"], "inicio": ctx["inicio"],
+    }
+
+
 @app.get("/api/escena")
 def api_escena(request: Request, i: int = 0):
     fila = sesion(request)
@@ -1020,24 +1066,10 @@ def api_escena(request: Request, i: int = 0):
     plan_i = json.loads(fila["plan"] or "[]")
     if not (0 <= i < len(plan_i)):
         return JSONResponse({"fin": True})
-    ctx = _contexto_juego(fila, i)
-    if ctx is None:
+    datos = _escena_payload(fila, i)
+    if datos is None:
         return JSONResponse({"fin": True})
-    act = ctx["actividad"]
-    comp = ctx["companero"]
-    return JSONResponse({
-        "indice": i, "paso": ctx["paso"], "total": ctx["total_actividades"],
-        "final": bool(ctx["final"]), "total_items": ctx["total_items"],
-        "escalon": ctx["escalon"],
-        "actividad": {"id": act["id"], "mecanica": act["mecanica"],
-                      "modo": (act.get("parametros") or {}).get("modo", ""),
-                      "parametros": act.get("parametros") or {},
-                      "voz": act.get("voz") or {}, "objetivo": act.get("objetivo", ""),
-                      "habilidad": act.get("habilidad", "")},
-        "companero": {k: comp.get(k) for k in ("id", "nombre", "emoji", "saludo", "animo", "despedida")},
-        "versionImg": version_imagenes(), "versionVoz": version_voz(),
-        "presupuesto": ctx["presupuesto"], "inicio": ctx["inicio"],
-    })
+    return JSONResponse(datos)
 
 
 @app.post("/api/intento")
@@ -1083,8 +1115,18 @@ async def intento(request: Request):
         print(f"[v2] fase sesion={fila['id']} paso={indice + 1} completada {act['id']} "
               f"acierto={int(acierto)} ayuda={nivel_ayuda} ms={ms}", flush=True)
     siguiente = indice + 1
+    escena = None
+    if siguiente < len(plan):
+        try:
+            # El plan pudo cambiar (nivel adaptado arriba): se relee la fila.
+            with bd() as c:
+                fila = c.execute("SELECT * FROM sesiones WHERE id=?", (fila["id"],)).fetchone()
+            escena = _escena_payload(fila, siguiente)
+        except Exception as exc:
+            print(f"[v2] escena siguiente no adelantada: {type(exc).__name__}: {exc}", flush=True)
     return JSONResponse({"siguiente": f"/j/{siguiente}" if siguiente < len(plan) else "/fin",
-                         "refuerzo": (act["voz"].get("refuerzo") or [""])[0] if acierto else ""})
+                         "refuerzo": (act["voz"].get("refuerzo") or [""])[0] if acierto else "",
+                         "escena": escena})
 
 
 @app.post("/api/vista")
