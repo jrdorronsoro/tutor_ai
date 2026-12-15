@@ -314,3 +314,169 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   text-shadow:0 0 12px rgba(255,210,90,.9);animation:vuela .7s cubic-bezier(.3,.7,.4,1) forwards}
 @keyframes vuela{0%{opacity:1;transform:translate(0,0) scale(.6)}
   100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1)}}
+
+/* ==========================================================================
+   v3 · Ronda de arte (5 modelos sobre capturas reales).
+   Consenso: fuera las tres nebulosas; la consigna es un bocadillo de verdad;
+   los pips se leen; los grupos son paneles, no marquesinas; el «?» no parece
+   un botón; la caja es un agujero oscuro; cifra limpia; inicio con orbe viva.
+   ========================================================================== */
+
+/* 1 · cielo: sin manchas que compitan; polvo más fino y un halo lejano */
+.lucero{opacity:.14 !important}
+.lucero.b,.lucero.c{opacity:.07 !important}
+.polvo{opacity:.32 !important}
+body.v2{background:radial-gradient(120% 80% at 50% -6%,#1b2c62 0%,#0d1838 44%,#050a1a 100%)}
+.pradera{height:96px;opacity:.9}
+
+/* 2 · cabecera: careta 56, pips legibles, mandos de 64 con disco visual 54 */
+.hud{grid-template-columns:56px minmax(0,1fr) auto;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 12px 0}
+.quien .careta{width:52px;height:52px}
+.pips{gap:4px}
+.pip{width:7px;height:7px;flex:0 0 7px;background:rgba(185,199,232,.28);box-shadow:none}
+.pip.hecho{background:rgba(63,224,197,.75);box-shadow:0 0 6px rgba(63,224,197,.45)}
+.pip.ahora{width:10px;height:10px;flex:0 0 10px;background:var(--ambar);box-shadow:0 0 10px rgba(255,207,92,.85)}
+.mandos{gap:6px}
+.redondo{width:64px;height:64px;background:radial-gradient(120% 120% at 32% 22%,#1d2f63,#0c1633);
+  border:1.5px solid rgba(63,224,197,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 5px 12px rgba(0,0,0,.45)}
+.redondo:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 4px rgba(0,0,0,.4)}
+.redondo svg{width:30px;height:30px}
+
+/* 3 · consigna: bocadillo con cuerpo y cola (la voz del compañero) */
+.bocadillo{position:relative;margin:4px 4px 0;min-height:52px;max-height:66px;padding:10px 16px;
+  border-radius:18px;background:linear-gradient(180deg,rgba(24,40,86,.94),rgba(14,26,63,.94));
+  border:1px solid rgba(63,224,197,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 18px rgba(0,0,0,.38)}
+.bocadillo::after{content:"";position:absolute;left:24px;top:-7px;width:13px;height:13px;
+  background:#182a5c;border-left:1px solid rgba(63,224,197,.24);border-top:1px solid rgba(63,224,197,.24);
+  transform:rotate(45deg)}
+.bocadillo-txt{font-size:21px;line-height:1.16;text-wrap:balance;text-shadow:none}
+
+/* 4 · zona: un halo tenue de tarea, el vacío deja de ser vacío */
+.zona{position:relative;isolation:isolate;gap:14px;padding:6px 10px}
+.zona::before{content:"";position:absolute;left:50%;top:50%;width:min(300px,86vw);height:min(300px,86vw);
+  transform:translate(-50%,-50%);border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,rgba(63,224,197,.13),rgba(63,224,197,0) 66%)}
+
+/* 5 · objetos más grandes y sin tantas sombras */
+.obj{width:clamp(54px,min(16vw,13vh),84px);height:clamp(54px,min(16vw,13vh),84px);
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(63,224,197,.28))}
+
+/* 6 · grupos: panel sólido (el discontinuo queda solo para huecos vacíos) */
+.grupo,.nido-fila{border-style:solid;border-width:1px;border-color:rgba(63,224,197,.26);
+  background:linear-gradient(180deg,rgba(18,34,74,.80),rgba(10,20,48,.80));
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06)}
+.cuenta{gap:8px}
+.cuenta .obj{width:clamp(36px,min(10vw,9vh),58px);height:clamp(36px,min(10vw,9vh),58px)}
+.signo{font-size:clamp(30px,8vw,40px);text-shadow:0 0 12px rgba(63,224,197,.7)}
+/* el «?» es un hueco, no una piedra que se toca */
+.resultado{border:2px dashed rgba(255,207,92,.85);background:rgba(12,24,58,.85);color:var(--ambar);
+  box-shadow:inset 0 6px 14px rgba(0,0,0,.5);pointer-events:none}
+.resultado.lleno{border-style:solid;border-color:rgba(183,245,107,.8);color:#062a1a;
+  background:radial-gradient(circle at 35% 28%,#c7ff9c,#5fd07a 60%,#1f8a57);box-shadow:0 6px 14px rgba(0,0,0,.4)}
+
+/* 7 · cifra: número más limpio, grupos en rejilla (sin 8+1 huérfano) */
+.cifra-grande{font-size:clamp(96px,min(27vw,24vh),150px);
+  text-shadow:0 6px 0 rgba(4,10,30,.55),0 0 30px rgba(63,224,197,.45)}
+.op-grupo{display:grid;grid-template-columns:repeat(var(--cols,4),auto);justify-content:center;
+  align-content:center;gap:3px 5px;width:100%;min-height:64px;padding:8px 12px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(20,38,84,.85),rgba(12,24,58,.85));
+  border:1px solid rgba(63,224,197,.26);box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07)}
+.op-grupo img{width:clamp(24px,7vw,32px);height:clamp(24px,7vw,32px)}
+
+/* 8 · letras: la guía es un contorno (se copia), lo puesto es luz */
+.huecos{gap:10px}
+.hueco-letra{width:clamp(58px,min(15vw,13vh),76px);height:clamp(62px,min(16vw,14vh),84px);border-radius:18px;
+  border:2px solid rgba(185,199,232,.22);background:linear-gradient(180deg,rgba(18,34,74,.80),rgba(10,20,48,.80))}
+.letra-guia{color:transparent;-webkit-text-stroke:2px rgba(150,175,225,.65);opacity:1;font-size:34px}
+.hueco-letra .puesta{color:var(--lima);text-shadow:0 0 16px rgba(183,245,107,.65);font-size:34px}
+.letra-op{width:clamp(64px,min(18vw,15vh),84px);height:clamp(64px,min(18vw,15vh),84px);border-radius:24px;
+  background:radial-gradient(120% 120% at 34% 22%,#4a6ec9,#23407f 62%,#16294f);
+  border:1px solid rgba(140,170,255,.35);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 7px 0 #0c1830,0 12px 18px rgba(0,0,0,.45)}
+.letra-op:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 2px 0 #0c1830}
+.altavoz{width:clamp(84px,22vw,104px);height:clamp(84px,22vw,104px);font-size:40px;
+  background:radial-gradient(120% 120% at 34% 22%,#5a7bff,#2a3fb8 70%);border:1px solid rgba(140,170,255,.4);
+  box-shadow:0 0 0 5px rgba(90,123,255,.16),0 8px 0 #1b2a7a,0 12px 18px rgba(0,0,0,.4)}
+
+/* 9 · respuesta numérica: piedra con volumen (misma familia que las letras) */
+.num{width:clamp(76px,min(24vw,22vh),98px);height:clamp(76px,min(24vw,22vh),98px);
+  font-size:clamp(34px,9vw,42px);border:2px solid rgba(255,229,156,.75);
+  background:radial-gradient(60% 45% at 35% 25%,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 60%),
+             radial-gradient(120% 120% at 50% 112%,#b06a12 0%,#e79a23 46%,#ffcf5c 100%);
+  box-shadow:inset 0 -6px 12px rgba(122,72,8,.45),inset 0 3px 6px rgba(255,255,255,.55),
+             0 7px 0 #8a5210,0 13px 20px rgba(0,0,0,.45)}
+.num:active{transform:translateY(5px);box-shadow:inset 0 -6px 12px rgba(122,72,8,.45),
+             inset 0 3px 6px rgba(255,255,255,.45),0 2px 0 #8a5210,0 5px 10px rgba(0,0,0,.4)}
+
+/* 10 · caja: agujero oscuro con filo de luz; sin la banda ámbar que parecía un fallo */
+.caja{border:2px solid rgba(63,224,197,.32);border-radius:30px;
+  background:linear-gradient(180deg,#0a1734,#060d1f 78%);
+  box-shadow:inset 0 14px 30px rgba(0,0,0,.7),inset 0 -3px 0 rgba(63,224,197,.18),0 12px 24px rgba(0,0,0,.45)}
+.caja::before{display:none}
+.caja.listo,.caja.encima{border-color:var(--lima)}
+.ficha{width:clamp(64px,min(17vw,16vh),84px);height:clamp(64px,min(17vw,16vh),84px);border-radius:20px;
+  background:linear-gradient(180deg,rgba(30,52,110,.85),rgba(14,26,62,.90));border:1px solid rgba(185,199,232,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 5px 0 rgba(4,10,28,.75),0 10px 16px rgba(0,0,0,.35)}
+.ficha:active{transform:translateY(3px)}
+.plato{border:2px solid rgba(63,224,197,.26);box-shadow:inset 0 8px 18px rgba(0,0,0,.45)}
+.serie .hueco{border:2px dashed rgba(63,224,197,.45);background:rgba(12,24,58,.7);color:var(--ambar)}
+.hueco-letra{border-style:solid}
+
+/* 11 · inicio: tarjeta con cuerpo, orbe-luciérnaga con anillo que gira */
+.inicio{background:radial-gradient(70% 52% at 50% 32%,rgba(63,224,197,.16),transparent 70%),rgba(5,10,26,.66)}
+.tarjeta-inicio{width:min(332px,92vw);display:grid;justify-items:center;gap:16px;padding:34px 22px 26px;
+  border-radius:34px;text-align:center;border:1px solid rgba(63,224,197,.24);
+  background:linear-gradient(180deg,rgba(22,38,84,.95),rgba(9,18,42,.97));
+  box-shadow:0 26px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+.orbe{position:relative;width:144px;height:144px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 34% 26%,#e8ffc0,#b7f56b 40%,#3fb98a 76%,#11806c);
+  box-shadow:inset 0 -10px 18px rgba(0,60,50,.5),inset 0 8px 12px rgba(255,255,255,.40),0 0 46px rgba(183,245,107,.42);
+  animation:orbeLate 4.2s ease-in-out infinite}
+.orbe::before{content:"";position:absolute;inset:-16px;border-radius:50%;pointer-events:none;
+  border:2px dashed rgba(183,245,107,.38);animation:giraLento 26s linear infinite}
+@keyframes giraLento{to{transform:rotate(360deg)}}
+@keyframes orbeLate{50%{box-shadow:inset 0 -10px 18px rgba(0,60,50,.5),inset 0 8px 12px rgba(255,255,255,.4),
+  0 0 66px rgba(183,245,107,.62)}}
+.orbe svg{width:74px;height:74px}
+.saludo{font-size:27px;font-weight:900;line-height:1.15;margin:0;text-wrap:balance}
+.pista-inicio{font-size:16px;color:var(--tinta2);margin:0}
+
+/* 12 · pie: el Adulto se ve sin pedir atención */
+.pie{padding:0 12px calc(2px + env(safe-area-inset-bottom))}
+.adulto{font-size:12px;color:rgba(185,199,232,.62);padding:8px 10px}
+
+/* 13 · apaisado / pantallas bajas: acotar por altura para que nada desborde */
+@media (max-height:560px){
+  .hud{padding-top:2px}
+  .quien .careta{width:42px;height:42px}
+  .redondo{width:52px;height:52px}
+  .redondo svg{width:24px;height:24px}
+  .bocadillo{min-height:42px;max-height:52px;padding:6px 14px}
+  .bocadillo-txt{font-size:18px}
+  .zona{overflow-y:auto}
+  .obj{width:clamp(40px,min(11vw,11vh),60px);height:clamp(40px,min(11vw,11vh),60px)}
+  .cifra-grande{font-size:clamp(64px,20vh,96px)}
+  .num{width:clamp(64px,20vh,84px);height:clamp(64px,20vh,84px);font-size:30px}
+  .letra-op{width:clamp(54px,18vh,72px);height:clamp(54px,18vh,72px);font-size:30px}
+  .hueco-letra{width:clamp(48px,15vh,64px);height:clamp(52px,16vh,70px)}
+  .caja{height:clamp(110px,26vh,160px)}
+  .nido-fila{padding:8px}
+  .respuestas{padding:4px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tarjeta-inicio{padding:20px 18px 18px;gap:10px}
+  .orbe{width:96px;height:96px}
+  .saludo{font-size:22px}
+}
+
+/* 14 · remates de la 2ª pasada (lo que quedaba flojo en las capturas) */
+.hueco-letra.ahora{border-color:rgba(183,245,107,.85);box-shadow:0 0 0 3px rgba(183,245,107,.16),0 0 18px rgba(183,245,107,.28);
+  animation:huecoLate 1.6s ease-in-out infinite}
+@keyframes huecoLate{50%{box-shadow:0 0 0 5px rgba(183,245,107,.10),0 0 24px rgba(183,245,107,.38)}}
+.letra-guia{-webkit-text-stroke:2.4px rgba(176,198,238,.9)}
+.hueco-letra .puesta{color:var(--lima)}
+.op-grupo{width:fit-content;min-width:min(230px,72vw);align-self:center}
+.op-grupo img{width:clamp(28px,min(8vw,7vh),36px);height:clamp(28px,min(8vw,7vh),36px)}
+.caja::after{content:"";position:absolute;left:12%;right:12%;top:8px;height:8px;border-radius:8px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(63,224,197,.40),transparent)}
+.pip{background:rgba(185,199,232,.34)}
+.pip.hecho{background:rgba(63,224,197,.82)}

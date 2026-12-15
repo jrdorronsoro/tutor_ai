@@ -96,6 +96,22 @@ def bd() -> sqlite3.Connection:
     return c
 
 
+def _fase(c, sesion_id: int, indice: int, act_id: str, **campos) -> None:
+    """Apunta vista/completado de una fase (una fila por sesión e índice).
+
+    Es la métrica de avance: si una fila tiene `vista` y no tiene
+    `completado`, esa pantalla se quedó colgada.
+    """
+    hay = c.execute("SELECT 1 FROM fases WHERE sesion=? AND indice=?",
+                    (sesion_id, indice)).fetchone()
+    if hay is None:
+        c.execute("INSERT INTO fases(sesion, indice, actividad) VALUES(?,?,?)",
+                  (sesion_id, indice, act_id))
+    sets = ", ".join(f"{k}=?" for k in campos)
+    c.execute(f"UPDATE fases SET {sets} WHERE sesion=? AND indice=?",
+              (*campos.values(), sesion_id, indice))
+
+
 def crear_bd() -> None:
     BD.parent.mkdir(parents=True, exist_ok=True)
     with bd() as c:
@@ -129,6 +145,11 @@ def crear_bd() -> None:
             CREATE TABLE IF NOT EXISTS dichos(
               id INTEGER PRIMARY KEY AUTOINCREMENT, creado REAL,
               actividad TEXT, indice INTEGER, texto TEXT);
+            CREATE TABLE IF NOT EXISTS fases(
+              sesion INTEGER, indice INTEGER, actividad TEXT,
+              vista REAL, completado INTEGER DEFAULT 0, acierto INTEGER,
+              ayuda INTEGER, ms INTEGER, fin REAL,
+              PRIMARY KEY (sesion, indice));
             """
         )
         # bases creadas antes de tener compañero: se añade la columna
@@ -397,7 +418,16 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
         en_banda = 0.45 <= p <= 0.85          # lo que está a punto de aprenderse
         return (0 if en_banda else 1, p)       # primero la banda, luego lo más flojo
 
-    foco = sorted(por_habilidad, key=puntua)[0]
+    orden = sorted(por_habilidad, key=lambda h: puntua(h))
+    foco = orden[0]
+    # Si la segunda más floja está a menos de una décima, el foco rota entre
+    # las dos: con el foco fijo, todas las sesiones seguidas caen en la misma
+    # destreza y la app parece que solo sabe hacer una cosa.
+    if len(orden) > 1:
+        p0 = dom.get(orden[0], {}).get("p", 0.5)
+        p1 = dom.get(orden[1], {}).get("p", 0.5)
+        if abs(p1 - p0) <= 0.1 and rnd.random() < 0.5:
+            foco = orden[1]
     base = _nivel_para(dom.get(foco, {}).get("p", 0.5))
     escalones = _escalones(por_habilidad[foco], base)
 
@@ -461,7 +491,19 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             nivel = rampa[i] if rampa[i] else escalones[i_escalon % len(escalones)]
             i_escalon += 1
             candidatas_paso = [a for a in por_habilidad[foco] if a["id"] != anterior]
-            act = rnd.choice(candidatas_paso or por_habilidad[foco])
+            if candidatas_paso:
+                act = rnd.choice(candidatas_paso)
+            elif i % 2 == 1:
+                # El foco tiene una sola actividad en el banco: jugados los diez
+                # pasos de refuerzo, sería la misma pantalla diez veces. Los
+                # impares se los quita otra destreza (la más floja de las demás).
+                otras = [a for a in acts if a["habilidad"] != foco and a["id"] != anterior]
+                otras.sort(key=lambda a: puntua(a["habilidad"]))
+                act = rnd.choice(otras[:3] or por_habilidad[foco])
+                if act["habilidad"] != foco:
+                    nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
+            else:
+                act = por_habilidad[foco][0]
 
         anterior = act["id"]
         paso = dict(act)
@@ -560,23 +602,31 @@ def aplicar_variedad(act: dict, escalon: dict, cambios: dict) -> tuple[dict, dic
     escalon = dict(escalon)
     if cambios.get("imagenes"):
         escalon["imagenes"] = cambios["imagenes"]
-    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos"):
+    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos", "palabra"):
         if clave in cambios:
             escalon[clave] = cambios[clave]
     return act, escalon
 
 
-def _par_anterior(plan: list, sesion_id, indice: int, act: dict) -> tuple | None:
-    """Par (a, b) del paso anterior si es la misma suma; None en otro caso.
+def _par_anterior(plan: list, sesion_id, indice: int, act: dict):
+    """Lo que el paso anterior tenía en pantalla, si es la misma actividad.
 
-    El paso 0 no varía (juega el par del YAML), así que su par sale del escalón.
+    Para la suma es el par (a, b); para ordenar letras, la palabra. El paso 0
+    no varía (juega lo del YAML), así que su valor sale del escalón.
     """
-    if not (act.get("mecanica") == "elegir" and (act.get("parametros") or {}).get("modo") == "suma"):
+    modo = (act.get("parametros") or {}).get("modo")
+    if act.get("mecanica") != "elegir" or modo not in ("suma", "palabra", "sonido"):
         return None
     prev = plan[indice - 1]
     if prev.get("id") != act.get("id"):
         return None
     n_prev = prev.get("_nivel", 1)
+    if modo in ("palabra", "sonido"):
+        if indice - 1 == 0:
+            esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
+            return esc.get("palabra") or (prev.get("parametros") or {}).get("palabra")
+        fn = generador.ordenar_palabra if modo == "palabra" else generador.sonido_inicial
+        return fn(prev, n_prev, f"{sesion_id}:{indice - 1}").get("palabra")
     if indice - 1 == 0:
         esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
         return (esc.get("a"), esc.get("b"))
@@ -631,21 +681,24 @@ def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
         print(f"[tutor] variante no aplicada: {type(exc).__name__}: {exc}")
     # Variedad: la misma idea con otros objetos, para que cinco pasos no sean
     # cinco veces la misma pantalla. Determinista por sesión y paso: recargar
-    # enseña lo mismo, pero mañana cambia.
-    if indice > 0:
-        try:
-            evitar = _par_anterior(plan, fila["id"], indice, act)
-            cambios = generador.variar(act, nivel, f"{fila['id']}:{indice}", evitar)
-            if cambios:
-                act, escalon = aplicar_variedad(act, escalon, cambios)
-                act["_generada"] = True
-        except Exception as exc:
-            print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
+    # enseña lo mismo, pero mañana cambia. También el paso 0: si no, la primera
+    # pantalla de la sesión salía con los datos fijos del YAML y la cifra 8
+    # podía venir con la voz «Toca el grupo de seis» (instrucción del nivel 1).
+    try:
+        evitar = _par_anterior(plan, fila["id"], indice, act) if indice > 0 else None
+        cambios = generador.variar(act, nivel, f"{fila['id']}:{indice}", evitar)
+        if cambios:
+            act, escalon = aplicar_variedad(act, escalon, cambios)
+            act["_generada"] = True
+    except Exception as exc:
+        print(f"[tutor] variedad no aplicada: {type(exc).__name__}: {exc}")
 
     total = _total_items(act, escalon)
     return {
         "actividad": act, "escalon": escalon, "indice": indice,
-        "total_actividades": len(plan), "presupuesto": presupuesto_de(fila),
+        # La previa pinta doce puntos como una sesión de verdad; si no, el
+        # encabezado no se parece al que verá el niño y no prueba nada.
+        "total_actividades": 12 if act.get("_previa") else len(plan), "presupuesto": presupuesto_de(fila),
         "companero": companero_de(fila), "paso": act.get("_paso", indice + 1),
         "final": bool(act.get("_final")), "habilidad_foco": act.get("_habilidad_foco", ""),
         "inicio": fila["inicio"], "total_items": total,
@@ -756,7 +809,6 @@ def practica(request: Request):
                     continue
                 vistas.add(hab)
     for i, a in enumerate(plan):
-        a["_nivel"] = 1
         a["_paso"] = i + 1
         a["_final"] = i == len(plan) - 1
     comp = random.choice(COMPANEROS)
@@ -782,8 +834,6 @@ def entrar(request: Request, clave: str = Form("")):
                                            {"error": "Esa no es la contraseña."}, status_code=401)
     with bd() as c:
         plan = elegir_plan(semilla=str(time.time_ns()))
-        for a in plan:
-            a["_nivel"] = 1
         comp = random.choice(COMPANEROS)
         cur = c.execute("INSERT INTO sesiones(inicio, plan, mision, companero) VALUES(?,?,?,?)",
                         (time.time(), json.dumps(plan, ensure_ascii=False), plan[-1]["mision"],
@@ -795,7 +845,7 @@ def entrar(request: Request, clave: str = Form("")):
     except Exception as exc:
         print(f"[tutor] precarga de variantes: {type(exc).__name__}: {exc}")
 
-    resp = RedirectResponse("/j/0", status_code=303)
+    resp = RedirectResponse("/v2", status_code=303)
     resp.set_cookie(COOKIE, f"{sid}.{_firma(str(sid))}", httponly=True, samesite="lax", max_age=3600)
     return resp
 
@@ -807,12 +857,17 @@ def portada(request: Request):
         return RedirectResponse("/entrar", status_code=303)
     if fila["fin"]:
         return RedirectResponse("/fin", status_code=303)
-    return RedirectResponse(f"/j/{fila['pos']}", status_code=303)
+    return RedirectResponse("/v2", status_code=303)
 
 
 @app.get("/ver/{ident}", response_class=HTMLResponse)
 def ver(request: Request, ident: str, nivel: int = 1, pin: str = ""):
-    """Vista previa de una actividad, para que el adulto la revise sin jugar.
+    """La previa de v1 se retiró: ahora abre la del Jardín de luces."""
+    return RedirectResponse(f"/v2/ver/{ident}?nivel={nivel}&pin={pin}", status_code=303)
+
+
+def _ver_v1(request: Request, ident: str, nivel: int = 1, pin: str = ""):
+    """Vista previa antigua (v1), sin ruta. Se guarda por si hay que mirarla.
 
     `?nivel=2` abre ese escalón: los fallos de contenido viven en un nivel
     concreto (el nido con dos escondidas no se parece al de una), y revisar
@@ -851,10 +906,11 @@ def ver(request: Request, ident: str, nivel: int = 1, pin: str = ""):
         "pronuncia": cargar_pronunciacion()})
 
 
-@app.get("/j/{indice}", response_class=HTMLResponse)
+@app.get("/j/{indice}")
 def jugar(request: Request, indice: int):
-    fila = _exige(request)
-    return _respuesta_juego(request, fila, indice)
+    _exige(request)
+    # El juego de v1 se retiró: todos los pasos se juegan en el Jardín de luces.
+    return RedirectResponse(f"/v2?i={indice}", status_code=303)
 
 
 @app.get("/v2", response_class=HTMLResponse)
@@ -862,6 +918,42 @@ def juego_v2(request: Request):
     """Jardín de luces: front-end nuevo (v2), lee /api/escena en JSON."""
     _exige(request)
     return plantillas.TemplateResponse(request, "v2.html", {})
+
+
+@app.get("/v2/ver/{ident}", response_class=HTMLResponse)
+def ver_v2(request: Request, ident: str, nivel: int = 1, pin: str = ""):
+    """Vista previa de una actividad en el Jardín de luces (v2).
+
+    Misma llave que /ver: abre una sesión de un solo paso marcada como previa
+    (no suma intentos ni mueve el dominio) y pinta el front nuevo.
+    """
+    if not (hmac.compare_digest(pin or "", PIN) or
+            request.cookies.get(COOKIE_ADULTO) == _firma("adulto")):
+        return RedirectResponse("/adulto", status_code=303)
+    act = next((a for a in cargar_actividades() if a["id"] == ident), None)
+    if act is None:
+        raise HTTPException(404)
+    act = dict(act)
+    escalones = act.get("escalones") or [{}]
+    nivel = max(1, min(int(nivel or 1), len(escalones)))
+    paso = dict(act)
+    paso["_nivel"] = nivel
+    paso["_paso"] = 1
+    paso["_final"] = True
+    paso["_habilidad_foco"] = act["habilidad"]
+    paso["_bloque"] = "previa"
+    paso["_plan"] = PLAN_VERSION
+    paso["_previa"] = True
+    comp = COMPANEROS[2]
+    with bd() as c:
+        cur = c.execute(
+            "INSERT INTO sesiones(inicio, plan, mision, companero, prorroga) VALUES(?,?,?,?,?)",
+            (time.time(), json.dumps([paso], ensure_ascii=False), act.get("mision", ""),
+             json.dumps(comp, ensure_ascii=False), 3600))
+        sid = cur.lastrowid
+    resp = plantillas.TemplateResponse(request, "v2.html", {})
+    resp.set_cookie(COOKIE, f"{sid}.{_firma(str(sid))}", httponly=True, samesite="lax", max_age=600)
+    return resp
 
 
 @app.get("/api/escena")
@@ -908,22 +1000,86 @@ async def intento(request: Request):
     act = plan[indice]
     # ayuda: 0 = solo; 1 = con pista; 2 = guiado (el niño toca lo que le señalamos)
     nivel_ayuda = int(ayuda) if isinstance(ayuda, int) else int(bool(ayuda))
-    actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
-    with bd() as c:
-        c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
-                  "VALUES(?,?,?,?,?,?,?)",
-                  (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
-        actualizar_estado(act["habilidad"], c)
-        # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
-        # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
-        if indice + 1 < len(plan):
-            delta = 1 if (acierto and nivel_ayuda == 0) else (-1 if nivel_ayuda >= 2 else 0)
-            siguiente = plan[indice + 1]
-            siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
-        c.execute("UPDATE sesiones SET plan=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), fila["id"]))
+    if not act.get("_previa"):
+        # La previa no es un intento: no suma ni mueve el dominio.
+        actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
+        with bd() as c:
+            c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
+                      "VALUES(?,?,?,?,?,?,?)",
+                      (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
+            _fase(c, fila["id"], indice, act["id"], completado=1, acierto=int(acierto),
+                  ayuda=nivel_ayuda, ms=ms, fin=time.time())
+            actualizar_estado(act["habilidad"], c)
+            # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
+            # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
+            if indice + 1 < len(plan):
+                delta = 1 if (acierto and nivel_ayuda == 0) else (-1 if nivel_ayuda >= 2 else 0)
+                siguiente = plan[indice + 1]
+                siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
+            c.execute("UPDATE sesiones SET plan=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), fila["id"]))
+    if not act.get("_previa"):
+        print(f"[v2] fase sesion={fila['id']} paso={indice + 1} completada {act['id']} "
+              f"acierto={int(acierto)} ayuda={nivel_ayuda} ms={ms}", flush=True)
     siguiente = indice + 1
     return JSONResponse({"siguiente": f"/j/{siguiente}" if siguiente < len(plan) else "/fin",
                          "refuerzo": (act["voz"].get("refuerzo") or [""])[0] if acierto else ""})
+
+
+@app.post("/api/vista")
+async def api_vista(request: Request):
+    """Latido de fase: la escena `indice` se acaba de pintar en la pantalla.
+
+    /api/intento dice que se completó; esto, que se llegó a ver. Una fase con
+    vista y sin completado es una pantalla colgada (y así se detecta sin
+    mirar la consola del niño).
+    """
+    fila = _exige(request)
+    cuerpo = await request.json()
+    indice = int(cuerpo.get("indice", 0))
+    plan = json.loads(fila["plan"])
+    if indice >= len(plan):
+        return JSONResponse({"ok": False})
+    act = plan[indice]
+    with bd() as c:
+        _fase(c, fila["id"], indice, act["id"], vista=time.time())
+    print(f"[v2] fase sesion={fila['id']} paso={indice + 1} vista {act['id']}", flush=True)
+    return JSONResponse({"ok": True})
+
+
+@app.get("/api/salud")
+def api_salud(request: Request, sesion_id: int = 0, pin: str = ""):
+    """Métricas de avance: paso, vista, completado, acierto, ms y colgadas."""
+    fila = sesion(request)
+    if fila is None:
+        if not (hmac.compare_digest(pin or "", PIN) or
+                request.cookies.get(COOKIE_ADULTO) == _firma("adulto")):
+            raise HTTPException(303, headers={"Location": "/entrar"})
+        with bd() as c:
+            r = c.execute("SELECT id FROM sesiones ORDER BY id DESC LIMIT 1").fetchone() \
+                if not sesion_id else {"id": sesion_id}
+            ses = c.execute("SELECT * FROM sesiones WHERE id=?", (int(r["id"]),)).fetchone()
+    else:
+        ses = fila
+        with bd() as c:
+            pass
+    if ses is None:
+        return JSONResponse({"error": "sin sesión"}, status_code=404)
+    sid = int(ses["id"])
+    with bd() as c:
+        fases = [dict(x) for x in c.execute("SELECT * FROM fases WHERE sesion=? ORDER BY indice", (sid,))]
+    plan = json.loads(ses["plan"])
+    por_indice = {f["indice"]: f for f in fases}
+    pasos = []
+    for i, p in enumerate(plan):
+        f = por_indice.get(i, {})
+        pasos.append({"paso": i + 1, "actividad": p["id"], "vista": bool(f.get("vista")),
+                      "completado": bool(f.get("completado")), "acierto": f.get("acierto"),
+                      "ayuda": f.get("ayuda"), "ms": f.get("ms"),
+                      "colgada": bool(f.get("vista")) and not f.get("completado")})
+    return JSONResponse({"sesion": sid, "total": len(plan),
+                         "completados": sum(1 for x in pasos if x["completado"]),
+                         "colgadas": [x["paso"] for x in pasos if x["colgada"]],
+                         "pasos": pasos})
 
 
 @app.post("/comer")

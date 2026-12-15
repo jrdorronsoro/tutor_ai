@@ -880,3 +880,92 @@ que la mano.
 **Coste.** CSS en un bloque al final de `estilo.css`, 20 líneas de JS en
 `juego.js` (`escenaEntra`, la salida en `siguiente()` y el imán en
 `arrastrar`).
+
+## ADR-029 — El plan deja de repetir la misma pantalla y el Jardín de luces se juega entero
+
+**Contexto.** El adulto probó el Jardín de luces (`/v2`) y «ha entrado en un bucle
+de poner las letras de rex y dino en orden». La sesión guardada (105) lo confirmó:
+11 de los 12 pasos eran `act-cr3-ordenar-palabra` en nivel 1, con `palabra: DINO`
+fija en el escalón. Tres causas encadenadas: (1) el login pisaba el nivel de
+todos los pasos con `_nivel = 1`; (2) CR-3 tiene una sola actividad en el banco
+y el planista rellenaba con ella los diez huecos de refuerzo; (3) `variar()` no
+tenía rama para `palabra`, así que el mismo escalón repetía la misma palabra.
+
+**Decisión.**
+- **Nivel:** `entrar` y `practica` dejan de sobrescribir `_nivel`; manda la rampa
+  del plan (base − 1, base, …, base + 2) y la adaptación por intento.
+- **Foco:** si la segunda destreza más floja está a ≤0,1 de la primera, el foco
+  rota entre las dos al azar (con semilla); así el foco no se queda fijo días.
+- **Sin monólogos:** si el foco solo tiene una actividad, los pasos impares de
+  refuerzo los pone otra destreza (la más floja de las demás) y el nivel se
+  recalcula para esa habilidad. Nunca dos pasos seguidos con el mismo id.
+- **Variedad del contenido:**
+  - `generador.ordenar_palabra`: palabras por nivel (3/4/5 letras: SOL, PAN, PEZ,
+    MAR, LUZ / DINO, GATO, LUNA, MESA, PATO, NUBE / HUESO, PLATO, BALON, TIGRE,
+    PERRO), deterministas por sesión y paso, sin repetir la del paso anterior.
+    El YAML queda con SOL / DINO / HUESO (subir de nivel se nota en el largo).
+  - `generador.sonido_inicial`: palabras que empiezan por E con su consigna
+    («Espejo. ¿Con qué letra empieza?»), para que la voz no diga «Elefante»
+    sobre «estrella».
+  - La variación se aplica también en el paso 0: si no, el primer paso servía
+    los datos fijos del YAML y salía el grupo de 8 con la voz «Toca el grupo de
+    seis». La instrucción del YAML de `cifra` pasa a ser neutra.
+- **v2 se juega entero:** `elegir/letra` y `elegir/sonido` leen `letras` como
+  lista (llegaba como array y `.split` tiraba la pantalla: 0 botones y un
+  TypeError). El modo `letra` respeta `escalones.opciones` (2 en el nivel 1).
+- **Vista previa v2:** `/v2/ver/{id}?nivel=N&pin=…` crea una sesión de un paso
+  marcada `_previa` (no suma intentos ni mueve dominio) y pinta 12 pips, para
+  que el QA y las capturas se parezcan a una sesión de verdad.
+- **QA v2:** `tools/qa_v2.py` recorre las 15 actividades × 3 niveles, resuelve
+  cada pantalla y exige que llegue a `/fin`. 45/45 a 390×844, 844×390 y 1280×800.
+
+**Consecuencia.** Una sesión sobre CR-3 alterna palabra y repaso (6 + 5 pasos),
+sube de nivel 1 → 2 → 3 y no repite palabra seguida. La `entrar` ya no aplana
+la rampa, así que el niño ve la escalera que el ADR-025 diseñó.
+
+**Coste.** ~40 líneas en `app.py` (foco, alternancia, `_par_anterior`, ruta
+previa), ~60 en `generador.py`, 6 en `v2.js` y el nuevo `tools/qa_v2.py`.
+
+## ADR-030 — Ronda de arte de v2 con cinco modelos sobre capturas reales
+
+**Contexto.** Con la base jugable, el adulto pidió pulir el diseño «con los
+modelos más adecuados». Se pasaron seis capturas a 390×844 (suma, cifra, contar,
+nido, caja, palabra) a claude-opus-5-5, claude-sonnet-5-5, gpt-6.1-sol, qwen4-max
+y deepseek-v4-pro, con las reglas del producto como restricción.
+
+**Coincidencia (aplicada).** Las tres nebulosas grandes ensuciaban el cielo; la
+consigna no era un bocadillo; los pips no se leían; el «?» de la suma parecía
+un botón; la caja tenía una banda ámbar que parecía un fallo; los grupos en
+`flex-wrap` rompían en 8+1; las letras guía se confundían con las puestas; la
+tarjeta de inicio era lo más pobre.
+
+**Decisión.** Bloque aditivo al final de `v2.css` (nada de reescribir lo que ya
+funciona):
+- Cielo: luceros al 7–14 %, polvo al 32 %, fondo radial más profundo; pradera 96.
+- Cabecera: careta 52, pips de 7 px con `hecho` teal y `ahora` ámbar de 10 px
+  (sin píldora: es orientación, no barra de progreso), mandos 64 con disco
+  oscuro y borde teal.
+- Consigna: panel con degradado, borde teal tenue y cola **hacia arriba**
+  (el compañero está en la cabecera); texto 21 px.
+- Zona: halo radial teal al 13 % detrás de la tarea (llena el vacío sin ruido).
+- Grupos y nido: panel sólido (el discontinuo queda para huecos vacíos).
+- Suma: el «?» es un hueco (`pointer-events:none`, borde discontinuo ámbar).
+- Cifra: `--cols` por cantidad (4→2×2, 6→3+3, 8→4+4, 10→5+5), tarjetas al ancho
+  de su contenido y centradas.
+- Letras: guía en contorno (`-webkit-text-stroke`), puesta en lima, hueco que
+  toca con borde lima y pulso (`.ahora`, se mueve con `colocadas`).
+- Caja: interior oscuro, sin banda ámbar, filo teal; tablero de fichas con
+  filas equilibradas (4→2+2, 5→3+2) calculadas por nº de fichas.
+- Inicio: tarjeta con borde, orbe más viva con anillo discontinuo girando.
+- `@media (max-height:560px)`: tallas por `vh` para apaisado (52–96 px).
+- Botones: `.num` y `.letra-op` en la misma familia de relieve (canto 7 px,
+  pulsación 4–5 px).
+
+**Descartado.** Numerar los pips (1/9, «3/10»), añadir textos nuevos y convertir
+el «?» en una piedra más; nada de puntos, rachas ni contadores: ADR-001/023.
+
+**Consecuencia.** El `qa_v2.py` sigue en 45/45 en los tres tamaños tras la
+ronda; la cabecera mide 70 px, el bocadillo 52, la respuesta 112 y el pie 34
+(medido en Chrome a 390×844).
+
+**Coste.** Un bloque de ~140 líneas al final de `v2.css` y tres retoques de JS.

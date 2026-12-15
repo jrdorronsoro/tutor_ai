@@ -288,7 +288,67 @@ def filtrar_forma(habilidad: str, nivel: int, semilla: str) -> dict | None:
     }
 
 
-def variar(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> dict | None:
+# Palabras para ordenar letras, por nivel (largo 3, 4 y 5). El YAML trae una
+# sola por escalón y la sesión encadenaba cinco o siete pasos de nivel: el niño
+# ordenaba DINO una y otra vez y lo leía como un bucle. Se rota por sesión y
+# paso, y nunca se repite la del paso anterior. Letras sin tildes ni Ñ para que
+# el abecedario de botones no tenga sorpresas.
+PALABRAS = {
+    1: ["SOL", "PAN", "PEZ", "REX", "MAR", "LUZ"],
+    2: ["DINO", "GATO", "LUNA", "MESA", "PATO", "NUBE"],
+    3: ["HUESO", "PLATO", "BALON", "TIGRE", "PERRO"],
+}
+
+
+def ordenar_palabra(act: dict, nivel: int, semilla: str, evitar: str | None = None) -> dict:
+    """Otra palabra del mismo escalón, distinta de la del paso anterior."""
+    grupo = PALABRAS.get(max(1, min(3, int(nivel))), PALABRAS[2])
+    try:
+        paso = int(str(semilla).rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        paso = 0
+    sesion = str(semilla).rsplit(":", 1)[0]
+    base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
+    i = (base + paso) % len(grupo)
+    if evitar:
+        for k in range(len(grupo)):
+            if grupo[(i + k) % len(grupo)] != evitar:
+                i = (i + k) % len(grupo)
+                break
+    return {"palabra": grupo[i]}
+
+
+# Palabras que empiezan por E para el sonido inicial. El YAML trae «elefante»
+# fijo, y en los niveles 2 y 3 la escena ya es «estrella» o «escalera»: la voz
+# decía «Elefante. ¿Con qué letra empieza?» sobre la palabra que no era.
+SONIDO_E = {
+    1: ["elefante", "estrella", "escalera"],
+    2: ["estrella", "elefante", "escalera", "espejo"],
+    3: ["escalera", "espejo", "espada", "estrella"],
+}
+
+
+def sonido_inicial(act: dict, nivel: int, semilla: str, evitar: str | None = None) -> dict:
+    """Otra palabra que empieza por E, con su consigna, distinta de la anterior."""
+    grupo = SONIDO_E.get(max(1, min(3, int(nivel))), SONIDO_E[2])
+    try:
+        paso = int(str(semilla).rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        paso = 0
+    sesion = str(semilla).rsplit(":", 1)[0]
+    base = int(hashlib.sha256(sesion.encode()).hexdigest(), 16)
+    i = (base + paso) % len(grupo)
+    if evitar:
+        for k in range(len(grupo)):
+            if grupo[(i + k) % len(grupo)] != evitar:
+                i = (i + k) % len(grupo)
+                break
+    palabra = grupo[i]
+    return {"palabra": palabra,
+            "instruccion": f"{palabra.capitalize()}. ¿Con qué letra empieza?"}
+
+
+def variar(act: dict, nivel: int, semilla: str, evitar=None) -> dict | None:
     """Cambios para que la misma habilidad no se repita igual."""
     if act["mecanica"] == "contar-y-elegir":
         banda = (act.get("parametros") or {}).get("banda")
@@ -299,6 +359,12 @@ def variar(act: dict, nivel: int, semilla: str, evitar: tuple | None = None) -> 
 
     if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "cifra":
         return cifra(act, nivel, semilla)
+
+    if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "palabra":
+        return ordenar_palabra(act, nivel, semilla, evitar)
+
+    if act["mecanica"] == "elegir" and (act.get("parametros") or {}).get("modo") == "sonido":
+        return sonido_inicial(act, nivel, semilla, evitar)
 
     if act["mecanica"] == "arrastrar-a-la-caja":
         if act["parametros"].get("patron"):

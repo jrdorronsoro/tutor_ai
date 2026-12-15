@@ -11,6 +11,15 @@
   const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false };
   let ctx = null, fuente = null, turno = 0, hablando = false, vozActual = Promise.resolve();
   const cache = new Map();
+  // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
+  // y sin esto la pantalla no avanzaba nunca (ni la voz, ni el intento, ni la
+  // escena siguiente). Todo lo que cruza la red pasa por aquí.
+  async function pedir(url, opciones, ms) {
+    const ctl = new AbortController();
+    const reloj = setTimeout(() => ctl.abort(), ms || 6000);
+    try { return await fetch(url, { ...(opciones || {}), signal: ctl.signal }); }
+    finally { clearTimeout(reloj); }
+  }
 
   // ------------------------------------------------------------- audio ---
   function despertarAudio() {
@@ -24,7 +33,7 @@
     const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
     let bufer = cache.get(url);
     if (!bufer) {
-      const r = await fetch(url);
+      const r = await pedir(url, null, 4000);
       if (!r.ok) return 'error';
       bufer = await ctx.decodeAudioData(await r.arrayBuffer());
       cache.set(url, bufer);
@@ -186,14 +195,19 @@
   }
   async function enviar(acierto, ayuda) {
     const ms = Date.now() - S.empezado;
-    try {
-      const r = await fetch('/api/intento', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ indice: S.i, acierto, ayuda: ayuda || false, ms }),
-      });
-      const res = await r.json();
-      if (res.fin) { cerrar(res.motivo || 'fin'); return; }
-    } catch (e) { /* se sigue */ }
+    const cuerpo = JSON.stringify({ indice: S.i, acierto, ayuda: ayuda || false, ms });
+    let res = null;
+    for (let n = 0; n < 2 && !res; n += 1) {
+      try {
+        const r = await pedir('/api/intento', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo,
+        }, 5000);
+        res = await r.json();
+      } catch (e) { /* se reintenta una vez */ }
+    }
+    if (res && res.fin) { cerrar(res.motivo || 'fin'); return; }
+    // Aunque el POST no entre, el paso siguiente se pide igual: el índice va
+    // en la URL y no depende de que el intento haya llegado al servidor.
     await cargar(S.i + 1);
   }
   function vuelaEstrella(origen) {
@@ -215,9 +229,12 @@
     vuelaEstrella(elx);
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
-    if (frase) await decir(frase);
-    await decir(refuerzo());
-    await new Promise(r => setTimeout(r, 320));
+    // El avance NO espera a la voz. Antes, `await decir(...)` iba delante del
+    // intento: si el audio tardaba o se colgaba (red mala, TTS lento) la
+    // pantalla no cambiaba nunca. Ahora se manda el intento y la felicitación
+    // suena mientras ya se está pidiendo la escena siguiente.
+    decir(frase ? `${frase} ${refuerzo()}` : refuerzo());
+    await new Promise(r => setTimeout(r, 380));
     await enviar(true, S.fallos > 0);
   }
   function resolver(elx, ok, alAcertar) {
@@ -304,12 +321,15 @@
       grupos.forEach(n => {
         const b = el('button', 'op-grupo');
         if (n === cifra) b.dataset.ok = '1';
+        // Rejilla según la cantidad: 4 → 2×2, 6 → 3+3, 8 → 4+4, 10 → 5+5.
+        // Con flex-wrap, el grupo de 9 partía en 8+1 y parecía un fallo.
+        b.style.setProperty('--cols', n <= 4 ? 2 : (n <= 6 ? 3 : (n <= 8 ? 4 : 5)));
         for (let k = 0; k < n; k++) b.appendChild(img(lista[k % Math.max(1, lista.length)]));
         b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(n)); });
         b.addEventListener('click', () => resolver(b, n === cifra, () => { grande.classList.add('acertada'); }));
         caja.appendChild(b);
       });
-      caja.style.flexDirection = 'column'; caja.style.alignItems = 'stretch';
+      caja.style.flexDirection = 'column'; caja.style.alignItems = 'center';
       caja.style.gap = '10px'; caja.style.padding = '0 4px 8px';
       return;
     }
@@ -354,10 +374,15 @@
     if (modo === 'letra') {
       const letra = (esc.letra || 'E').trim();
       zona.appendChild(el('div', 'letra-grande', letra));
-      const pool = (par.letras || 'E,A,I,O,U,M,S,P,L').split(',').map(l => l.trim().toLowerCase()).filter(Boolean);
+      // En el YAML `letras` es una lista; llegar como cadena era el fallo que
+      // dejaba la pantalla sin botones (TypeError: .split is not a function).
+      const crudo = par.letras;
+      const pool = (Array.isArray(crudo) ? crudo : String(crudo || 'E,A,I,O,U,M,S,P,L').split(','))
+        .map(l => String(l).trim().toLowerCase()).filter(Boolean);
       const correcta = letra.toLowerCase();
       const otras = barajar([...new Set(pool.filter(l => l !== correcta))]);
-      const vals = barajar([correcta, ...otras.slice(0, 2)]);
+      const cuantas = Math.max(2, Number(esc.opciones || 3));
+      const vals = barajar([correcta, ...otras.slice(0, cuantas - 1)]);
       vals.forEach(v => {
         const b = el('button', 'letra-op', v);
         if (v === correcta) b.dataset.ok = '1';
@@ -374,10 +399,14 @@
       const alt = el('button', 'altavoz', '🔊');
       alt.addEventListener('click', () => { alt.style.animation = 'none'; void alt.offsetWidth; decir(palabra); });
       zona.appendChild(alt);
-      decir(palabra);
-      const pool = (par.letras || 'E,A,I,O,U,M,S,P,L').split(',').map(l => l.trim().toUpperCase()).filter(Boolean);
+      // La consigna ya dice la palabra («Elefante. ¿Con qué letra empieza?»);
+      // decir la palabra sola aquí pisaba la consigna (turno de voz nuevo).
+      const crudo = par.letras;
+      const pool = (Array.isArray(crudo) ? crudo : String(crudo || 'E,A,I,O,U,M,S,P,L').split(','))
+        .map(l => String(l).trim().toUpperCase()).filter(Boolean);
       const otras = barajar([...new Set(pool.filter(l => l !== letra))]);
-      const vals = barajar([letra, ...otras.slice(0, 2)]);
+      const cuantas = Math.max(2, Number(esc.opciones || 3));
+      const vals = barajar([letra, ...otras.slice(0, cuantas - 1)]);
       vals.forEach(v => {
         const b = el('button', 'letra-op', v);
         if (v === letra) b.dataset.ok = '1';
@@ -401,6 +430,10 @@
       const botones = [];
       const letras = palabra.split('');
       const mezcladas = barajar(letras.slice());
+      const marcarHueco = () => {
+        // Hueco que toca Rellenar: sin esto «en orden» hay que deducirlo.
+        [...huecos.children].forEach((h, i) => h.classList.toggle('ahora', i === colocadas));
+      };
       const marcar = () => {
         botones.forEach(b => b.classList.remove('usada'));
         const objetivo = letras[colocadas];
@@ -422,6 +455,7 @@
             const h = huecos.children[colocadas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
             colocadas += 1;
+            marcarHueco();
             decir(l.toLowerCase());
             if (colocadas === letras.length) { S.terminado = true; exito(huecos); return; }
             delete b.dataset.ok;
@@ -437,6 +471,7 @@
         caja.appendChild(b);
       });
       marcar();
+      marcarHueco();
       return;
     }
 
@@ -553,6 +588,11 @@
       arrastrarFicha(f, [cajaEl], () => meter());
       tab.appendChild(f);
     });
+    // Filas equilibradas: 4 → 2+2, 5 → 3+2, 7 → 4+3 (flex-wrap a lo ancho
+    // dejaba una ficha sola en la segunda fila y parecía señalada).
+    const nFichas = fichas.length;
+    const colsF = nFichas <= 3 ? Math.max(1, nFichas) : (nFichas === 4 ? 2 : (nFichas <= 6 ? 3 : 4));
+    tab.style.maxWidth = (colsF * 78) + 'px';
     zona.appendChild(tab);
     if (tab.querySelectorAll('.ficha').length && !tab.querySelector('.ficha[data-ok="1"]')) {
       setTimeout(() => { S.terminado = true; exito(null); }, 900);
@@ -590,17 +630,37 @@
     escEl.classList.remove('dentro', 'sale');
     void escEl.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
-    decir((act.voz || {}).instruccion || '');
+    // Latido de fase: el servidor apunta que esta pantalla se ha pintado. Con
+    // esto y /api/intento, /api/salud dice qué paso se quedó colgado.
+    pedir('/api/vista', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ indice: d.indice }),
+    }, 4000).catch(() => {});
+    // La consigna espera a la felicitación anterior (con tope) para no pisarla.
+    const ins = (act.voz || {}).instruccion || '';
+    Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
+      .then(() => { if (S.i === d.indice && !S.cerrado) decir(ins); });
   }
 
   async function cargar(i) {
-    const r = await fetch('/api/escena?i=' + i, { headers: { Accept: 'application/json' } });
-    if (r.status === 401 || r.status === 403) { location.href = '/entrar'; return; }
-    const datos = await r.json();
-    if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
-    S.i = i; S.data = datos;
-    if (!S.data.versionImg) S.data.versionImg = '';
-    montar();
+    for (let n = 0; n < 4; n += 1) {
+      try {
+        const r = await pedir('/api/escena?i=' + i, { headers: { Accept: 'application/json' } }, 6000);
+        if (r.status === 401 || r.status === 403) { location.href = '/entrar'; return; }
+        const datos = await r.json();
+        if (datos.fin) { cerrar(datos.motivo || 'fin'); return; }
+        S.i = i; S.data = datos;
+        if (!S.data.versionImg) S.data.versionImg = '';
+        montar();
+        return;
+      } catch (e) { await new Promise(r2 => setTimeout(r2, 500 * (n + 1))); }
+    }
+    // Cuatro intentos sin red: se dice y se deja reintentar con un toque.
+    const b = $('#bocadillo-txt');
+    if (b) b.textContent = 'Sin conexión. Toca aquí para seguir.';
+    S.terminado = true;
+    const glo = $('#bocadillo');
+    if (glo) glo.addEventListener('click', () => { S.terminado = false; cargar(i); }, { once: true });
   }
 
   function cerrar(motivo) {
@@ -617,7 +677,7 @@
     despertarAudio();
     const ini = $('#inicio');
     if (ini) { ini.classList.add('fuera'); setTimeout(() => ini.remove(), 350); }
-    cargar(0);
+    cargar(Number(new URLSearchParams(location.search).get('i')) || 0);
   }
   function init() {
     const ini = $('#inicio');

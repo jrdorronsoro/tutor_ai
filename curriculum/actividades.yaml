@@ -167,7 +167,7 @@ actividades:
     estado: propuesto
     objetivo: unir la cifra del 6 al 10 con la cantidad de objetos que le toca
     voz:
-      instruccion: Toca el grupo de seis.
+      instruccion: Toca el grupo de la cifra.
       ejemplo: Seis es esta cifra. Busca seis cosas.
       refuerzo:
         - ¡Ese grupo tiene seis! Muy bien.
@@ -507,10 +507,11 @@ actividades:
       cierre: Palabra escrita. ¡Buen trabajo!
     parametros:
       modo: palabra
-      palabra: DINO
+      palabra: SOL
     escalones:
-      - {nivel: 1, palabra: DINO}
-      - {nivel: 2, palabra: REX}
+      # Tres, cuatro y cinco letras: subir de nivel se nota en el largo.
+      - {nivel: 1, palabra: SOL}
+      - {nivel: 2, palabra: DINO}
       - {nivel: 3, palabra: HUESO}
     errores:
       - tipo: empieza-por-el-final
