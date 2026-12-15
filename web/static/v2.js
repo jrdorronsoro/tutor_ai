@@ -349,10 +349,19 @@
         // Primero se cuentan todos seguidos (con el número encima de cada
         // balón: 1, 2… 3) y después se dice la cuenta: dos más uno son tres.
         explicar: async () => {
-          await numerar([...g1.children, ...g2.children], 1);
+          // 1,2,3,4 (primer grupo) → «más uno» (segundo grupo) → «son cinco».
+          // Cada paso se ve: grupo iluminado y número encima de sus huevos.
+          const o1 = [...g1.children], o2 = [...g2.children];
+          g1.classList.add('foco');
+          await numerar(o1, 1);
+          g1.classList.remove('foco');
+          g2.classList.add('foco');
+          badgeSobre(g2, b);
+          await decir(`más ${PAL[b] || b}`);
+          g2.classList.remove('foco');
           res.textContent = String(a + b); res.classList.add('lleno');
+          await decir(`son ${PAL[a + b] || (a + b)}`);
         },
-        frase: `${PAL[a] || a} más ${PAL[b] || b} son ${PAL[a + b] || (a + b)}.`,
       }));
       return;
     }

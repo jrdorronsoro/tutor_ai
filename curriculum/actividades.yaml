@@ -569,7 +569,9 @@ actividades:
       cierre: Sumar es juntar. ¡A jugar!
     parametros:
       modo: suma
-      imagenes: [huevo-circulo-1, huevo-circulo-2, huevo-cuadrado-1]
+      # Todos los huevos del mismo dibujo: mezclar formas (uno cuadrado entre
+      # redondos) confunde y no es parte de la tarea, que es sumar.
+      imagenes: [huevo-circulo-1]
     escalones:
       - {nivel: 1, a: 1, b: 1}
       - {nivel: 2, a: 2, b: 1}

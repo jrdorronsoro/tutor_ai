@@ -363,6 +363,7 @@ body.v2{background:radial-gradient(120% 80% at 50% -6%,#1b2c62 0%,#0d1838 44%,#0
   filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(63,224,197,.28))}
 
 /* 6 · grupos: panel sólido (el discontinuo queda solo para huecos vacíos) */
+.grupo.foco{border-color:rgba(183,245,107,.85);box-shadow:0 0 0 3px rgba(183,245,107,.18),0 0 20px rgba(183,245,107,.3),inset 0 2px 10px rgba(0,0,0,.42)}
 .grupo,.nido-fila{border-style:solid;border-width:1px;border-color:rgba(63,224,197,.26);
   background:linear-gradient(180deg,rgba(18,34,74,.80),rgba(10,20,48,.80));
   box-shadow:inset 0 2px 10px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06)}
