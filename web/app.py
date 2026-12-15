@@ -1045,7 +1045,7 @@ def ver_v2(request: Request, ident: str, nivel: int = 1, pin: str = ""):
     return resp
 
 
-def _escena_payload(fila, i: int):
+def _escena_payload(fila, i: int, anotar: bool = True):
     """JSON de la escena `i` (lo comparten /api/escena y /api/intento).
 
     De paso apunta la fase como vista: así un solo viaje de red por paso basta
@@ -1057,7 +1057,7 @@ def _escena_payload(fila, i: int):
         return None
     act = ctx["actividad"]
     comp = ctx["companero"]
-    if not act.get("_previa"):
+    if anotar and not act.get("_previa"):
         try:
             with bd() as c:
                 _fase(c, fila["id"], i, act["id"], vista=time.time())
@@ -1143,13 +1143,13 @@ def intento(request: Request, cuerpo: dict = Body(...)):
         print(f"[v2] fase sesion={fila['id']} paso={indice + 1} completada {act['id']} "
               f"acierto={int(acierto)} ayuda={nivel_ayuda} ms={ms}", flush=True)
     siguiente = indice + 1
-    escena = None
+    escena: dict = {"fin": True}
     if siguiente < len(plan):
         try:
             # El plan pudo cambiar (nivel adaptado arriba): se relee la fila.
             with bd() as c:
                 fila = c.execute("SELECT * FROM sesiones WHERE id=?", (fila["id"],)).fetchone()
-            escena = _escena_payload(fila, siguiente)
+            escena = _escena_payload(fila, siguiente, False) or {"fin": True}
         except Exception as exc:
             print(f"[v2] escena siguiente no adelantada: {type(exc).__name__}: {exc}", flush=True)
     return JSONResponse({"siguiente": f"/j/{siguiente}" if siguiente < len(plan) else "/fin",
@@ -1208,7 +1208,8 @@ def api_salud(request: Request, sesion_id: int = 0, pin: str = ""):
         pasos.append({"paso": i + 1, "actividad": p["id"], "vista": bool(f.get("vista")),
                       "completado": bool(f.get("completado")), "acierto": f.get("acierto"),
                       "ayuda": f.get("ayuda"), "ms": f.get("ms"),
-                      "colgada": bool(f.get("vista")) and not f.get("completado")})
+                      "colgada": (bool(f.get("vista")) and not f.get("completado")
+                                  and (time.time() - (f.get("vista") or 0)) > 120)})
     return JSONResponse({"sesion": sid, "total": len(plan),
                          "completados": sum(1 for x in pasos if x["completado"]),
                          "colgadas": [x["paso"] for x in pasos if x["colgada"]],
@@ -1433,8 +1434,10 @@ def figura(ident: str) -> str:
         h = hexa.lstrip("#")
         if len(h) == 3:
             h = "".join(ch * 2 for ch in h)
+        # la sombra tira a violeta noche, no a gris: es el mismo mundo de color
         return "#%02x%02x%02x" % tuple(
-            min(255, int(int(h[i:i + 2], 16) * f)) for i in (0, 2, 4))
+            min(255, int(int(h[i:i + 2], 16) * f + v * (1 - f)))
+            for i, v in zip((0, 2, 4), (43, 35, 88)))
 
     def luz(cx, cy, rx, ry, giro=-30):
         """Brillo: blanco plano, sin contorno, arriba a la izquierda."""
@@ -1442,8 +1445,10 @@ def figura(ident: str) -> str:
                 f'fill-opacity=".6" stroke="none" transform="rotate({giro} {cx} {cy})"/>')
 
     def hoja(cuerpo: str) -> str:
+        # misma sombra de apoyo en todas: apoya la figura en el suelo
         return (f'<svg viewBox="0 0 100 100" fill="none" stroke="{TINTA}" '
                 f'stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'
+                '<ellipse cx="50" cy="95" rx="26" ry="4" fill="#050a1a" fill-opacity=".28" stroke="none"/>'
                 f'{cuerpo}</svg>')
 
     c = _color(ident)
@@ -1649,7 +1654,8 @@ def api_voz(t: str = ""):
     if ruta is None:
         raise HTTPException(503, "voz no disponible")
     return FileResponse(ruta, media_type="audio/wav",
-                        headers={"Cache-Control": "public, max-age=604800"})
+                        headers={"Cache-Control": "public, max-age=604800",
+                                 "Content-Encoding": "identity"})
 
 
 _VERSION_VOZ: str | None = None
@@ -1749,7 +1755,7 @@ def imagen(ident: str):
                 # el id trae su color: solo vale si coincide con el del dibujo
                 pedido = [c for c in ("azul", "amarilla", "amarillo", "roja", "rojo",
                                       "blanca", "blanco", "verde", "morada", "morado") if c in ident]
-                if not pedido or not set(pedido) <= set(COLOR_ARTE[color]):
+                if pedido and not set(pedido) <= set(COLOR_ARTE[color]):
                     # Ojo: `continue` y no `break`. Con una entrada por familia el
                     # break caía al SVG; ahora hay una por color y el break se
                     # llevaba por delante la entrada buena (pokébola azul → SVG).

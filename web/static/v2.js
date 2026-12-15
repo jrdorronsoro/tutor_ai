@@ -11,6 +11,7 @@
   const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false, pista: false, iniciado: false };
   let ctx = null, fuente = null, turno = 0, hablando = false, vozActual = Promise.resolve();
   const cache = new Map();
+  const enVuelo = new Map();
   // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
   // y sin esto la pantalla no avanzaba nunca (ni la voz, ni el intento, ni la
   // escena siguiente). Todo lo que cruza la red pasa por aquí.
@@ -36,13 +37,22 @@
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
   }
   async function sonar(texto, mio) {
+    if (!ctx) return 'error';
     const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
     let bufer = cache.get(url);
-    if (!bufer) {
-      const res = await pedir(url, null, 4000, 'buffer');
-      if (!res.r.ok) return 'error';
-      bufer = await ctx.decodeAudioData(res.datos);
-      cache.set(url, bufer);
+    if (bufer) { cache.delete(url); cache.set(url, bufer); }   // LRU
+    else {
+      // Si el audio ya se está descargando (calentar o decir previo), se espera
+      // a esa misma promesa en vez de pedirlo dos veces.
+      if (enVuelo.has(url)) { try { await enVuelo.get(url); } catch (e) { /* no */ } }
+      bufer = cache.get(url);
+      if (!bufer) {
+        const res = await pedir(url, null, 4000, 'buffer');
+        if (!res.r.ok) return 'error';
+        bufer = await ctx.decodeAudioData(res.datos);
+        cache.set(url, bufer);
+        if (cache.size > 32) cache.delete(cache.keys().next().value);
+      }
     }
     if (mio !== turno) return 'descartada';
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } }
@@ -83,13 +93,15 @@
     // Deja el audio en caché desde ya: cuando toque sonar no se espera al TTS.
     if (!texto || !ctx || S.mudo) return;
     const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
-    if (cache.has(url)) return;
-    try {
-      const res = await pedir(url, null, 4000, 'buffer');
-      if (!res.r.ok) return;
-      cache.set(url, await ctx.decodeAudioData(res.datos));
-      if (cache.size > 32) cache.delete(cache.keys().next().value);
-    } catch (e) { /* da igual: se pedirá al hablar */ }
+    if (cache.has(url) || enVuelo.has(url)) return;
+    enVuelo.set(url, (async () => {
+      try {
+        const res = await pedir(url, null, 4000, 'buffer');
+        if (!res.r.ok) return;
+        cache.set(url, await ctx.decodeAudioData(res.datos));
+        if (cache.size > 32) cache.delete(cache.keys().next().value);
+      } catch (e) { /* da igual: se pedirá al hablar */ }
+    })().finally(() => enVuelo.delete(url)));
   }
 
   // --------------------------------------------------------- utilidades ---
@@ -797,7 +809,6 @@
     // La consigna espera a la felicitación anterior (con tope) para no pisarla.
     const ins = (act.voz || {}).instruccion || '';
     calentar(ins);
-    calentar((act.voz || {}).ayuda || '');
     Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
       .then(() => { if (S.i === d.indice && !S.cerrado && !S.terminado) decir(ins); });
   }

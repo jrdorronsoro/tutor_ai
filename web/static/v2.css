@@ -76,8 +76,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .bocadillo{display:flex;align-items:center;gap:10px;min-height:52px;padding:2px 4px}
 .bocadillo-txt{font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.2px;color:#fff;
   text-shadow:0 2px 0 rgba(4,10,30,.55),0 0 22px rgba(63,224,197,.35)}
-.bocadillo.hablando .bocadillo-txt{animation:late .9s ease-in-out infinite}
-@keyframes late{0%,100%{text-shadow:0 2px 0 rgba(4,10,30,.55),0 0 22px rgba(63,224,197,.35)}50%{text-shadow:0 2px 0 rgba(4,10,30,.55),0 0 30px rgba(183,245,107,.75)}}
+.bocadillo.hablando .bocadillo-txt{animation:lateVoz .9s ease-in-out infinite}
+@keyframes lateVoz{0%,100%{text-shadow:0 2px 0 rgba(4,10,30,.55),0 0 22px rgba(63,224,197,.35)}50%{text-shadow:0 2px 0 rgba(4,10,30,.55),0 0 30px rgba(183,245,107,.75)}}
 
 /* zona de tarea: sobre la charca */
 .zona{position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;
@@ -527,3 +527,27 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ambar);outline-offs
   .luciernaga,.orbe::before,.bocadillo-txt,.num.pista,.letra-op.pista,.hueco-letra.ahora,.careta{animation:none !important}
   .destello,.lucecita,.vuela{display:none !important}
 }
+
+/* 18 · segunda ronda de arte (estilos, escena y detalles) */
+.constelacion{position:absolute;inset:0;width:100%;height:62%;opacity:.85;pointer-events:none}
+.tw{transform-box:fill-box;transform-origin:center;animation:titila 3.2s ease-in-out infinite}
+@keyframes titila{0%,100%{opacity:1}50%{opacity:.28;transform:scale(.75)}}
+.mariposa{position:absolute;left:12%;top:22%;width:46px;pointer-events:none;
+  animation:revuela 24s ease-in-out infinite}
+.mariposa .ala{transform-box:fill-box;animation:aletea .34s ease-in-out infinite alternate}
+.mariposa .ala.izq{transform-origin:100% 50%}
+.mariposa .ala.der{transform-origin:0 50%}
+@keyframes aletea{to{transform:scaleX(.58)}}
+@keyframes revuela{0%,100%{transform:translate(0,0) rotate(0)}
+  25%{transform:translate(70px,-40px) rotate(9deg)} 50%{transform:translate(180px,4px) rotate(0)}
+  75%{transform:translate(80px,-22px) rotate(-7deg)}}
+.hueco-letra{box-shadow:inset 0 4px 10px rgba(0,0,0,.35)}
+.hueco-letra:has(.puesta){border-color:rgba(183,245,107,.55);
+  background:linear-gradient(180deg,rgba(26,62,58,.78),rgba(10,24,34,.88))}
+.nido-fila{background-image:linear-gradient(180deg,rgba(18,34,74,.80),rgba(10,20,48,.80)),
+  repeating-linear-gradient(115deg,rgba(232,178,90,.08) 0 6px,transparent 6px 14px)}
+.caja.encima,.caja.listo{box-shadow:inset 0 14px 30px rgba(0,0,0,.7),0 0 0 4px rgba(183,245,107,.22),0 0 26px rgba(183,245,107,.35)}
+.plato{position:relative}
+.plato::before{content:"";position:absolute;inset:14% 12%;border-radius:50%;pointer-events:none;
+  border:1.5px solid rgba(255,255,255,.12);box-shadow:inset 0 3px 8px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion: reduce){.mariposa,.ala,.tw{animation:none !important}}
