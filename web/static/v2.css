@@ -553,10 +553,19 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ambar);outline-offs
 @media (prefers-reduced-motion: reduce){.mariposa,.ala,.tw{animation:none !important}}
 
 /* 19 · leer por sílabas: la letra y la vocal a la vista, y el dibujo al final */
-.hueco-silaba .sil-letras{display:inline-flex;align-items:center;gap:3px;font-weight:900;font-size:.68em;opacity:.7;color:#fff;line-height:1}
+.hueco-silaba .sil-letras{display:inline-flex;align-items:center;gap:3px;font-weight:900;font-size:clamp(13px,3.6vw,19px);opacity:.7;color:#fff;line-height:1}
 .hueco-silaba .sil-letras i{font-style:normal;opacity:.65;font-size:.8em}
 .hueco-silaba.ahora .sil-letras{opacity:1}
 .dibujo-palabra{width:clamp(64px,17vw,104px);height:auto;align-self:center;border-radius:16px;
   filter:drop-shadow(0 5px 9px rgba(0,0,0,.45));animation:aparece .4s ease-out both}
 @keyframes aparece{from{opacity:0;transform:scale(.7) rotate(-6deg)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.dibujo-palabra{animation:none !important}}
+
+/* 20 · sílabas: tres sílabas caben en una fila a 390 y el dibujo va debajo */
+.huecos.silabas:has(.hueco-silaba:nth-child(5)){gap:5px}
+.huecos.silabas:has(.hueco-silaba:nth-child(5)) .hueco-silaba{min-width:56px;padding:0 5px}
+.huecos.silabas:has(.hueco-silaba:nth-child(5)) .hueco-silaba .letra-guia,
+.huecos.silabas:has(.hueco-silaba:nth-child(5)) .hueco-silaba .puesta{font-size:30px}
+.huecos.silabas:has(.hueco-silaba:nth-child(5)) .signo{font-size:20px}
+.huecos.silabas:has(.hueco-silaba:nth-child(5)) .silaba-res{min-width:72px;padding:0 6px;font-size:24px}
+.dibujo-palabra{width:clamp(96px,26vw,148px)}

@@ -693,7 +693,10 @@
               const dibujo = el('img', 'dibujo-palabra');
               dibujo.src = '/img/' + palabra.toLowerCase() + '-1.svg?v=' + (S.data.versionImg || '');
               dibujo.alt = '';
-              huecos.appendChild(dibujo);
+              zona.appendChild(dibujo);   // debajo de la ecuación, no dentro
+              // La burbuja también lo dice: la palabra descubierta se lee y se ve.
+              const boca = $('#bocadillo-txt');
+              if (boca) boca.textContent = '¡' + palabra + '!';
               vozEvento('palabra', { palabra });
               exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
               return;

@@ -1045,3 +1045,52 @@ las palabras traían consonantes que aún no toca (C, S, L: CASA, LUNA).
 **Verificado.** `validar_contenido.py` OK; `qa_v2.py --solo
 act-cr3-leer-silabas` 3/3 a 390×844 (también el nivel de tres sílabas); captura
 revisada a 390 (tres huecos con `T+O`, `M+A`, `T+E`, sin desbordes).
+
+
+## ADR-033 — La voz no se pierde: contenedor con 2 CPU, síntesis aparte y reintento
+
+**Problema (owner, 16-12).** «El audio sigue funcionando a ratos, en las de
+lectura a veces dice las letras y las sílabas y otras no»; al descubrir la
+palabra no se oía.
+
+**Evidencia (log de voz de producción, 108 eventos de una sesión real).** 7
+descargas de voz fallidas con motivo `red`: la lección de sílabas (`calentar`
+de 3 fórmulas a la vez), «La ene con la o suena no.» y la frase de la palabra
+(«pa, ta, ta... patata. ¡PATATA!…»). Causa: el tope de descarga era 4 s y la
+síntesis en frío tardaba 2,7–3 s con el contenedor a **0,4 CPU** (`--cpus 0.4`),
+en serie bajo el candado global del TTS; 3–4 peticiones a la vez pasaban del
+tope y se abandonaban. El `fetch` abortado dejaba la frase sin sonar (error
+silencioso en pantalla). Además el precalentado corría en un **hilo** del
+servidor y, al compartir candado, una frase nueva podía esperar 9,4 s detrás
+de él (medido).
+
+**Decisión.**
+- **Contenedor con 2 CPU y 768 MB** (`deploy/run.sh`, `set_password.sh`): la
+  síntesis en frío pasa de 3,6–5,7 s a 0,9–1,9 s.
+- **Precalentado en proceso aparte** (`voz.precalentar` lanza un hijo con la
+  lista de frases y comparte `/data/voz`; el `.tmp` del WAV lleva el pid). Así
+  no compite por el candado del servidor.
+- **Frases dinámicas primero en el precalentado** (`_frases_dinamicas`): las 20
+  fórmulas «La eme con la a suena ma.», las sílabas sueltas, la frase de fin de
+  palabra y el refuerzo de cada palabra, números en minúscula («uno»…), «más N»,
+  «son N», «¿Qué palabra sale?», «Casi. Mira otra vez.», «¡Dentro!».
+- **Descarga con tope de 9 s y segundo intento** (`eventos reintento`/`error`).
+- **`decir()` calienta la frase siguiente de la cola** mientras suena la actual;
+  en sílabas ya no se descargan 3–4 fórmulas a la vez; `montar()` calienta
+  también el refuerzo.
+- **`despertarAudio()` en cualquier `pointerdown`** (global, captura) y
+  `ctx.onstatechange` → `bombear()`: si el móvil duerme el AudioContext la
+  frase se registra como `pausa` y no se bloquea la pantalla.
+- **La palabra se dice y se ve**: al completarla suena
+  «pa, ta, ta… patata. ¡PATATA! Lo has leído tú.», el bocadillo pasa a
+  «¡PATATA!», el resultado se pinta en verde y el dibujo aparece debajo de la
+  ecuación (no dentro de la fila).
+
+**Interfaz de sílabas.** Las tres sílabas caben en una fila a 390 px
+(`:has(.hueco-silaba:nth-child(5))` aprieta huecos y signos); las letras
+pequeñas del hueco («P + A») van en `clamp(13px, 3.6vw, 19px)`; el dibujo
+`clamp(96px, 26vw, 148px)` debajo.
+
+**Verificado.** `probar_voz.py` 12 pasos: 0 solapes, 0 errores; `qa_v2.py`
+sílabas 3/3 a 390×844 y suma 3/3; `probar_avance.py` OK; capturas antes/después
+de nivel 2 y 3 revisadas a 390; frase nueva en caliente: 0,9–1,9 s.
