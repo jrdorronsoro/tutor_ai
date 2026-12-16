@@ -171,11 +171,11 @@
           try { r = await reproducir(x.texto, mio); } catch (e) { r = 'error'; }
           if (actual === x) actual = null;
           if (r === 'suspendido') {
-            // El móvil durmió el AudioContext (bloqueo, otra app): la frase se
-            // queda pendiente y vuelve al tacto, no se pierde.
+            // El móvil durmió el AudioContext (bloqueo, otra app). La frase no
+            // se oye, pero NO se hace esperar a la pantalla: se resuelve y se
+            // sigue. Cualquier toque despierta el audio (pointerdown global) y
+            // el contexto avisa por onstatechange; la próxima frase ya sale.
             vozEvento('pausa', { texto: x.texto });
-            cola.unshift(x);
-            break;
           }
           if (!cola.length) {
             hablando = false;
@@ -185,13 +185,7 @@
         }
       } finally {
         bombeando = false;
-        if (cola.length) {
-          if (ctx && ctx.state === 'running') bombear();
-          else {
-            hablando = false;
-            const g2 = $('#bocadillo'); if (g2) g2.classList.remove('hablando');
-          }
-        }
+        if (cola.length) bombear();      // algo entró justo al terminar el bucle
       }
     })();
   }
