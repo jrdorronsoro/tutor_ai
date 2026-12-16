@@ -76,7 +76,9 @@ def hablar(texto: str) -> Path | None:
     with _candado:
         if destino.exists():            # otra petición pudo generarlo
             return destino
-        temporal = destino.with_suffix(".tmp")
+        # nombre temporal único por proceso: el precalentado corre en otro
+        # proceso y ambos pueden sintetizar la misma frase a la vez
+        temporal = destino.with_name(destino.stem + f".{os.getpid()}.tmp")
         t0 = time.time()
         with wave.open(str(temporal), "wb") as w:
             voz.synthesize_wav(texto, w, syn_config=_config)
@@ -89,16 +91,40 @@ def hablar(texto: str) -> Path | None:
     return destino
 
 
-def precalentar(frases: list[str]) -> None:
-    """Genera en segundo plano las frases fijas del banco."""
-    if not disponible():
-        return
-
-    def tarea():
-        for frase in frases:
+def _precalentar_desde(ruta: str) -> None:
+    """Recorre un fichero de frases (una por línea) sintetizándolas."""
+    with open(ruta, encoding="utf-8") as f:
+        for frase in f.read().splitlines():
+            if not frase.strip():
+                continue
             try:
                 hablar(frase)
-            except Exception as exc:      # no romper el arranque por una frase
-                print(f"[voz] no pude sintetizar «{frase[:30]}»: {type(exc).__name__}")
+            except Exception as exc:      # una frase mala no para el resto
+                print(f"[voz] no pude sintetizar «{frase[:30]}»: {type(exc).__name__}", flush=True)
 
-    threading.Thread(target=tarea, daemon=True).start()
+
+def precalentar(frases: list[str]) -> None:
+    """Genera en segundo plano las frases fijas del banco.
+
+    En un PROCESO APARTE, no en un hilo: dentro del servidor el candado del
+    TTS es global y el precalentado (minutos de síntesis) hacía esperar las
+    frases del niño detrás de las suyas (medido: 9,4 s para una frase nueva).
+    El caché es el mismo directorio en disco, así que lo sintetizado aquí lo
+    ve el servidor; si el hijo falla, no pasa nada, se sintetiza al pedirlo.
+    """
+    if not disponible():
+        return
+    try:
+        import subprocess
+        import sys
+        CACHE.mkdir(parents=True, exist_ok=True)
+        listado = CACHE / f".precalentar.{os.getpid()}.txt"
+        listado.write_text("\n".join(x.replace("\n", " ") for x in frases), encoding="utf-8")
+        entorno = {**os.environ}
+        entorno["PYTHONPATH"] = os.path.dirname(os.path.abspath(__file__)) + os.pathsep + entorno.get("PYTHONPATH", "")
+        codigo = ("import voz; voz._precalentar_desde(%r); "
+                  "import os; os.remove(%r)") % (str(listado), str(listado))
+        subprocess.Popen([sys.executable, "-c", codigo], env=entorno,
+                         stdout=None, stderr=None, close_fds=True)
+    except Exception as exc:
+        print(f"[voz] precalentado no arrancado: {type(exc).__name__}: {exc}", flush=True)
