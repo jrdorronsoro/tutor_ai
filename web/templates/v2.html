@@ -22,9 +22,9 @@
 
     <header class="hud">
       <div class="quien" aria-hidden="true">
-        <img class="careta" id="careta" src="/static/arte/r-cohete.png" alt="">
+        <img class="careta" id="careta" src="/static/arte/r-cohete.webp?v={{ version_img() }}" alt="">
       </div>
-      <div class="pips" id="pips" aria-label="Progreso"></div>
+      <div class="pips" id="pips" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"></div>
       <div class="mandos">
         <button class="redondo" id="repetir" aria-label="Repetir la consigna">
           <svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -58,7 +58,7 @@
       <a class="adulto" href="/adulto">Adulto</a>
     </footer>
 
-    <div class="inicio" id="inicio">
+    <div class="inicio" id="inicio" role="dialog" aria-modal="true" aria-labelledby="saludo">
       <div class="tarjeta-inicio">
         <button class="orbe" type="button" aria-label="Empezar">
           <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -67,7 +67,7 @@
             <circle cx="11" cy="39" r="1.8" fill="#06261f" opacity=".55"/>
           </svg>
         </button>
-        <p class="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
+        <p class="saludo" id="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
         <p class="pista-inicio">Toca el círculo para empezar</p>
       </div>
     </div>

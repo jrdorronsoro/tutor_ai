@@ -42,7 +42,7 @@ _config = None
 
 
 def disponible() -> bool:
-    return _modelo().exists()
+    return MODELO.is_file()
 
 
 def _cargar():
@@ -59,8 +59,9 @@ def _cargar():
 
 
 def _ruta(texto: str) -> Path:
-    CACHE.mkdir(parents=True, exist_ok=True)
-    clave = f"{texto}|{LENTO}|{_modelo().name}"
+    if not CACHE.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+    clave = f"{texto}|{LENTO}|{MODELO.name}"
     return CACHE / (hashlib.sha1(clave.encode()).hexdigest()[:16] + ".wav")
 
 

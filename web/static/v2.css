@@ -569,3 +569,23 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ambar);outline-offs
 .huecos.silabas:has(.hueco-silaba:nth-child(5)) .signo{font-size:20px}
 .huecos.silabas:has(.hueco-silaba:nth-child(5)) .silaba-res{min-width:72px;padding:0 6px;font-size:24px}
 .dibujo-palabra{width:clamp(96px,26vw,148px)}
+
+/* 21 · auditoria 2026-12-16: animaciones solo al entrar, estados consistentes,
+   letras de silaba legibles, pips visibles y reduced-motion completo */
+.obj{animation:objetoEntra .52s cubic-bezier(.34,1.56,.64,1) both}
+.lucero{filter:none;animation:none}
+.obj.contada{transform:none;transition:filter .18s ease}
+.ficha.mal{animation:no .38s ease}
+.letra-op.bien,.op-grupo.bien,.ficha.bien{animation:bien .5s cubic-bezier(.34,1.56,.64,1)}
+.hueco-silaba .sil-letras{font-size:clamp(17px,4.8vw,24px);opacity:.85}
+.pip{background:rgba(185,199,232,.70)}
+button:disabled{cursor:default}
+@media (max-width:350px){
+  .pips{gap:1px;overflow:hidden}
+  .pip{width:4px;height:4px;flex:0 0 4px}
+  .pip.ahora{width:12px;flex:0 0 12px}
+}
+@media (prefers-reduced-motion: reduce){
+  .num.bien,.num.mal,.letra-op.mal,.op-grupo.mal,.cifra-grande.acertada,.hueco-letra.ahora,
+  .ficha.mal,.letra-op.bien,.op-grupo.bien,.ficha.bien{animation:none !important}
+}

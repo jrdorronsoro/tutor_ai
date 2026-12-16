@@ -76,11 +76,27 @@ def _version_estaticos() -> str:
 VERSION = _version_estaticos()
 
 app = FastAPI(title="Tutor")
+# .webp no siempre viene en la tabla de mimetypes: sin esto StaticFiles lo
+# servia como text/plain y el navegador no pintaba la imagen.
+import mimetypes  # noqa: E402
+mimetypes.add_type("image/webp", ".webp")
 app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
 # Compresión para HTML/JSON y cache larga de estáticos que llevan ?v= (huella
 # de versión: si el archivo cambia, cambia la URL).
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi import Body  # noqa: E402
+
+@app.middleware("http")
+async def sin_gzip_binario(request: Request, call_next):
+    """Los binarios no se recomprimen: GZipMiddleware de Starlette 0.41 solo
+    respeta Content-Encoding: identity (recomprimir PNG/fuentes a nivel 9 era
+    tirar CPU en cada imagen)."""
+    respuesta = await call_next(request)
+    ctype = respuesta.headers.get("content-type", "")
+    if ctype.startswith(("image/", "font/", "audio/")):
+        respuesta.headers["Content-Encoding"] = "identity"
+    return respuesta
+
 
 app.add_middleware(GZipMiddleware, minimum_size=700)
 
@@ -228,6 +244,19 @@ def cargar_misiones() -> list[dict]:
     return _cache["mis"][1]["misiones"]
 
 
+def cargar_habilidades() -> list[dict]:
+    """Habilidades del curriculum (cacheado por mtime: se parseaba en cada
+    peticion y solo fin/album/panel ya gastaban 25-80 ms por YAML)."""
+    ruta = CURRICULO / "habilidades.yaml"
+    m = ruta.stat().st_mtime if ruta.exists() else 0
+    guardado = _cache.get("habilidades")
+    if guardado and guardado[0] == m:
+        return guardado[1]
+    datos = cargar_yaml("habilidades.yaml")["habilidades"]
+    _cache["habilidades"] = (m, datos)
+    return datos
+
+
 def cargar_imagenes() -> dict:
     """Manifiesto de imágenes: ids válidos y su tema (cacheado por mtime)."""
     ruta = next((p for p in (RAIZ / "assets" / "img" / "manifest.yaml",
@@ -270,9 +299,10 @@ def dominio() -> dict[str, dict]:
         return {f["habilidad"]: dict(f) for f in c.execute("SELECT * FROM dominio")}
 
 
-def actualizar_dominio(habilidad: str, acierto: bool, ayuda: bool) -> None:
+def actualizar_dominio(habilidad: str, acierto: bool, ayuda: bool, conexion=None) -> None:
     """Elo suave: sube con acierto sin ayuda, baja con fallo (ADR-004)."""
-    with bd() as c:
+    contexto = bd() if conexion is None else conexion
+    with contexto as c:
         fila = c.execute("SELECT p, n FROM dominio WHERE habilidad=?", (habilidad,)).fetchone()
         p, n = (fila["p"], fila["n"]) if fila else (0.5, 0)
         if acierto and not ayuda:
@@ -300,17 +330,20 @@ def actualizar_estado(habilidad: str, conexion=None) -> None:
     """
     contexto = bd() if conexion is None else conexion
     with contexto as c:
-        filas = [dict(r) for r in c.execute(
-            "SELECT acierto, ayuda, creado FROM intentos WHERE habilidad=? ORDER BY creado DESC",
-            (habilidad,))]
-        if not filas:
+        # Agregado en SQL y seguidos sobre los ultimos 200: antes se traia TODO
+        # el historial de la habilidad en cada intento (39 ms con 20.000 filas).
+        f = c.execute(
+            "SELECT COUNT(*) AS n, "
+            "SUM(CASE WHEN acierto=1 AND COALESCE(ayuda,0)=0 THEN 1 ELSE 0 END) AS ok, "
+            "AVG(COALESCE(ayuda,0)) AS ay, MAX(creado) AS ult "
+            "FROM intentos WHERE habilidad=?", (habilidad,)).fetchone()
+        n = f["n"] if f else 0
+        if not n:
             return
-        n = len(filas)
-        tasa = sum(1 for f in filas if f["acierto"] and not f["ayuda"]) / n
-        ayuda_media = sum(f["ayuda"] or 0 for f in filas) / n
         seguidos = 0
-        for f in filas:
-            if f["acierto"] and not f["ayuda"]:
+        for r in c.execute("SELECT acierto, ayuda FROM intentos WHERE habilidad=? "
+                           "ORDER BY creado DESC LIMIT 200", (habilidad,)):
+            if r["acierto"] and not r["ayuda"]:
                 seguidos += 1
             else:
                 break
@@ -319,8 +352,8 @@ def actualizar_estado(habilidad: str, conexion=None) -> None:
             "VALUES(?,?,?,?,?,?,?) ON CONFLICT(habilidad) DO UPDATE SET "
             "tasa=excluded.tasa, n=excluded.n, sin_ayuda_seguidos=excluded.sin_ayuda_seguidos, "
             "ayuda_media=excluded.ayuda_media, ultima=excluded.ultima, recalculado=excluded.recalculado",
-            (habilidad, round(tasa, 3), n, seguidos, round(ayuda_media, 2),
-             filas[0]["creado"], time.time()))
+            (habilidad, round(f["ok"] / n, 3), n, seguidos, round(f["ay"] or 0, 2),
+             f["ult"], time.time()))
 
 
 def estado_habilidades() -> dict[str, dict]:
@@ -338,8 +371,8 @@ def album() -> list[dict]:
     se enfría— y se vuelve a encender con la primera vez que se practica. Así el
     álbum tira de volver sin castigar la ausencia (ADR-026).
     """
-    destrezas = [h["id"] for h in cargar_yaml("habilidades.yaml")["habilidades"]]
-    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
+    destrezas = [h["id"] for h in cargar_habilidades()]
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_habilidades()}
     est = estado_habilidades()
     ahora = time.time()
     cromos = []
@@ -1104,10 +1137,13 @@ def intento(request: Request, cuerpo: dict = Body(...)):
         return JSONResponse({"error": "sesion"}, status_code=401)
     if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
-    indice = int(cuerpo.get("indice", 0))
+    try:
+        indice = int(cuerpo.get("indice", 0))
+        ms = int(cuerpo.get("ms", 0) or 0)
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "cuerpo"}, status_code=400)
     acierto = bool(cuerpo.get("acierto"))
     ayuda = cuerpo.get("ayuda", False)
-    ms = int(cuerpo.get("ms", 0))
     plan = json.loads(fila["plan"] or "[]")
     if not (0 <= indice < len(plan)):
         return JSONResponse({"fin": True})
@@ -1118,27 +1154,32 @@ def intento(request: Request, cuerpo: dict = Body(...)):
     # bool(2) lo dejaba en 1 y la bajada de nivel por guiado no existía.
     nivel_ayuda = int(ayuda) if isinstance(ayuda, int) and not isinstance(ayuda, bool) else int(bool(ayuda))
     nivel_ayuda = max(0, min(2, nivel_ayuda))
-    with bd() as c:
-        _f = c.execute("SELECT completado FROM fases WHERE sesion=? AND indice=?",
-                       (fila["id"], indice)).fetchone()
-    repetido = bool(_f and _f["completado"])
-    if not act.get("_previa") and not repetido:
-        # La previa no es un intento: no suma ni mueve el dominio.
-        actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0)
+    repetido = False
+    if not act.get("_previa"):
+        # Todo en UNA transaccion y la fase se reclama con UPDATE condicional:
+        # dos POST simultaneos del mismo indice ya no registran dos intentos
+        # ni mueven el nivel dos veces.
         with bd() as c:
-            c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
-                      "VALUES(?,?,?,?,?,?,?)",
-                      (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
-            _fase(c, fila["id"], indice, act["id"], completado=1, acierto=int(acierto),
-                  ayuda=nivel_ayuda, ms=ms, fin=time.time())
-            actualizar_estado(act["habilidad"], c)
-            # Adaptación dentro de la sesión, no al día siguiente: si resuelve sin
-            # ayuda, el siguiente paso sube; si necesita que se lo señalemos, baja.
-            if indice + 1 < len(plan):
-                delta = 1 if (acierto and nivel_ayuda == 0) else (-1 if nivel_ayuda >= 2 else 0)
-                siguiente = plan[indice + 1]
-                siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
-            c.execute("UPDATE sesiones SET plan=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), fila["id"]))
+            _fase(c, fila["id"], indice, act["id"])
+            cur = c.execute(
+                "UPDATE fases SET completado=1, acierto=?, ayuda=?, ms=?, fin=? "
+                "WHERE sesion=? AND indice=? AND COALESCE(completado,0)=0",
+                (int(acierto), nivel_ayuda, ms, time.time(), fila["id"], indice))
+            repetido = cur.rowcount == 0
+            if not repetido:
+                c.execute("INSERT INTO intentos(sesion,actividad,habilidad,acierto,ayuda,ms,creado) "
+                          "VALUES(?,?,?,?,?,?,?)",
+                          (fila["id"], act["id"], act["habilidad"], int(acierto), nivel_ayuda, ms, time.time()))
+                # La previa no es un intento: no suma ni mueve el dominio.
+                actualizar_dominio(act["habilidad"], acierto and nivel_ayuda == 0, nivel_ayuda > 0, conexion=c)
+                    # Adaptación dentro de la sesión, no al día siguiente: si resuelve
+                # sin ayuda, el siguiente paso sube; si le señalamos, baja.
+                if indice + 1 < len(plan):
+                    delta = 1 if (acierto and nivel_ayuda == 0) else (-1 if nivel_ayuda >= 2 else 0)
+                    siguiente = plan[indice + 1]
+                    siguiente["_nivel"] = max(1, min(3, int(siguiente.get("_nivel", 1)) + delta))
+                c.execute("UPDATE sesiones SET plan=? WHERE id=?",
+                          (json.dumps(plan, ensure_ascii=False), fila["id"]))
     if not act.get("_previa") and not repetido:
         print(f"[v2] fase sesion={fila['id']} paso={indice + 1} completada {act['id']} "
               f"acierto={int(acierto)} ayuda={nivel_ayuda} ms={ms}", flush=True)
@@ -1149,7 +1190,7 @@ def intento(request: Request, cuerpo: dict = Body(...)):
             # El plan pudo cambiar (nivel adaptado arriba): se relee la fila.
             with bd() as c:
                 fila = c.execute("SELECT * FROM sesiones WHERE id=?", (fila["id"],)).fetchone()
-            escena = _escena_payload(fila, siguiente, False) or {"fin": True}
+            escena = _escena_payload(fila, siguiente) or {"fin": True}
         except Exception as exc:
             print(f"[v2] escena siguiente no adelantada: {type(exc).__name__}: {exc}", flush=True)
     return JSONResponse({"siguiente": f"/j/{siguiente}" if siguiente < len(plan) else "/fin",
@@ -1170,8 +1211,8 @@ def api_vista(request: Request, cuerpo: dict = Body(...)):
         return JSONResponse({"error": "sesion"}, status_code=401)
     indice = int(cuerpo.get("indice", 0))
     plan = json.loads(fila["plan"] or "[]")
-    if indice >= len(plan):
-        return JSONResponse({"ok": False})
+    if not 0 <= indice < len(plan):
+        return JSONResponse({"error": "indice"}, status_code=400)
     act = plan[indice]
     with bd() as c:
         _fase(c, fila["id"], indice, act["id"], vista=time.time())
@@ -1245,7 +1286,7 @@ def fin(request: Request):
     manana = (por_estrenar or dormidos or [{"nombre": ""}])[0]["nombre"]
     # El cierre lo lee el adulto: «DE-2 · 5 de 5» no dice nada. Se usa el
     # nombre de la habilidad del currículo.
-    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_habilidades()}
     for h in hechas:
         h["nombre"] = nombres.get(h["habilidad"], h["habilidad"])
     return plantillas.TemplateResponse(request, "fin.html", {
@@ -1322,7 +1363,7 @@ def _panel() -> dict:
         sesiones = [dict(r) for r in c.execute(
             "SELECT id, inicio, segundos, mision, mision_ok FROM sesiones ORDER BY id DESC LIMIT 8")]
         total_seg = c.execute("SELECT COALESCE(SUM(segundos),0) FROM sesiones").fetchone()[0]
-    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_yaml("habilidades.yaml")["habilidades"]}
+    nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_habilidades()}
     for f in filas:
         # El adulto lee «DE-3» y no sabe qué es; el nombre del currículo sí.
         f["nombre"] = nombres.get(f["habilidad"], f["habilidad"])
@@ -1641,22 +1682,21 @@ async def api_log(request: Request):
     """
     try:
         cuerpo = await request.body()
-        if len(cuerpo) > 4000:
+        if len(cuerpo) > 16000:
             return {"ok": False}
         datos = json.loads(cuerpo.decode("utf-8", "replace"))
-        print("[voz] " + json.dumps(datos, ensure_ascii=False)[:600], flush=True)
+        eventos = datos if isinstance(datos, list) else [datos]
+        for ev in eventos[:60]:
+            print("[voz] " + json.dumps(ev, ensure_ascii=False)[:400], flush=True)
     except Exception:
         return {"ok": False}
     return {"ok": True}
 
 
 @app.post("/api/dicho")
-async def api_dicho(request: Request):
+def api_dicho(cuerpo: dict = Body(default={})):
     """Registra lo que el tutor acaba de decir, para poder leerlo después."""
-    try:
-        datos = await request.json()
-    except Exception:
-        return {"ok": False}
+    datos = cuerpo if isinstance(cuerpo, dict) else {}
     texto = (datos.get("texto") or "").strip()[:400]
     if texto:
         with bd() as c:
@@ -1666,8 +1706,13 @@ async def api_dicho(request: Request):
 
 
 @app.get("/api/voz")
-def api_voz(t: str = ""):
+def api_voz(request: Request, t: str = ""):
     """WAV de la frase. Se genera la primera vez y se cachea en disco."""
+    # Sin sesion cualquiera podia llenar /data/voz de WAVs (y bloquear el TTS).
+    if sesion(request) is None:
+        raise HTTPException(401, "sesion")
+    if not 0 < len(t) <= 240:
+        raise HTTPException(400, "frase")
     ruta = tts.hablar(_para_voz(t))
     if ruta is None:
         raise HTTPException(503, "voz no disponible")
@@ -1702,6 +1747,15 @@ def api_voz_estado():
 _VERSION_IMG: str | None = None
 
 
+def _ruta_arte(fichero: str) -> Path | None:
+    """Fichero de arte para un nombre de ARTE: primero .webp, si no el original."""
+    base = RAIZ / "static" / "arte"
+    for cand in (base / (fichero[:-4] + ".webp"), base / fichero):
+        if cand.is_file():
+            return cand
+    return None
+
+
 def version_imagenes() -> str:
     """Hash del generador de figuras: el móvil cachea el SVG y un cambio de
     color sin cambiar la URL se queda un día entero en el teléfono."""
@@ -1716,8 +1770,8 @@ def version_imagenes() -> str:
         # que sin esto el móvil seguía un día entero con el dibujo anterior.
         huella = hashlib.sha256(fuente)
         for _fam, _col, fichero in ARTE:
-            ruta = RAIZ / "static" / "arte" / fichero
-            if ruta.is_file():
+            ruta = _ruta_arte(fichero)
+            if ruta is not None:
                 huella.update(ruta.read_bytes())
         _VERSION_IMG = huella.hexdigest()[:8]
     return _VERSION_IMG
@@ -1791,9 +1845,10 @@ def imagen(ident: str):
                     # break caía al SVG; ahora hay una por color y el break se
                     # llevaba por delante la entrada buena (pokébola azul → SVG).
                     continue
-            ruta = RAIZ / "static" / "arte" / fichero
-            if ruta.is_file():
-                return FileResponse(ruta, media_type="image/png",
+            ruta = _ruta_arte(fichero)
+            if ruta is not None:
+                tipo = "image/webp" if ruta.suffix == ".webp" else "image/png"
+                return FileResponse(ruta, media_type=tipo,
                                     headers={"Cache-Control": "public, max-age=86400"})
     svg = figura(ident)
     if svg.lstrip().startswith("<svg"):

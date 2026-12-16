@@ -1134,3 +1134,69 @@ nivel 3): PATATA → «¿Dónde está PA?» → toca TA mal: suenan `ta` y `pa` 
 ese orden, según `[voz] suena` del log) → PA → TA → TA → «¡PATATA!» + imagen;
 el log muestra una fórmula por sílaba y ninguna de más. `qa_v2.py` sílabas
 3/3 y `probar_voz.py` OK.
+
+
+## ADR-035 — Tercera pasada de rendimiento, accesibilidad y limpieza (4 agentes)
+
+Disparados 4 agentes de solo lectura (backend, front, UX/a11y, QA/contenido). Se
+aplicó lo verificado con evidencia; lo dudoso o caro queda al final.
+
+**Backend (`web/app.py`, `web/voz.py`).**
+- **GZip solo para texto**: en la versión fijada de Starlette (0.41) el
+  `GZipMiddleware` recomprime también PNG y fuentes. Un middleware interior
+  `sin_gzip_binario` pone `Content-Encoding: identity` a `image/`, `font/` y
+  `audio/`: el de Starlette respeta esa cabecera y los binarios pasan tal cual.
+- **`cargar_habilidades()`** cacheado por mtime (se parseaba el YAML en cada
+  `/fin`, `/album` y panel: 25–80 ms por petición).
+- **`/api/intento` atómico**: `_fase` + `UPDATE fases ... WHERE COALESCE(completado,0)=0`
+  + `INSERT intentos` + `actualizar_dominio(..., conexion=c)` + `actualizar_estado`
+  + plan en UNA transacción; `repetido = cur.rowcount == 0`. Dos POST
+  simultáneos ya no duplican intento, Elo ni nivel.
+- **`actualizar_estado`** con agregado SQL (COUNT/SUM/AVG/MAX) y `seguidos`
+  sobre los últimos 200 intentos (antes traía todo el historial: 39 ms con
+  20.000 filas).
+- **La escena adelantada anota la vista** (`_escena_payload(fila, siguiente)`
+  sin el `False`): el cliente ya no llama a `/api/vista` y `/api/salud` no
+  podía ver colgadas.
+- **`/api/voz`** exige sesión (401 sin cookie) y frase de 1–240 caracteres;
+  `voz.disponible()`/`_ruta()` usan el `MODELO` ya resuelto y no hacen
+  `mkdir`/`stat` de más.
+- **`/api/log`** acepta un lote (hasta 60 eventos) y `/api/dicho` pasa a `def`
+  con `Body` y valida objeto; `intento` devuelve 400 si `indice`/`ms` no son
+  números; `api_vista` rechaza índices negativos.
+- **Arte en WebP**: `_ruta_arte()` prefiere `r-*.webp` (224 px, q82: 37 piezas
+  de 2,77 a 0,31 MB); `mimetypes.add_type("image/webp", ".webp")` es necesario
+  para que `StaticFiles` no lo sirva como texto. `version_imagenes()` hashea la
+  ruta que se sirve.
+
+**Front (`v2.js`, `v2.css`, `v2.html`).**
+- **Registro de voz en lotes**: `vozEvento()` acumula y manda un solo POST cada
+  segundo o al ocultar la pestaña (antes: un beacon por evento, ~50 peticiones
+  por paso).
+- **La frase final (frase + refuerzo) se calienta** al entrar en `exito()`
+  (antes se calentaba el refuerzo suelto, que no es la URL que suena);
+  `montar()` calienta la ayuda; el temporizador de seguridad de `reproducir`
+  se limpia al terminar.
+- **Doble toque = un fallo** (debounce de 350 ms en `fallo()`); al acertar se
+  desactivan los botones de opciones; los botones `usada` se deshabilitan de
+  verdad (`disabled`).
+- **Accesibilidad**: aria-label en fichas, altavoz y objetos de contar (role
+  button + Enter/Espacio); `pips` con role progressbar y valuenow/max; `#inicio`
+  como dialog modal con foco en el orbe; el icono de sonido ya no fuerza
+  reflow.
+- **Animaciones**: `.obj` solo anima al entrar (fuera el `flotaObj` infinito de
+  5–10 imágenes), `.lucero` sin blur ni animación (era invisible), `.obj.contada`
+  vuelve a escalar, `.ficha.mal` tiembla, `bien` bota en fichas y letras,
+  reduced-motion cubre las animaciones nuevas, `.pip` más visible y 4 px a
+  ≤350 px, letras de sílaba `clamp(17px,4.8vw,24px)`.
+- Limpieza: fuera `animo()`, `enviar()`, `usados`, bucle vacío, reflow del
+  altavoz, `userVersion` inexistente; `aplicar()` envuelve `montar()` en
+  try/catch y registra `pintado` en vez de dejar la promesa rechazada; la
+  careta lleva `?v=` (y .webp) para la caché inmutable.
+
+**Queda anotado (no aplicado).** `/cambios` de vídeo/KPI no aplica aquí. De los
+informes: reparto con total impar (latente: el generador nunca lo produce),
+prórroga cuando ya se pasó el tiempo, no avanzar si `/api/intento` falla
+(hoy se salta el paso sin registrarlo: riesgo real), reanudar por índice tras
+recargar (hoy vuelve al paso 0), fallback de `img()` sin `onerror`, y borrar
+los 13 PNG antiguos sin uso (6,7 MB).

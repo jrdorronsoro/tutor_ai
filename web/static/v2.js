@@ -10,20 +10,39 @@
 
   const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false, pista: false, iniciado: false };
   let ctx = null, fuente = null, turno = 0, hablando = false;
+  let ultimoFallo = 0;
   const cache = new Map();          // url de voz -> AudioBuffer (lo descargado)
   const enVuelo = new Map();        // url -> promesa de descarga (se comparte)
   let cola = [], actual = null, bombeando = false;
 
   // ---- registro de voz: cada frase deja rastro en el log del servidor para
   // poder revisar la fluidez sin oírlo (docker logs | grep voz) ----
-  function vozEvento(tipo, datos) {
+  // Los eventos se acumulan y salen en un solo POST (antes: un beacon por
+  // evento, 40-55 peticiones por paso).
+  const pendientesLog = [];
+  let relojLog = 0;
+  function volcarLog() {
+    relojLog = 0;
+    if (!pendientesLog.length) return;
+    const lote = pendientesLog.splice(0);
     try {
-      const ev = Object.assign({ t: Math.round(performance.now()), tipo, i: S.i }, datos || {});
+      const cuerpo = JSON.stringify(lote);
       if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/log', new Blob([JSON.stringify(ev)], { type: 'application/json' }));
+        navigator.sendBeacon('/api/log', new Blob([cuerpo], { type: 'application/json' }));
+      } else {
+        fetch('/api/log', { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'application/json' }, keepalive: true });
       }
     } catch (e) { /* el registro nunca rompe el juego */ }
   }
+  function vozEvento(tipo, datos) {
+    try {
+      pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i }, datos || {}));
+      if (pendientesLog.length >= 16) return volcarLog();
+      if (!relojLog) relojLog = setTimeout(volcarLog, 1000);
+    } catch (e) { /* nunca rompe el juego */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') volcarLog(); });
+  window.addEventListener('pagehide', volcarLog);
 
   // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
   // y sin esto la pantalla no avanzaba nunca (ni la voz, ni el intento, ni la
@@ -64,7 +83,7 @@
   }
   function urlVoz(texto) {
     return '/api/voz?t=' + encodeURIComponent(texto) + '&v=' +
-      ((S.data && (S.data.userVersion || S.data.versionVoz)) || '');
+      ((S.data && S.data.versionVoz) || '');
   }
   function guardarCache(url, bufer) {
     cache.delete(url); cache.set(url, bufer);
@@ -113,7 +132,6 @@
     const pend = cola; cola = [];
     const act = actual; actual = null;
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } fuente = null; }
-    if (fuente) fuente = null;
     hablando = false;
     const g = $('#bocadillo'); if (g) g.classList.remove('hablando');
     if (act || n) vozEvento('corte', { motivo, sonaba, q: n });
@@ -144,11 +162,12 @@
     const dur = bufer.duration || 2.5;
     const t0 = performance.now();
     vozEvento('suena', { texto, origen, dur: Math.round(dur * 1000) / 1000 });
+    let tope = 0;
     const fin = await new Promise(res => {
       let hecho = false;
-      const cerrar = (m) => { if (!hecho) { hecho = true; if (fuente === nodo) fuente = null; res(m); } };
+      const cerrar = (m) => { if (!hecho) { hecho = true; clearTimeout(tope); if (fuente === nodo) fuente = null; res(m); } };
       nodo.onended = () => cerrar('ok');
-      setTimeout(() => cerrar('tope'), Math.round((dur + 1.2) * 1000));
+      tope = setTimeout(() => cerrar('tope'), Math.round((dur + 1.2) * 1000));
       try { nodo.start(); } catch (e) { cerrar('error'); }
     });
     vozEvento('fin', { texto, r: fin, ms: Math.round(performance.now() - t0) });
@@ -215,10 +234,13 @@
   function barajar(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
   function voz() { return (S.data && S.data.actividad.voz) || {}; }
   function refuerzo() { const r = voz().refuerzo || []; return r[S.fallos > 0 ? 1 : 0] || r[0] || '¡Muy bien!'; }
-  function animo() { return voz().cierre ? 'Casi. Mira otra vez.' : 'Casi. Mira otra vez.'; }
 
   function pips(indice, total) {
     const c = $('#pips'); c.innerHTML = '';
+    c.setAttribute('role', 'progressbar');
+    c.setAttribute('aria-valuemin', '0');
+    c.setAttribute('aria-valuemax', String(total));
+    c.setAttribute('aria-valuenow', String(indice));
     for (let k = 0; k < total; k++) {
       const d = el('span', 'pip' + (k < indice ? ' hecho' : (k === indice ? ' ahora' : '')));
       c.appendChild(d);
@@ -335,6 +357,10 @@
   }
 
   function fallo(elx) {
+    // Doble toque del mismo fallo = un solo fallo (si no, salta la pista).
+    const ahora = Date.now();
+    if (ahora - ultimoFallo < 350) return;
+    ultimoFallo = ahora;
     S.fallos += 1;
     reaccion('duda');
     if (elx) { elx.classList.add('mal'); setTimeout(() => elx.classList.remove('mal'), 420); }
@@ -367,9 +393,6 @@
     if (res && res.escena && aplicar(S.i + 1, res.escena)) return;
     await cargar(S.i + 1);
   }
-  async function enviar(acierto, ayuda) {
-    await trasIntento(await pedirIntento(acierto, ayuda));
-  }
   function nivelAyuda() {
     // 0 solo · 1 con pista · 2 guiado (se le señaló y la tocó): así el servidor
     // puede bajar el nivel cuando toca.
@@ -395,15 +418,21 @@
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
     const es = $('#escena'); if (es) es.classList.add('explicando');
+    // Con el acierto ya no se puede tocar nada: los botones quedan desactivados.
+    document.querySelectorAll('#opciones button').forEach(x => { x.disabled = true; });
     // Lo que quede en cola (varios «¡Dentro!» de una caja, la consigna) se
     // calla: lo que toca es la explicación y el refuerzo de este acierto.
     cortarVoz('exito');
     // El intento sale a la red ya: mientras se cuenta la explicación, el
     // servidor ya está mandando la escena siguiente (se solapan, no se suman).
     const promesa = pedirIntento(true, nivelAyuda());
-    if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } }
     const une = (a, b) => (a ? String(a).replace(/[.!?…\s]+$/, '') + '. ' + b : b);
-    const dicho = decir(frase ? une(frase, refuerzo()) : refuerzo());
+    const final = frase ? une(frase, refuerzo()) : refuerzo();
+    // La frase final (frase + refuerzo) se calienta ya, mientras se explica:
+    // antes se calentaba solo el refuerzo suelto, que no es la URL que suena.
+    calentar(final);
+    if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } }
+    const dicho = decir(final);
     const res = await promesa;
     // La consigna del paso siguiente se descarga mientras suena el refuerzo:
     // al montar ya está en caché y arranca sin hueco.
@@ -461,6 +490,9 @@
     for (let k = 0; k < total; k++) {
       const o = img(lista[k % Math.max(1, lista.length)]);
       o.classList.add('obj');
+      o.setAttribute('role', 'button'); o.tabIndex = 0;
+      o.setAttribute('aria-label', 'Objeto ' + (k + 1) + ': toca para contar');
+      o.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.click(); } });
       o.addEventListener('click', () => {
         if (S.terminado) return;
         if (tocadas.has(k)) return;
@@ -547,9 +579,6 @@
       const fila = el('div', 'nido-fila');
       fila.style.setProperty('--sitio', 'clamp(56px, min(17vw, 14vh), 96px)');
       const hojas = [];
-      for (let k = 0; k < nido; k++) {
-        if (k % cols === 0) { } // se agrupa abajo
-      }
       const sitios = [];
       for (let k = 0; k < nido; k++) {
         const s = el('div', 'sitio');
@@ -605,7 +634,8 @@
       const palabra = (esc.palabra || '').trim();
       const letra = (esc.letra || 'E').trim().toUpperCase();
       const alt = el('button', 'altavoz', '🔊');
-      alt.addEventListener('click', () => { alt.style.animation = 'none'; void alt.offsetWidth; decir(palabra); });
+      alt.setAttribute('aria-label', 'Oír la palabra');
+      alt.addEventListener('click', () => decir(palabra));
       zona.appendChild(alt);
       // La consigna ya dice la palabra («Elefante. ¿Con qué letra empieza?»);
       // decir la palabra sola aquí pisaba la consigna (turno de voz nuevo).
@@ -688,7 +718,7 @@
         b.addEventListener('click', () => {
           if (S.terminado || b.dataset.usada) return;
           if (s === sil[puestas]) {
-            b.dataset.usada = '1'; b.classList.add('usada');
+            b.dataset.usada = '1'; b.classList.add('usada'); b.disabled = true;
             const h = huecos.querySelectorAll('.hueco-silaba')[puestas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', s));
             puestas += 1; marcarHueco(); marcar();
@@ -755,14 +785,12 @@
         }
       };
       // Uno por cada letra, con su botón propio (para no depender de repetidas)
-      const usados = new Set();
       mezcladas.forEach(l => {
         const b = el('button', 'letra-op', l);
         b.addEventListener('click', () => {
           if (S.terminado || b.dataset.usada) return;
           if (l === letras[colocadas]) {
-            b.dataset.usada = '1'; b.classList.add('usada');
-            usados.add(b);
+            b.dataset.usada = '1'; b.classList.add('usada'); b.disabled = true;
             const h = huecos.children[colocadas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
             colocadas += 1;
@@ -819,6 +847,7 @@
       function repartir(id) {
         const f = el('button', 'ficha arrastrable');
         f.dataset.id = id; f.appendChild(img(id));
+        f.setAttribute('aria-label', 'Ficha ' + String(id).replace(/-/g, ' '));
         f.addEventListener('click', () => {
           if (Date.now() - ultimoArrastre < 350) return;
           document.querySelectorAll('.ficha.sel').forEach(o => o.classList.remove('sel'));
@@ -880,6 +909,7 @@
       barajar(opciones).forEach(col => {
         const b = el('button', 'ficha');
         b.appendChild(img(col));
+        b.setAttribute('aria-label', 'Ficha ' + String(col).replace(/-/g, ' '));
         if (col === correcta) b.dataset.ok = '1';
         b.addEventListener('click', () => resolver(b, col === correcta));
         caja.appendChild(b);
@@ -900,6 +930,7 @@
       f.dataset.id = id;
       if (validos.indexOf(id) >= 0) f.dataset.ok = '1';
       f.appendChild(img(id));
+      f.setAttribute('aria-label', 'Ficha ' + String(id).replace(/-/g, ' '));
       const meter = () => {
         if (S.terminado) return;
         if (!f.dataset.ok) { fallo(f); return; }
@@ -939,7 +970,7 @@
     const careta = $('#careta');
     if (careta) {
       const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[(d.companero || {}).id] || 'r-cohete';
-      careta.src = '/static/arte/' + arte + '.png';
+      careta.src = '/static/arte/' + arte + '.webp?v=' + (S.data.versionImg || '');
     }
     const escEl = $('#escena');
     escEl.dataset.indice = String(d.indice);
@@ -961,12 +992,10 @@
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
     const ins = (act.voz || {}).instruccion || '';
     vozEvento('escena', { act: act.id, ins });
-    if (act.modo === 'silabas') {
-      // Estas escenas dicen su propia voz (sílaba a sílaba, desde build()).
-      calentar(refuerzo());
-    } else {
+    calentar(voz().ayuda || '');
+    if (act.modo !== 'silabas') {
+      // En silabas la voz la lleva la actividad (sílaba a sílaba, desde build()).
       calentar(ins);
-      calentar(refuerzo());
       decir(ins);
     }
   }
@@ -978,7 +1007,7 @@
     if (!datos.actividad) return false;
     S.i = i; S.data = datos;
     if (!S.data.versionImg) S.data.versionImg = '';
-    montar();   // fuera del try: un fallo de pintado no es «sin conexión»
+    try { montar(); } catch (e) { vozEvento('pintado', { error: String(e) }); return false; }
     return true;
   }
 
@@ -1031,7 +1060,7 @@
     const ini = $('#inicio');
     if (ini) {
       const orb = ini.querySelector('.orbe');
-      if (orb) orb.addEventListener('click', empezar);
+      if (orb) { orb.addEventListener('click', empezar); orb.focus(); }
       ini.addEventListener('click', e => { if (e.target === ini) empezar(); });
     }
     const rep = $('#repetir');
