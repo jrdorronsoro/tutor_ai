@@ -969,3 +969,79 @@ ronda; la cabecera mide 70 px, el bocadillo 52, la respuesta 112 y el pie 34
 (medido en Chrome a 390×844).
 
 **Coste.** Un bloque de ~140 líneas al final de `v2.css` y tres retoques de JS.
+
+
+## ADR-031 — Un locutor con cola: la voz no se pisa ni se pasa de un ejercicio a otro
+
+**Problema (owner, 16-12).** El audio «va a trompicones» y, cuando se contesta
+muy rápido, la voz de una prueba sigue sonando en la siguiente.
+
+**Diagnóstico.**
+- Cada `decir()` incrementaba `turno` y mandaba parar la frase anterior: dos
+  respuestas de red que llegan desordenadas se pisan, y una frase larga se corta
+  a media palabra cuando entra la siguiente.
+- `montar()` esperaba a la voz anterior **con tope de 1,8 s** y luego decía la
+  consigna: si el refuerzo duraba más, la escena nueva aparecía con la voz
+  vieja sonando y la consigna cortándola. Por eso «se pasaba» a la prueba
+  siguiente.
+- Las cadenas que dicen varias frases seguidas (contar 1…8, la suma «más uno,
+  son cinco», la lección de sílabas) no estaban calentadas: cada frase esperaba
+  a su descarga + TTS (mediana 40–160 ms, máximo 1,6 s) → huecos a trompicones.
+
+**Decisión.**
+- **Cola de voz única** en `v2.js` (`cola`, `actual`, `bombeando`): `decir()`
+  encola y resuelve cuando esa frase termina; nunca hay dos frases sonando.
+  `cortarVoz(motivo)` vacía la cola y para la que suene.
+- **Cortar antes de construir** en `montar()` (si no, se cancelaba la lección de
+  sílabas que acaba de encolar `build()`), y luego `decir(consigna)` ya.
+- **El refuerzo se oye entero** antes de cambiar de pantalla: `exito()` espera
+  a `decir(refuerzo)` con tope de 6,5 s y calienta la consigna siguiente en
+  cuanto llega `res.escena`. Al entrar en `exito()` se corta lo que quedase
+  (varios «¡Dentro!» de la caja, la consigna) para que hable el acierto.
+- **Lo inmediato manda**: al acertar (`cortarVoz('acierto')`), al fallar
+  (`'fallo'`, la ayuda no espera a la lección) y al colocar una sílaba
+  (`'silaba'`).
+- **Calentar lo que viene**: `calentar()` comparte la descarga en vuelo
+  (`enVuelo`); `numerar()` calienta todos los números antes de empezar; la
+  consigna siguiente se calienta durante el refuerzo.
+- **Se revisa por log, no de oído**: `vozEvento()` manda eventos
+  (`encola`, `baja`, `suena`, `fin`, `corte`, `error`, `audio`) con
+  `navigator.sendBeacon('/api/log')`; el servidor los imprime como `[voz] {json}`
+  (docker logs). `tools/probar_voz.py` arranca Chrome con autoplay permitido,
+  contesta rápido 12 pasos y falla si hay dos `suena` sin `fin`/`corte` en medio;
+  informa de cortes, huecos fin→suena y latencia del TTS. Última pasada:
+  0 solapes, 0 errores, cortes solo por `silaba`/`acierto`/`exito`, huecos de
+  caché 2–98 ms.
+
+**Coste.** Un `POST /api/log` por evento (sendBeacon, best-effort, sin
+respuesta) y hasta ~1–2 s más por paso a cambio de que el refuerzo se oiga
+entero. QA (`qa_v2.py`) y `probar_avance.py` no se enteran: su AudioContext
+queda suspendido y `decir()` resuelve al instante.
+
+## ADR-032 — Leer sílabas: «la eme con la a suena ma», solo con M, P, T y N
+
+**Problema (owner).** Faltaba enseñar la síntesis («la M con la A suena MA») y
+las palabras traían consonantes que aún no toca (C, S, L: CASA, LUNA).
+
+**Decisión.**
+- Palabras solo con **M, P, T y N**: nivel 1 MAPA·MANO·MOTO·MONO (2 sílabas);
+  nivel 2 PATO·PINO·TOPO·NENA; nivel 3 de tres sílabas TOMATE·PEPINO·PATATA
+  (el motor parte la palabra en pares: TO·MA·TE). El pozo de distractores de
+  `silabas` en `v2.js` también se limita a esas consonantes.
+- **La lección suena antes de la pregunta**: al montar, el cliente encola una
+  frase por sílaba con el nombre de la letra (`La eme con la a suena ma.`,
+  `NOMBRE = {M:'eme', P:'pe', T:'te', N:'ene'}`), y al colocar cada sílaba la
+  repite (cortando la cola). La consigna queda en «¿Qué palabra sale?».
+- En cada hueco se ven las dos letras que se juntan (`M + A`, pequeñas) y al
+  rellenarlo, la sílaba.
+- **Al terminar se enseña el dibujo de la palabra** (`.dibujo-palabra`,
+  `/img/<palabra>-1.svg` → `r-<palabra>.png` en `ARTE`), generado con
+  `qwen-image-2.1` en el mismo estilo que el resto (13 piezas: se descartaron
+  NATA, PATA, TAPA y TINA porque un modelo de visión no las leyó a la primera;
+  «nota» se rehízo en dorado para contrastar con el cielo).
+- La voz no dice letras sueltas en mayúscula: el texto que suena va en
+  minúsculas y con el nombre de la letra, para que Piper no deletree.
+
+**Verificado.** `validar_contenido.py` OK; `qa_v2.py --solo
+act-cr3-leer-silabas` 3/3 a 390×844 (también el nivel de tres sílabas); captura
+revisada a 390 (tres huecos con `T+O`, `M+A`, `T+E`, sin desbordes).

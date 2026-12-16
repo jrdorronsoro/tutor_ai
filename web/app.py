@@ -1632,6 +1632,24 @@ def _para_voz(texto: str) -> str:
     return texto
 
 
+@app.post("/api/log")
+async def api_log(request: Request):
+    """Registro de voz que manda el cliente (para revisar la fluidez en los logs).
+
+    No guarda nada en la base: solo lo escupe a la salida estándar, que acaba
+    en `docker logs`. Un cuerpo enorme se ignora.
+    """
+    try:
+        cuerpo = await request.body()
+        if len(cuerpo) > 4000:
+            return {"ok": False}
+        datos = json.loads(cuerpo.decode("utf-8", "replace"))
+        print("[voz] " + json.dumps(datos, ensure_ascii=False)[:600], flush=True)
+    except Exception:
+        return {"ok": False}
+    return {"ok": True}
+
+
 @app.post("/api/dicho")
 async def api_dicho(request: Request):
     """Registra lo que el tutor acaba de decir, para poder leerlo después."""
@@ -1739,6 +1757,19 @@ ARTE = (
     ("galleta", None, "r-galleta.png"),
     ("tenedor", None, "r-tenedor.png"),
     ("hoja", None, "r-hoja.png"),
+    # Palabras de leer por sílabas (M, P, T, N): cada palabra tiene su dibujo.
+    ("mapa", None, "r-mapa.png"),
+    ("mano", None, "r-mano.png"),
+    ("moto", None, "r-moto.png"),
+    ("mono", None, "r-mono.png"),
+    ("pato", None, "r-pato.png"),
+    ("pino", None, "r-pino.png"),
+    ("topo", None, "r-topo.png"),
+    ("nena", None, "r-nena.png"),
+    ("nota", None, "r-nota.png"),
+    ("tomate", None, "r-tomate.png"),
+    ("pepino", None, "r-pepino.png"),
+    ("patata", None, "r-patata.png"),
 )
 
 COLOR_ARTE = {"rojo": ("rojo", "roja"), "roja": ("roja", "rojo"), "azul": ("azul",),

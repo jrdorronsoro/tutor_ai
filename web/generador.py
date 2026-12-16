@@ -350,10 +350,11 @@ def sonido_inicial(act: dict, nivel: int, semilla: str, evitar: str | None = Non
 
 # Leer por sílabas: MA + PA = MAPA. Ordenar letras sueltas (REX) no enseña a
 # leer; juntar dos sílabas sí. Todas son bisílabas de dos letras (CV-CV).
+# Solo consonantes M, P, T y N (lo que está aprendiendo): bisílabas con dibujo.
 SILABAS = {
-    1: ["MAPA", "PATO", "GATO", "SOPA"],
-    2: ["CASA", "LOBO", "MOTO", "NIDO"],
-    3: ["PELO", "LUNA", "MANO", "NIDO"],
+    1: ["MAPA", "MANO", "MOTO", "MONO"],
+    2: ["PATO", "PINO", "TOPO", "NENA"],
+    3: ["TOMATE", "PEPINO", "PATATA"],
 }
 
 
@@ -373,9 +374,11 @@ def leer_silabas(act: dict, nivel: int, semilla: str, evitar: str | None = None)
                 i = (i + k) % len(grupo)
                 break
     palabra = grupo[i]
-    s = [palabra[:2], palabra[2:]]
+    s = [palabra[i:i + 2] for i in range(0, len(palabra), 2)]
     return {"palabra": palabra, "silabas": s,
-            "instruccion": f"{s[0]}... {s[1]}... ¿Qué palabra sale?",
+            # La lección («la eme con la a suena ma») la encola el cliente antes
+            # de esta pregunta: aquí la consigna es solo la pregunta.
+            "instruccion": "¿Qué palabra sale?",
             "refuerzo": [f"¡{palabra}! Lo has leído tú. Muy bien.",
                          "Sílabas juntas, palabra leída. ¡Genial!"]}
 

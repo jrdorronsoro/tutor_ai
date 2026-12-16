@@ -9,9 +9,22 @@
   const PAL = { 1:'uno',2:'dos',3:'tres',4:'cuatro',5:'cinco',6:'seis',7:'siete',8:'ocho',9:'nueve',10:'diez' };
 
   const S = { i: 0, total: 12, data: null, terminado: false, cerrado: false, fallos: 0, empezado: Date.now(), mudo: false, pista: false, iniciado: false };
-  let ctx = null, fuente = null, turno = 0, hablando = false, vozActual = Promise.resolve();
-  const cache = new Map();
-  const enVuelo = new Map();
+  let ctx = null, fuente = null, turno = 0, hablando = false;
+  const cache = new Map();          // url de voz -> AudioBuffer (lo descargado)
+  const enVuelo = new Map();        // url -> promesa de descarga (se comparte)
+  let cola = [], actual = null, bombeando = false;
+
+  // ---- registro de voz: cada frase deja rastro en el log del servidor para
+  // poder revisar la fluidez sin oírlo (docker logs | grep voz) ----
+  function vozEvento(tipo, datos) {
+    try {
+      const ev = Object.assign({ t: Math.round(performance.now()), tipo, i: S.i }, datos || {});
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/log', new Blob([JSON.stringify(ev)], { type: 'application/json' }));
+      }
+    } catch (e) { /* el registro nunca rompe el juego */ }
+  }
+
   // fetch con tope de tiempo: en el móvil una petición puede quedarse colgada
   // y sin esto la pantalla no avanzaba nunca (ni la voz, ni el intento, ni la
   // escena siguiente). Todo lo que cruza la red pasa por aquí.
@@ -29,79 +42,133 @@
   }
 
   // ------------------------------------------------------------- audio ---
+  // Un solo locutor: las frases se ponen EN COLA y suenan una detrás de otra
+  // sin solaparse (antes cada decir() cortaba a la anterior y dos respuestas
+  // de red desordenadas se pisaban). `cortarVoz()` vacía la cola y calla lo
+  // que esté sonando: se usa al cambiar de escena o al acertar.
   function despertarAudio() {
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext;
       if (C) ctx = new C();
+      vozEvento('audio', { estado: ctx ? ctx.state : 'sin_ctx' });
     }
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().then(() => vozEvento('audio', { estado: ctx.state })).catch(() => {});
+    }
   }
-  async function sonar(texto, mio) {
-    if (!ctx) return 'error';
-    const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
-    let bufer = cache.get(url);
-    if (bufer) { cache.delete(url); cache.set(url, bufer); }   // LRU
-    else {
-      // Si el audio ya se está descargando (calentar o decir previo), se espera
-      // a esa misma promesa en vez de pedirlo dos veces.
-      if (enVuelo.has(url)) { try { await enVuelo.get(url); } catch (e) { /* no */ } }
-      bufer = cache.get(url);
-      if (!bufer) {
+  function urlVoz(texto) {
+    return '/api/voz?t=' + encodeURIComponent(texto) + '&v=' +
+      ((S.data && (S.data.userVersion || S.data.versionVoz)) || '');
+  }
+  function guardarCache(url, bufer) {
+    cache.delete(url); cache.set(url, bufer);
+    if (cache.size > 48) cache.delete(cache.keys().next().value);
+  }
+  // Una sola descarga por frase aunque la pidan `calentar` y `decir` a la vez.
+  function descargar(texto) {
+    const url = urlVoz(texto);
+    if (enVuelo.has(url)) return enVuelo.get(url);
+    const p = (async () => {
+      const t1 = performance.now();
+      try {
         const res = await pedir(url, null, 4000, 'buffer');
-        if (!res.r.ok) return 'error';
-        bufer = await ctx.decodeAudioData(res.datos);
-        cache.set(url, bufer);
-        if (cache.size > 32) cache.delete(cache.keys().next().value);
+        if (!res.r.ok) { vozEvento('error', { texto, motivo: 'http' + res.r.status }); return null; }
+        if (!ctx) return null;
+        const bufer = await ctx.decodeAudioData(res.datos);
+        guardarCache(url, bufer);
+        vozEvento('baja', { texto, ms: Math.round(performance.now() - t1) });
+        return bufer;
+      } catch (e) {
+        vozEvento('error', { texto, motivo: 'red' });
+        return null;
       }
+    })().finally(() => enVuelo.delete(url));
+    enVuelo.set(url, p);
+    return p;
+  }
+  function calentar(texto) {
+    // Deja el audio en caché desde ya: cuando toque sonar no se espera al TTS.
+    if (!texto || !ctx || S.mudo) return;
+    const url = urlVoz(texto);
+    if (cache.has(url)) return;
+    descargar(texto).catch(() => {});
+  }
+  function cortarVoz(motivo) {
+    const sonaba = actual ? actual.texto : '';
+    const n = cola.length;
+    turno += 1;
+    const pend = cola; cola = [];
+    const act = actual; actual = null;
+    if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } fuente = null; }
+    if (fuente) fuente = null;
+    hablando = false;
+    const g = $('#bocadillo'); if (g) g.classList.remove('hablando');
+    if (act || n) vozEvento('corte', { motivo, sonaba, q: n });
+    if (act && act.resolver) act.resolver('cortada');
+    pend.forEach(x => { if (x.resolver) x.resolver('cortada'); });
+  }
+  async function reproducir(texto, mio) {
+    if (S.mudo) { vozEvento('mudo', { texto }); return 'mudo'; }
+    if (!ctx) { vozEvento('sin_ctx', { texto }); return 'error'; }
+    if (ctx.state !== 'running') {
+      try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 500))]); } catch (e) { /* sigue */ }
+      if (ctx.state !== 'running') { vozEvento('suspendido', { texto }); return 'suspendido'; }
     }
-    if (mio !== turno) return 'descartada';
+    const url = urlVoz(texto);
+    let bufer = cache.get(url), origen = 'cache';
+    if (bufer) guardarCache(url, bufer);
+    else {
+      const b = await descargar(texto);
+      bufer = b || cache.get(url);
+      origen = 'red';
+      if (!bufer) return 'error';
+    }
+    if (mio !== turno) { vozEvento('descartada', { texto }); return 'cortada'; }
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } }
     const nodo = ctx.createBufferSource();
     nodo.buffer = bufer; nodo.connect(ctx.destination);
-    fuente = nodo;   // para detener la voz anterior y para el silencio
+    fuente = nodo;   // para detener la voz y para el silencio
     const dur = bufer.duration || 2.5;
-    await new Promise(res => {
+    const t0 = performance.now();
+    vozEvento('suena', { texto, origen, dur: Math.round(dur * 1000) / 1000 });
+    const fin = await new Promise(res => {
       let hecho = false;
-      const fin = () => { if (!hecho) { hecho = true; if (fuente === nodo) fuente = null; res(); } };
-      nodo.onended = fin;
-      setTimeout(fin, Math.round((dur + 1.5) * 1000));
-      try { nodo.start(); } catch (e) { fin(); }
+      const cerrar = (m) => { if (!hecho) { hecho = true; if (fuente === nodo) fuente = null; res(m); } };
+      nodo.onended = () => cerrar('ok');
+      setTimeout(() => cerrar('tope'), Math.round((dur + 1.2) * 1000));
+      try { nodo.start(); } catch (e) { cerrar('error'); }
     });
-    return 'ok';
+    vozEvento('fin', { texto, r: fin, ms: Math.round(performance.now() - t0) });
+    return fin;
   }
   function decir(texto) {
-    if (!texto) return Promise.resolve();
-    const globo = $('#bocadillo');
-    if (globo) globo.classList.add('hablando');
-    hablando = true;
-    const yo = ++turno;
-    const p = (async () => {
-      if (S.mudo || !ctx || !texto) return;
-      if (ctx.state !== 'running') {
-        try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) { /* sigue */ }
-      }
-      if (ctx.state !== 'running') return;
-      await sonar(texto, yo);
-    })().catch(() => {}).finally(() => {
-      if (yo === turno) { hablando = false; if (globo) globo.classList.remove('hablando'); }
-    });
-    vozActual = p;
-    return p;
-  }
-
-  async function calentar(texto) {
-    // Deja el audio en caché desde ya: cuando toque sonar no se espera al TTS.
-    if (!texto || !ctx || S.mudo) return;
-    const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + (S.data.userVersion || S.data.versionVoz || '');
-    if (cache.has(url) || enVuelo.has(url)) return;
-    enVuelo.set(url, (async () => {
+    if (!texto) return Promise.resolve('vacio');
+    const it = { texto: String(texto), resolver: null };
+    const p = new Promise(res => { it.resolver = res; });
+    cola.push(it);
+    vozEvento('encola', { texto: it.texto, q: cola.length + (actual ? 1 : 0) });
+    if (bombeando) return p;
+    bombeando = true;
+    (async () => {
       try {
-        const res = await pedir(url, null, 4000, 'buffer');
-        if (!res.r.ok) return;
-        cache.set(url, await ctx.decodeAudioData(res.datos));
-        if (cache.size > 32) cache.delete(cache.keys().next().value);
-      } catch (e) { /* da igual: se pedirá al hablar */ }
-    })().finally(() => enVuelo.delete(url)));
+        while (cola.length) {
+          const x = cola.shift();
+          actual = x;
+          const mio = turno;
+          const globo = $('#bocadillo'); if (globo) globo.classList.add('hablando');
+          hablando = true;
+          let r;
+          try { r = await reproducir(x.texto, mio); } catch (e) { r = 'error'; }
+          if (actual === x) actual = null;
+          if (!cola.length) {
+            hablando = false;
+            if (globo) globo.classList.remove('hablando');
+          }
+          if (x.resolver) x.resolver(r);
+        }
+      } finally { bombeando = false; }
+    })();
+    return p;
   }
 
   // --------------------------------------------------------- utilidades ---
@@ -162,6 +229,9 @@
   // Cuenta en voz alta y con números: 1, 2, 3… esperando a que suene cada uno.
   async function numerar(elementos, desde, callar) {
     let n = desde || 1;
+    if (!callar) {
+      for (let k = 0; k < elementos.length; k += 1) calentar(PAL[n + k] || String(n + k));
+    }
     for (const o of elementos) {
       badgeSobre(o, n);
       try { o.classList.add('contada'); } catch (e) { /* no */ }
@@ -240,6 +310,7 @@
     S.fallos += 1;
     reaccion('duda');
     if (elx) { elx.classList.add('mal'); setTimeout(() => elx.classList.remove('mal'), 420); }
+    cortarVoz('fallo');   // la ayuda se oye ya, no detrás de la lección
     if (S.fallos === 1) decir(voz().ayuda || 'Mira otra vez.');
     else { decir('Casi. Mira otra vez.'); senalar(); }
   }
@@ -296,20 +367,31 @@
     destellos(elx || $('#opciones'));
     if (navigator.vibrate) { try { navigator.vibrate([18, 30, 18]); } catch (e) { /* no */ } }
     const es = $('#escena'); if (es) es.classList.add('explicando');
+    // Lo que quede en cola (varios «¡Dentro!» de una caja, la consigna) se
+    // calla: lo que toca es la explicación y el refuerzo de este acierto.
+    cortarVoz('exito');
     // El intento sale a la red ya: mientras se cuenta la explicación, el
     // servidor ya está mandando la escena siguiente (se solapan, no se suman).
     const promesa = pedirIntento(true, nivelAyuda());
     if (explicar) { try { await explicar(); } catch (e) { /* sigue */ } }
     const une = (a, b) => (a ? String(a).replace(/[.!?…\s]+$/, '') + '. ' + b : b);
-    decir(frase ? une(frase, refuerzo()) : refuerzo());
+    const dicho = decir(frase ? une(frase, refuerzo()) : refuerzo());
     const res = await promesa;
-    await new Promise(r => setTimeout(r, explicar ? 60 : 300));
+    // La consigna del paso siguiente se descarga mientras suena el refuerzo:
+    // al montar ya está en caché y arranca sin hueco.
+    if (res && res.escena && res.escena.actividad) {
+      calentar(((res.escena.actividad || {}).voz || {}).instruccion || '');
+    }
+    // Tope generoso: la cola está vacía al entrar aquí, así que el refuerzo
+    // empieza en cuanto baja; solo es red de seguridad si el audio no arranca.
+    await Promise.race([dicho, new Promise(r => setTimeout(r, 6500))]);
     await trasIntento(res);
   }
   function resolver(elx, ok, alAcertar) {
     if (S.terminado) return;
     if (!ok) { fallo(elx); return; }
     S.terminado = true;
+    cortarVoz('acierto');
     elx.classList.add('bien');
     let frase = null, explicar = null;
     if (alAcertar) {
@@ -516,18 +598,27 @@
     }
 
     if (modo === 'silabas') {
-      // Leer juntando: GA + TO = GATO. Los huecos van en «?»: las sílabas se
-      // leen en los botones (o se recuerdan del audio), no vienen copiadas.
+      // Leer juntando sílabas: la consigna enseña a juntar letras («eme con a:
+      // ma») y el niño toca las sílabas en orden. Al terminar se ve el dibujo
+      // de la palabra y se lee entera. Solo consonantes M, P, T y N.
       const crudoS = esc.silabas || par.silabas || [];
       const sil = (Array.isArray(crudoS) ? crudoS : String(crudoS || '').split(','))
         .map(s => String(s).trim().toUpperCase()).filter(Boolean);
       if (!sil.length) { setTimeout(() => { S.terminado = true; exito(null); }, 800); return; }
       const palabra = String(esc.palabra || sil.join('')).toUpperCase();
+      const NOMBRE = { M: 'eme', P: 'pe', T: 'te', N: 'ene' };
+      const VOCAL = { A: 'a', E: 'e', I: 'i', O: 'o', U: 'u' };
+      const formula = s => (s.length === 2 && NOMBRE[s[0]] && VOCAL[s[1]])
+        ? `La ${NOMBRE[s[0]]} con la ${VOCAL[s[1]]} suena ${s.toLowerCase()}.`
+        : `Suena ${s.toLowerCase()}.`;
       const huecos = el('div', 'huecos silabas');
       sil.forEach((s, k) => {
         if (k > 0) huecos.appendChild(el('span', 'signo', '+'));
         const h = el('span', 'hueco-letra hueco-silaba');
-        h.appendChild(el('b', 'letra-guia', '?'));
+        // La letra y la vocal, para que se vea el «M + A = MA» que suena.
+        const pista = el('span', 'sil-letras');
+        pista.append(el('b', '', s[0]), el('i', '', '+'), el('b', '', s[1]));
+        h.appendChild(pista);
         huecos.appendChild(h);
       });
       huecos.appendChild(el('span', 'signo', '='));
@@ -538,7 +629,8 @@
       const botones = [];
       // Distractores: nivel 1 solo las dos sílabas; desde el 2, una más que no toca.
       const nivelS = Number(esc.nivel || 1);
-      const pozo = ['MA', 'PA', 'TA', 'LA', 'SA', 'CA', 'LO', 'MO', 'TO', 'GA', 'NI', 'DO', 'PE', 'LU', 'NA'];
+      const pozo = ['MA', 'ME', 'MI', 'MO', 'MU', 'PA', 'PE', 'PI', 'PO', 'PU',
+                    'TA', 'TE', 'TI', 'TO', 'TU', 'NA', 'NE', 'NI', 'NO', 'NU'];
       const opciones = sil.slice();
       for (const cand of barajar(pozo)) {
         if (opciones.length >= sil.length + (nivelS >= 2 ? 1 : 0)) break;
@@ -553,6 +645,11 @@
         const o = botones.find(x => !x.dataset.usada && x.textContent === sil[puestas]);
         if (o) o.dataset.ok = '1';
       };
+      // La lección primero: «La eme con la a suena ma... La pe con la a suena pa».
+      // Se encola antes de la consigna (que montar() pide justo después).
+      const leccion = sil.map(formula);
+      leccion.forEach(f => calentar(f));
+      leccion.forEach(f => decir(f));
       barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
         b.addEventListener('click', () => {
@@ -565,10 +662,18 @@
             if (puestas === sil.length) {
               S.terminado = true;
               res.textContent = palabra; res.classList.add('lleno');
+              const dibujo = el('img', 'dibujo-palabra');
+              dibujo.src = '/img/' + palabra.toLowerCase() + '-1.svg?v=' + (S.data.versionImg || '');
+              dibujo.alt = '';
+              huecos.appendChild(dibujo);
               exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
               return;
             }
-            decir(s.toLowerCase());
+            // En cada sílaba colocada se repite la fórmula: la letra con la
+            // vocal suena así. Lo que quedara en cola (lección, consigna) se
+            // corta: el niño ya está actuando y no debe oír voces viejas.
+            cortarVoz('silaba');
+            decir(formula(s));
           } else { fallo(b); }
         });
         botones.push(b);
@@ -801,16 +906,18 @@
     document.querySelectorAll('.num-badge').forEach(x => x.remove());
     $('#zona').innerHTML = ''; $('#opciones').innerHTML = '';
     $('#opciones').style.cssText = '';
+    // Calla cualquier resto de la escena anterior ANTES de construir: la
+    // construcción encola la lección de sílabas, que no se debe cortar.
+    cortarVoz('escena');
     build(act, esc, par);
     [...escEl.children].forEach((n, i) => n.style.setProperty('--i', i));
     escEl.classList.remove('dentro', 'sale', 'explicando');
     void escEl.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
-    // La consigna espera a la felicitación anterior (con tope) para no pisarla.
     const ins = (act.voz || {}).instruccion || '';
+    vozEvento('escena', { act: act.id, ins });
     calentar(ins);
-    Promise.race([vozActual.catch(() => {}), new Promise(r => setTimeout(r, 1800))])
-      .then(() => { if (S.i === d.indice && !S.cerrado && !S.terminado) decir(ins); });
+    decir(ins);
   }
 
   function aplicar(i, datos) {

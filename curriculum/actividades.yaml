@@ -532,10 +532,10 @@ actividades:
     estado: propuesto
     objetivo: juntar dos sílabas para leer una palabra bisílaba y decirla al final
     voz:
-      instruccion: MA... PA... ¿Qué palabra sale?
+      instruccion: ¿Qué palabra sale?
       ejemplo: MA, PA... MAPA.
       refuerzo:
-        - ¡MAPA! Lo has leído tú. Muy bien.
+        - ¡Palabra leída! Muy bien.
         - Sílabas juntas, palabra leída. ¡Genial!
       ayuda: Toca la sílaba que has oído primero.
       cierre: Leer es juntar trozos. ¡Buen trabajo!
@@ -544,9 +544,11 @@ actividades:
       silabas: [MA, PA]
       palabra: MAPA
     escalones:
+      # Solo consonantes M, P, T y N; la app dice la fórmula de cada sílaba
+      # («la eme con la a suena ma») y al terminar enseña el dibujo.
       - {nivel: 1, palabra: MAPA, silabas: [MA, PA]}
-      - {nivel: 2, palabra: CASA, silabas: [CA, SA]}
-      - {nivel: 3, palabra: LUNA, silabas: [LU, NA]}
+      - {nivel: 2, palabra: PATO, silabas: [PA, TO]}
+      - {nivel: 3, palabra: TOMATE, silabas: [TO, MA, TE]}
     errores:
       - tipo: lee-letra-a-letra
         respuesta: decir la sílaba entera (ma) y juntar las dos de golpe
