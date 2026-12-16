@@ -78,7 +78,7 @@
       const t1 = performance.now();
       for (let intento = 1; intento <= 2; intento += 1) {
         try {
-          const res = await pedir(url, null, 8000, 'buffer');
+          const res = await pedir(url, null, 9000, 'buffer');
           if (!res.r.ok) {
             vozEvento(intento === 1 ? 'reintento' : 'error', { texto, motivo: 'http' + res.r.status, intento });
             if (intento < 2) { await new Promise(r => setTimeout(r, 300)); continue; }
@@ -674,9 +674,9 @@
         if (o) o.dataset.ok = '1';
       };
       // La lección primero: «La eme con la a suena ma... La pe con la a suena pa».
-      // Se encola antes de la consigna (que montar() pide justo después).
+      // Se encola antes de la consigna (que montar() pide justo después) y la
+      // propia cola va calentando la siguiente mientras suena la actual.
       const leccion = sil.map(formula);
-      leccion.forEach(f => calentar(f));
       leccion.forEach(f => decir(f));
       barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
@@ -946,6 +946,7 @@
     const ins = (act.voz || {}).instruccion || '';
     vozEvento('escena', { act: act.id, ins });
     calentar(ins);
+    calentar(refuerzo());
     decir(ins);
   }
 

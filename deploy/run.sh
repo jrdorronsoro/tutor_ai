@@ -15,7 +15,7 @@ sg docker -c "docker run -d --name $NOMBRE --restart unless-stopped \
   --env-file '$ENV_FILE' \
   -v tutor-datos:/data \
   -v tutor-voz:/app/voces:ro \
-  --memory 384m --cpus 0.4 --pids-limit 128 \
+  --memory 768m --cpus 2.0 --pids-limit 128 \
   --security-opt no-new-privileges:true --cap-drop ALL \
   tutor-ai:latest" >/dev/null
 

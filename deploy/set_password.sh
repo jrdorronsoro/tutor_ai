@@ -32,7 +32,7 @@ sg docker -c "docker rm -f $NOMBRE" >/dev/null 2>&1 || true
 sg docker -c "docker run -d --name $NOMBRE --restart unless-stopped \
   -p 127.0.0.1:$PUERTO:8000 --env-file '$ENV_FILE' -v tutor-datos:/data \
   -v tutor-voz:/app/voces:ro \
-  --memory 384m --cpus 0.4 --pids-limit 128 \
+  --memory 768m --cpus 2.0 --pids-limit 128 \
   --security-opt no-new-privileges:true --cap-drop ALL tutor-ai:latest" >/dev/null
 
 for i in $(seq 1 20); do
