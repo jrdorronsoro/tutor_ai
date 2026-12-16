@@ -1805,9 +1805,36 @@ def imagen(ident: str):
                     headers={"Cache-Control": "public, max-age=86400"})
 
 
+def _frases_dinamicas() -> list[str]:
+    """Frases que el cliente compone en caliente (sílabas, cuentas, números).
+
+    Van primero en el precalentado: si ya están sintetizadas, la primera vez
+    que el niño las oye no hay espera ni se pierden por tope de tiempo (con el
+    tope viejo, la voz funcionaba «a ratos» en las actividades de leer).
+    """
+    nombre = {"M": "eme", "P": "pe", "T": "te", "N": "ene"}
+    salida: list[str] = ["¿Qué palabra sale?", "Casi. Mira otra vez.",
+                         "Hay más en un plato. Pasa una al otro.", "¡Dentro!"]
+    for cons, nom in nombre.items():
+        for v in "aeiou":
+            sil = (cons + v).lower()
+            salida.append(f"La {nom} con la {v} suena {sil}.")
+            salida.append(sil)
+    for grupo in generador.SILABAS.values():
+        for palabra in grupo:
+            partes = [palabra[k:k + 2].lower() for k in range(0, len(palabra), 2)]
+            salida.append(", ".join(partes) + "... " + palabra.lower())
+            salida.append(f"¡{palabra}! Lo has leído tú. Muy bien.")
+    for n in ("uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
+              "nueve", "diez"):
+        salida += [n, f"más {n}", f"son {n}"]
+    return salida
+
+
 def _frases_fijas() -> list[str]:
-    salida = ["Uno.", "Dos.", "Tres.", "Cuatro.", "Cinco.", "Seis.", "Siete.", "Ocho.",
-              "Nueve.", "Diez.", "¡Dentro!", "Ahora toca el plato con más galletas."]
+    salida = _frases_dinamicas() + [
+        "Uno.", "Dos.", "Tres.", "Cuatro.", "Cinco.", "Seis.", "Siete.", "Ocho.",
+        "Nueve.", "Diez.", "¡Dentro!", "Ahora toca el plato con más galletas."]
     for a in cargar_actividades():
         v = a.get("voz") or {}
         for campo in ("instruccion", "ejemplo", "ayuda", "cierre"):

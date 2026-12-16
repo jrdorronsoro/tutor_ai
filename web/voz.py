@@ -11,6 +11,7 @@ import hashlib
 import io
 import os
 import threading
+import time
 import wave
 from pathlib import Path
 
@@ -76,9 +77,15 @@ def hablar(texto: str) -> Path | None:
         if destino.exists():            # otra petición pudo generarlo
             return destino
         temporal = destino.with_suffix(".tmp")
+        t0 = time.time()
         with wave.open(str(temporal), "wb") as w:
             voz.synthesize_wav(texto, w, syn_config=_config)
         temporal.replace(destino)
+        dt = time.time() - t0
+        if dt > 1.2:
+            # En el log se ve cuánto cuesta una frase nueva (las que se oyen a
+            # trompicones son síntesis en frío que tuvieron que esperar)
+            print(f"[voz] sintetiza {dt:.1f}s «{texto[:48]}»", flush=True)
     return destino
 
 

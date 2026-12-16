@@ -51,9 +51,15 @@
       const C = window.AudioContext || window.webkitAudioContext;
       if (C) ctx = new C();
       vozEvento('audio', { estado: ctx ? ctx.state : 'sin_ctx' });
+      if (ctx) {
+        ctx.onstatechange = () => {
+          vozEvento('audio', { estado: ctx.state });
+          if (ctx.state === 'running') bombear();   // lo que quedó en pausa, sigue
+        };
+      }
     }
     if (ctx && ctx.state === 'suspended') {
-      ctx.resume().then(() => vozEvento('audio', { estado: ctx.state })).catch(() => {});
+      ctx.resume().catch(() => {});
     }
   }
   function urlVoz(texto) {
@@ -70,18 +76,25 @@
     if (enVuelo.has(url)) return enVuelo.get(url);
     const p = (async () => {
       const t1 = performance.now();
-      try {
-        const res = await pedir(url, null, 4000, 'buffer');
-        if (!res.r.ok) { vozEvento('error', { texto, motivo: 'http' + res.r.status }); return null; }
-        if (!ctx) return null;
-        const bufer = await ctx.decodeAudioData(res.datos);
-        guardarCache(url, bufer);
-        vozEvento('baja', { texto, ms: Math.round(performance.now() - t1) });
-        return bufer;
-      } catch (e) {
-        vozEvento('error', { texto, motivo: 'red' });
-        return null;
+      for (let intento = 1; intento <= 2; intento += 1) {
+        try {
+          const res = await pedir(url, null, 8000, 'buffer');
+          if (!res.r.ok) {
+            vozEvento(intento === 1 ? 'reintento' : 'error', { texto, motivo: 'http' + res.r.status, intento });
+            if (intento < 2) { await new Promise(r => setTimeout(r, 300)); continue; }
+            return null;
+          }
+          if (!ctx) return null;
+          const bufer = await ctx.decodeAudioData(res.datos);
+          guardarCache(url, bufer);
+          vozEvento('baja', { texto, ms: Math.round(performance.now() - t1), intento });
+          return bufer;
+        } catch (e) {
+          vozEvento(intento === 1 ? 'reintento' : 'error', { texto, motivo: 'red', intento });
+          if (intento < 2) await new Promise(r => setTimeout(r, 300));
+        }
       }
+      return null;
     })().finally(() => enVuelo.delete(url));
     enVuelo.set(url, p);
     return p;
@@ -141,13 +154,8 @@
     vozEvento('fin', { texto, r: fin, ms: Math.round(performance.now() - t0) });
     return fin;
   }
-  function decir(texto) {
-    if (!texto) return Promise.resolve('vacio');
-    const it = { texto: String(texto), resolver: null };
-    const p = new Promise(res => { it.resolver = res; });
-    cola.push(it);
-    vozEvento('encola', { texto: it.texto, q: cola.length + (actual ? 1 : 0) });
-    if (bombeando) return p;
+  function bombear() {
+    if (bombeando || !cola.length) return;
     bombeando = true;
     (async () => {
       try {
@@ -155,19 +163,45 @@
           const x = cola.shift();
           actual = x;
           const mio = turno;
+          // El siguiente de la cola se va descargando mientras suena este
+          if (cola.length) calentar(cola[0].texto);
           const globo = $('#bocadillo'); if (globo) globo.classList.add('hablando');
           hablando = true;
           let r;
           try { r = await reproducir(x.texto, mio); } catch (e) { r = 'error'; }
           if (actual === x) actual = null;
+          if (r === 'suspendido') {
+            // El móvil durmió el AudioContext (bloqueo, otra app): la frase se
+            // queda pendiente y vuelve al tacto, no se pierde.
+            vozEvento('pausa', { texto: x.texto });
+            cola.unshift(x);
+            break;
+          }
           if (!cola.length) {
             hablando = false;
             if (globo) globo.classList.remove('hablando');
           }
           if (x.resolver) x.resolver(r);
         }
-      } finally { bombeando = false; }
+      } finally {
+        bombeando = false;
+        if (cola.length) {
+          if (ctx && ctx.state === 'running') bombear();
+          else {
+            hablando = false;
+            const g2 = $('#bocadillo'); if (g2) g2.classList.remove('hablando');
+          }
+        }
+      }
     })();
+  }
+  function decir(texto) {
+    if (!texto) return Promise.resolve('vacio');
+    const it = { texto: String(texto), resolver: null };
+    const p = new Promise(res => { it.resolver = res; });
+    cola.push(it);
+    vozEvento('encola', { texto: it.texto, q: cola.length + (actual ? 1 : 0) });
+    bombear();
     return p;
   }
 
@@ -384,7 +418,7 @@
     }
     // Tope generoso: la cola está vacía al entrar aquí, así que el refuerzo
     // empieza en cuanto baja; solo es red de seguridad si el audio no arranca.
-    await Promise.race([dicho, new Promise(r => setTimeout(r, 6500))]);
+    await Promise.race([dicho, new Promise(r => setTimeout(r, 9000))]);
     await trasIntento(res);
   }
   function resolver(elx, ok, alAcertar) {
@@ -666,6 +700,7 @@
               dibujo.src = '/img/' + palabra.toLowerCase() + '-1.svg?v=' + (S.data.versionImg || '');
               dibujo.alt = '';
               huecos.appendChild(dibujo);
+              vozEvento('palabra', { palabra });
               exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
               return;
             }
@@ -976,6 +1011,7 @@
     cargar(Number(new URLSearchParams(location.search).get('i')) || 0);
   }
   function init() {
+    document.addEventListener('pointerdown', despertarAudio, { passive: true, capture: true });
     const ini = $('#inicio');
     if (ini) {
       const orb = ini.querySelector('.orbe');
