@@ -1094,3 +1094,43 @@ pequeñas del hueco («P + A») van en `clamp(13px, 3.6vw, 19px)`; el dibujo
 **Verificado.** `probar_voz.py` 12 pasos: 0 solapes, 0 errores; `qa_v2.py`
 sílabas 3/3 a 390×844 y suma 3/3; `probar_avance.py` OK; capturas antes/después
 de nivel 2 y 3 revisadas a 390; frase nueva en caliente: 0,9–1,9 s.
+
+
+## ADR-034 — Sílabas de una en una y voz un poco más lenta
+
+**Problema (owner, 16-12).** «En las de lectura es mejor que vayamos sílaba a
+sílaba: en TOMATE, la T con la O suena TO y esperar a que lo elija; después M
+con A… Si pulsa una incorrecta, leer la sílaba de la misma forma: la T con la A
+suena TA.» Y «el audio va muy rápido».
+
+**Antes.** Al montar se encolaban TODAS las fórmulas de la palabra y luego la
+pregunta «¿Qué palabra sale?»; el niño podía tocar en medio y el flujo no
+esperaba a nadie.
+
+**Decisión.**
+- `v2.js` modo `silabas`: estado `puestas`; `pedir()` pone la burbuja
+  «¿Dónde está TO?» y dice solo la fórmula de ESA sílaba
+  (`La te con la o suena to.`). `montar()` salta la consigna genérica en las
+  escenas `modo === 'silabas'` (la voz la lleva la actividad desde `build()`).
+  Al tocar la correcta: se rellena el hueco, `cortarVoz('silaba')` y `pedir()`
+  de la siguiente (o final: `¡PALABRA!` + imagen + frase+refuerzo).
+  Al tocar una incorrecta: `reaccion('duda')`, clase `mal`, `S.fallos += 1`,
+  y se dicen DOS fórmulas: la pulsada (`La te con la a suena ta.`) y otra vez la
+  que toca; a la segunda equivocación `senalar()` marca el botón (`pista`,
+  `S.pista = true` → ayuda 2 al servidor).
+- `marcar()` (data-ok de la sílaba que toca) va DESPUÉS de crear los botones:
+  al rodar `pedir()` antes del bucle el primer data-ok no existía y el QA no
+  tenía botón que pulsar (detectado con la prueba de flujo, no por el QA).
+- `generador.leer_silabas` y el YAML: consigna de respaldo «Escucha y toca la
+  sílaba.» (la usada antes deja de sonar en este modo).
+- `voz.py`: `TUTOR_VOZ_RITMO` por defecto 1.10 → **1.22** (25 % más lento).
+  Cambia `LENTO`, luego cambia la clave del caché y `version_voz()` (las URLs
+  del audio cambian y el móvil vuelve a pedir la voz nueva; el precalentado en
+  subproceso regenera en segundo plano). Si el owner quiere otro punto, es ese
+  número.
+
+**Verificado.** Prueba de flujo con Chrome real (autoplay permitido, preview
+nivel 3): PATATA → «¿Dónde está PA?» → toca TA mal: suenan `ta` y `pa` (en
+ese orden, según `[voz] suena` del log) → PA → TA → TA → «¡PATATA!» + imagen;
+el log muestra una fórmula por sílaba y ninguna de más. `qa_v2.py` sílabas
+3/3 y `probar_voz.py` OK.

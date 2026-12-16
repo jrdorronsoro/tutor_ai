@@ -532,7 +532,7 @@ actividades:
     estado: propuesto
     objetivo: juntar dos sílabas para leer una palabra bisílaba y decirla al final
     voz:
-      instruccion: ¿Qué palabra sale?
+      instruccion: Escucha y toca la sílaba.
       ejemplo: MA, PA... MAPA.
       refuerzo:
         - ¡Palabra leída! Muy bien.

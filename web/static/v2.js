@@ -673,11 +673,16 @@
         const o = botones.find(x => !x.dataset.usada && x.textContent === sil[puestas]);
         if (o) o.dataset.ok = '1';
       };
-      // La lección primero: «La eme con la a suena ma... La pe con la a suena pa».
-      // Se encola antes de la consigna (que montar() pide justo después) y la
-      // propia cola va calentando la siguiente mientras suena la actual.
-      const leccion = sil.map(formula);
-      leccion.forEach(f => decir(f));
+      // Sílabas de UNA EN UNA: se dice «la te con la o suena to» y se espera a
+      // que toque TO; solo entonces se pide la siguiente. Si toca otra, se lee
+      // esa misma («la te con la a suena ta») y se repite la que toca.
+      const boca = () => $('#bocadillo-txt');
+      function pedir() {
+        if (puestas >= sil.length) return;
+        const toca = sil[puestas];
+        const txt = boca(); if (txt) txt.textContent = '¿Dónde está ' + toca + '?';
+        decir(formula(toca));
+      }
       barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
         b.addEventListener('click', () => {
@@ -687,6 +692,7 @@
             const h = huecos.querySelectorAll('.hueco-silaba')[puestas];
             h.innerHTML = ''; h.appendChild(el('b', 'puesta', s));
             puestas += 1; marcarHueco(); marcar();
+            cortarVoz('silaba');
             if (puestas === sil.length) {
               S.terminado = true;
               res.textContent = palabra; res.classList.add('lleno');
@@ -695,23 +701,30 @@
               dibujo.alt = '';
               zona.appendChild(dibujo);   // debajo de la ecuación, no dentro
               // La burbuja también lo dice: la palabra descubierta se lee y se ve.
-              const boca = $('#bocadillo-txt');
-              if (boca) boca.textContent = '¡' + palabra + '!';
+              const txt = boca();
+              if (txt) txt.textContent = '¡' + palabra + '!';
               vozEvento('palabra', { palabra });
               exito(huecos, `${sil.map(x => x.toLowerCase()).join(', ')}... ${palabra.toLowerCase()}`);
               return;
             }
-            // En cada sílaba colocada se repite la fórmula: la letra con la
-            // vocal suena así. Lo que quedara en cola (lección, consigna) se
-            // corta: el niño ya está actuando y no debe oír voces viejas.
-            cortarVoz('silaba');
-            decir(formula(s));
-          } else { fallo(b); }
+            pedir();   // la siguiente sílaba, cuando la anterior ya está puesta
+            return;
+          }
+          // Sílaba equivocada: se lee igual que las buenas y se repite la que
+          // toca (a la segunda vez, además se señala el botón).
+          reaccion('duda');
+          b.classList.add('mal'); setTimeout(() => b.classList.remove('mal'), 420);
+          S.fallos += 1;
+          cortarVoz('fallo');
+          decir(formula(s));
+          decir(formula(sil[puestas]));
+          if (S.fallos >= 2) senalar();
         });
         botones.push(b);
         caja.appendChild(b);
       });
-      marcar(); marcarHueco();
+      marcar(); marcarHueco();   // el data-ok inicial va DESPUÉS de crear los botones
+      pedir();   // primera sílaba (la instrucción general la salta montar())
       return;
     }
 
@@ -948,9 +961,14 @@
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
     const ins = (act.voz || {}).instruccion || '';
     vozEvento('escena', { act: act.id, ins });
-    calentar(ins);
-    calentar(refuerzo());
-    decir(ins);
+    if (act.modo === 'silabas') {
+      // Estas escenas dicen su propia voz (sílaba a sílaba, desde build()).
+      calentar(refuerzo());
+    } else {
+      calentar(ins);
+      calentar(refuerzo());
+      decir(ins);
+    }
   }
 
   function aplicar(i, datos) {

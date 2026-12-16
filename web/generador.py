@@ -376,9 +376,9 @@ def leer_silabas(act: dict, nivel: int, semilla: str, evitar: str | None = None)
     palabra = grupo[i]
     s = [palabra[i:i + 2] for i in range(0, len(palabra), 2)]
     return {"palabra": palabra, "silabas": s,
-            # La lección («la eme con la a suena ma») la encola el cliente antes
-            # de esta pregunta: aquí la consigna es solo la pregunta.
-            "instruccion": "¿Qué palabra sale?",
+            # La voz la lleva el cliente: pide sílaba a sílaba («la eme con la
+            # a suena ma») y espera a cada toque. Esta consigna es solo respaldo.
+            "instruccion": "Escucha y toca la sílaba.",
             "refuerzo": [f"¡{palabra}! Lo has leído tú. Muy bien.",
                          "Sílabas juntas, palabra leída. ¡Genial!"]}
 
