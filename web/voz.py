@@ -20,7 +20,7 @@ VOCES = Path("/app/voces")
 # está, davefx. `TUTOR_VOZ` manda si alguien quiere fijar otra.
 PREFERIDAS = ("es_ES-sharvard-medium", "es_ES-davefx-medium")
 CACHE = Path(os.environ.get("TUTOR_VOZ_CACHE", "/data/voz"))
-LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.22"))   # >1 = más despacio (1.10 -> 1.22: iba rápida)
+LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.35"))   # >1 = más despacio (1.10 -> 1.22 -> 1.35: seguía rápida)
 
 
 def _modelo() -> Path:

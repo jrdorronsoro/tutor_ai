@@ -1200,3 +1200,8 @@ prórroga cuando ya se pasó el tiempo, no avanzar si `/api/intento` falla
 (hoy se salta el paso sin registrarlo: riesgo real), reanudar por índice tras
 recargar (hoy vuelve al paso 0), fallback de `img()` sin `onerror`, y borrar
 los 13 PNG antiguos sin uso (6,7 MB).
+
+
+**ADR-034 (matiz, 16-12).** El owner pidió bajarlo más: `TUTOR_VOZ_RITMO` por
+ defecto 1.22 → **1.35**. Cambia `LENTO`, la clave del caché y `version_voz()`; el
+ precalentado en subproceso regenera los WAV en segundo plano.
