@@ -183,6 +183,9 @@ def crear_bd() -> None:
               vista REAL, completado INTEGER DEFAULT 0, acierto INTEGER,
               ayuda INTEGER, ms INTEGER, fin REAL,
               PRIMARY KEY (sesion, indice));
+            CREATE TABLE IF NOT EXISTS eventos(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, creado REAL,
+              sesion INTEGER, tipo TEXT, datos TEXT);
             """
         )
         # Índices que faltaban: el historial crece y se consulta por sesión y
@@ -190,7 +193,8 @@ def crear_bd() -> None:
         for _sql in ("CREATE INDEX IF NOT EXISTS ix_int_ses ON intentos(sesion)",
                      "CREATE INDEX IF NOT EXISTS ix_int_hab ON intentos(habilidad, creado)",
                      "CREATE INDEX IF NOT EXISTS ix_fas_ses ON fases(sesion)",
-                     "CREATE INDEX IF NOT EXISTS ix_var_atn ON variantes(actividad, tema, nivel)"):
+                     "CREATE INDEX IF NOT EXISTS ix_var_atn ON variantes(actividad, tema, nivel)",
+                     "CREATE INDEX IF NOT EXISTS ix_ev_creado ON eventos(creado)"):
             c.execute(_sql)
         # bases creadas antes de tener compañero: se añade la columna
         cols = {f[1] for f in c.execute("PRAGMA table_info(sesiones)")}
@@ -1373,12 +1377,19 @@ def _panel() -> dict:
     with bd() as c:
         dichos = [dict(r) for r in c.execute(
             "SELECT creado, actividad, texto FROM dichos ORDER BY id DESC LIMIT 80")]
+        avisos = [dict(r) for r in c.execute(
+            "SELECT creado, sesion, tipo, datos FROM eventos "
+            "WHERE tipo IN ('error','corte','js_error','sin_red') "
+            "   OR (tipo='pulso' AND datos LIKE '%\"ok\": false%') "
+            "ORDER BY id DESC LIMIT 15")]
     for d in dichos:
         d["hora"] = time.strftime("%H:%M:%S", time.localtime(d["creado"] or 0))
+    for a in avisos:
+        a["hora"] = time.strftime("%H:%M:%S", time.localtime(a["creado"] or 0))
     return {"bloqueado": False, "dichos": dichos, "habilidades": filas, "misiones": misiones,
             "intereses": intereses(), "estado": estado_habilidades(),
             "sesiones": sesiones, "minutos": round(total_seg / 60), "ajustes": ajustes(),
-            "actividades": cargar_actividades(),
+            "actividades": cargar_actividades(), "avisos": avisos,
             "variantes": _variantes()}
 
 
@@ -1675,10 +1686,12 @@ def _para_voz(texto: str) -> str:
 
 @app.post("/api/log")
 async def api_log(request: Request):
-    """Registro de voz que manda el cliente (para revisar la fluidez en los logs).
+    """Registro del cliente: voz (fluidez) e interfaz (pulsos, audio, errores).
 
-    No guarda nada en la base: solo lo escupe a la salida estándar, que acaba
-    en `docker logs`. Un cuerpo enorme se ignora.
+    Todo se imprime con su etiqueta ([voz] / [ui]) en la salida estándar, que
+    acaba en `docker logs`. Además los avisos de interfaz y los errores se
+    guardan en la tabla `eventos` para verlos desde el panel sin bucear en
+    los logs. Un cuerpo enorme se ignora.
     """
     try:
         cuerpo = await request.body()
@@ -1686,8 +1699,24 @@ async def api_log(request: Request):
             return {"ok": False}
         datos = json.loads(cuerpo.decode("utf-8", "replace"))
         eventos = datos if isinstance(datos, list) else [datos]
+        fila_ses = sesion(request)
+        ses = int(fila_ses["id"]) if fila_ses is not None else 0
+        guardar = []
         for ev in eventos[:60]:
-            print("[voz] " + json.dumps(ev, ensure_ascii=False)[:400], flush=True)
+            if not isinstance(ev, dict):
+                continue
+            cat = "ui" if ev.get("cat") == "ui" else "voz"
+            print(("[" + cat + "] ") + json.dumps(ev, ensure_ascii=False)[:400], flush=True)
+            tipo = str(ev.get("tipo") or "")
+            if cat == "ui" or tipo in ("error", "corte"):
+                guardar.append((time.time(), ses, tipo[:30],
+                                json.dumps(ev, ensure_ascii=False)[:500]))
+        if guardar:
+            with bd() as c:
+                c.executemany(
+                    "INSERT INTO eventos(creado, sesion, tipo, datos) VALUES(?,?,?,?)", guardar)
+                # Solo interesan los últimos; la tabla no crece sin fin.
+                c.execute("DELETE FROM eventos WHERE id < (SELECT MAX(id) - 3000 FROM eventos)")
     except Exception:
         return {"ok": False}
     return {"ok": True}

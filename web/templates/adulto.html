@@ -118,6 +118,22 @@
   </section>
 
   <section class="bloque">
+    <h2>Avisos recientes</h2>
+    {% if avisos %}
+      <p class="suave">Pulsos cancelados, fallos de red, errores del guion o de voz. El detalle completo, en el registro del servidor.</p>
+      {% for a in avisos %}
+      <div class="fila">
+        <span class="detalle">{{ a.hora }}</span>
+        <span class="detalle">{{ a.tipo }}</span>
+        <span class="detalle">{{ a.datos }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="suave">Sin avisos (pulsos, red y voz van bien).</p>
+    {% endif %}
+  </section>
+
+  <section class="bloque">
     <h2>Presupuesto de pantalla</h2>
     <form method="post" action="/adulto/ajustes" class="fila">
       <label>Minutos al día

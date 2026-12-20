@@ -36,7 +36,16 @@
   }
   function vozEvento(tipo, datos) {
     try {
-      pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i }, datos || {}));
+      pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i, cat: 'voz' }, datos || {}));
+      if (pendientesLog.length >= 16) return volcarLog();
+      if (!relojLog) relojLog = setTimeout(volcarLog, 1000);
+    } catch (e) { /* nunca rompe el juego */ }
+  }
+  // Eventos de interfaz (pulsos, errores, red): mismo buzón que la voz, pero
+  // el servidor los marca [ui] y los guarda en la tabla `eventos`.
+  function uiEvento(tipo, datos) {
+    try {
+      pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i, cat: 'ui' }, datos || {}));
       if (pendientesLog.length >= 16) return volcarLog();
       if (!relojLog) relojLog = setTimeout(volcarLog, 1000);
     } catch (e) { /* nunca rompe el juego */ }
@@ -232,6 +241,37 @@
     return i;
   }
   function barajar(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
+  // Un toque infantil dura mucho más que un clic de ratón: el dedo se apoya,
+  // aguanta y levanta. El navegador puede cancelar el clic (selección, menú
+  // contextual), así que la respuesta se resuelve en pointerup si el dedo
+  // empezó y terminó en el mismo botón. El clic de teclado o de
+  // `element.click()` sigue valiendo (y no se duplica con el de pointerup).
+  function pulsar(elx, fn, nombre) {
+    let pid = null, t0 = 0, ultimo = -1e9;
+    elx.addEventListener('pointerdown', (e) => { pid = e.pointerId; t0 = performance.now(); });
+    elx.addEventListener('pointerup', (e) => {
+      if (pid === null || e.pointerId !== pid) return;
+      pid = null; ultimo = performance.now();
+      uiEvento('pulso', { ok: true, ms: Math.round(ultimo - t0), q: String(nombre || '') });
+      fn(e);
+    });
+    elx.addEventListener('pointercancel', () => {
+      if (pid !== null) uiEvento('pulso', { ok: false, motivo: 'cancel', ms: Math.round(performance.now() - t0), q: String(nombre || '') });
+      pid = null;
+    });
+    elx.addEventListener('click', (e) => {
+      if (performance.now() - ultimo < 700) return;
+      pid = null; ultimo = performance.now();
+      uiEvento('pulso', { ok: true, ms: 0, q: String(nombre || ''), via: 'click' });
+      fn(e);
+    });
+    elx.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); ultimo = performance.now();
+      uiEvento('pulso', { ok: true, ms: 0, q: String(nombre || ''), via: 'teclado' });
+      fn(e);
+    });
+  }
   function voz() { return (S.data && S.data.actividad.voz) || {}; }
   function refuerzo() { const r = voz().refuerzo || []; return r[S.fallos > 0 ? 1 : 0] || r[0] || '¡Muy bien!'; }
 
@@ -468,7 +508,7 @@
       const b = el('button', 'num', String(v));
       if (Number(v) === Number(correcta)) b.dataset.ok = '1';
       b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(v)); });
-      b.addEventListener('click', () => resolver(b, Number(v) === Number(correcta), alAcertar));
+      pulsar(b, () => resolver(b, Number(v) === Number(correcta), alAcertar), 'num-' + v);
       caja.appendChild(b);
     });
   }
@@ -486,20 +526,12 @@
     const total = S.data.total_items;
     const lista = esc.imagenes || par.imagenes || [];
     const cont = el('div', 'objetos');
-    const tocadas = new Set();
     for (let k = 0; k < total; k++) {
       const o = img(lista[k % Math.max(1, lista.length)]);
       o.classList.add('obj');
-      o.setAttribute('role', 'button'); o.tabIndex = 0;
-      o.setAttribute('aria-label', 'Objeto ' + (k + 1) + ': toca para contar');
-      o.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.click(); } });
-      o.addEventListener('click', () => {
-        if (S.terminado) return;
-        if (tocadas.has(k)) return;
-        tocadas.add(k);
-        o.classList.add('contada');
-        decir(PAL[tocadas.size] || String(tocadas.size));
-      });
+      // Los objetos NO se tocan: tocar uno a uno se desincroniza (toques
+      // repetidos, dedos que llegan antes que la voz) y confunde. Se miran y
+      // la respuesta se elige tocando uno de los tres números.
       cont.appendChild(o);
     }
     $('#zona').appendChild(cont);
@@ -550,7 +582,7 @@
       const cifra = Number(esc.cifra || 0);
       const grupos = esc.grupos || [];
       const grande = el('button', 'cifra-grande', String(cifra));
-      grande.addEventListener('click', () => { if (!S.terminado && !hablando) decir(PAL[cifra] || String(cifra)); });
+      pulsar(grande, () => { if (!S.terminado && !hablando) decir(PAL[cifra] || String(cifra)); }, 'cifra-grande');
       zona.appendChild(grande);
       grupos.forEach(n => {
         const b = el('button', 'op-grupo');
@@ -560,10 +592,10 @@
         b.style.setProperty('--cols', n <= 4 ? 2 : (n <= 6 ? 3 : (n <= 8 ? 4 : 5)));
         for (let k = 0; k < n; k++) b.appendChild(img(lista[k % Math.max(1, lista.length)]));
         b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(n)); });
-        b.addEventListener('click', () => resolver(b, n === cifra, () => ({
+        pulsar(b, () => resolver(b, n === cifra, () => ({
           explicar: () => numerar(b.querySelectorAll('img'), 1),
           frase: `${PAL[cifra] || cifra}. Ese grupo tiene ${PAL[cifra] || cifra}.`,
-        })));
+        })), 'grupo-' + n);
         caja.appendChild(b);
       });
       caja.style.flexDirection = 'column'; caja.style.alignItems = 'center';
@@ -624,7 +656,7 @@
         const b = el('button', 'letra-op', v);
         if (v === correcta) b.dataset.ok = '1';
         b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
-        b.addEventListener('click', () => resolver(b, v === correcta));
+        pulsar(b, () => resolver(b, v === correcta), 'letra-' + v);
         caja.appendChild(b);
       });
       return;
@@ -635,7 +667,7 @@
       const letra = (esc.letra || 'E').trim().toUpperCase();
       const alt = el('button', 'altavoz', '🔊');
       alt.setAttribute('aria-label', 'Oír la palabra');
-      alt.addEventListener('click', () => decir(palabra));
+      pulsar(alt, () => decir(palabra), 'altavoz');
       zona.appendChild(alt);
       // La consigna ya dice la palabra («Elefante. ¿Con qué letra empieza?»);
       // decir la palabra sola aquí pisaba la consigna (turno de voz nuevo).
@@ -649,7 +681,7 @@
         const b = el('button', 'letra-op', v);
         if (v === letra) b.dataset.ok = '1';
         b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
-        b.addEventListener('click', () => resolver(b, v === letra));
+        pulsar(b, () => resolver(b, v === letra), 'letra-sonido-' + v);
         caja.appendChild(b);
       });
       return;
@@ -715,7 +747,7 @@
       }
       barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
-        b.addEventListener('click', () => {
+        pulsar(b, () => {
           if (S.terminado || b.dataset.usada) return;
           if (s === sil[puestas]) {
             b.dataset.usada = '1'; b.classList.add('usada'); b.disabled = true;
@@ -749,7 +781,7 @@
           decir(formula(s));
           decir(formula(sil[puestas]));
           if (S.fallos >= 2) senalar();
-        });
+        }, 'silaba-' + s);
         botones.push(b);
         caja.appendChild(b);
       });
@@ -787,7 +819,7 @@
       // Uno por cada letra, con su botón propio (para no depender de repetidas)
       mezcladas.forEach(l => {
         const b = el('button', 'letra-op', l);
-        b.addEventListener('click', () => {
+        pulsar(b, () => {
           if (S.terminado || b.dataset.usada) return;
           if (l === letras[colocadas]) {
             b.dataset.usada = '1'; b.classList.add('usada'); b.disabled = true;
@@ -805,7 +837,7 @@
               if (!marcado && !o.dataset.usada && o !== b && o.textContent === letras[colocadas]) { o.dataset.ok = '1'; marcado = true; }
             });
           } else { fallo(b); }
-        });
+        }, 'palabra-' + l);
         botones.push(b);
         caja.appendChild(b);
       });
@@ -833,7 +865,7 @@
         p.appendChild(img(platos[idx] || (idx ? 'plato-rojo' : 'plato-azul')));
         p.setAttribute('data-destino', '1');
         p.appendChild(el('div', 'dentro'));
-        p.addEventListener('click', () => {
+        pulsar(p, () => {
           if (Date.now() - ultimoArrastre < 350) return;
           const sel = document.querySelector('.ficha.sel');
           if (!sel) return;
@@ -848,7 +880,7 @@
         const f = el('button', 'ficha arrastrable');
         f.dataset.id = id; f.appendChild(img(id));
         f.setAttribute('aria-label', 'Ficha ' + String(id).replace(/-/g, ' '));
-        f.addEventListener('click', () => {
+        pulsar(f, () => {
           if (Date.now() - ultimoArrastre < 350) return;
           document.querySelectorAll('.ficha.sel').forEach(o => o.classList.remove('sel'));
           f.classList.add('sel');
@@ -911,7 +943,7 @@
         b.appendChild(img(col));
         b.setAttribute('aria-label', 'Ficha ' + String(col).replace(/-/g, ' '));
         if (col === correcta) b.dataset.ok = '1';
-        b.addEventListener('click', () => resolver(b, col === correcta));
+        pulsar(b, () => resolver(b, col === correcta), 'ficha-' + col);
         caja.appendChild(b);
       });
       return;
@@ -940,7 +972,7 @@
         decir('¡Dentro!');
         if (!tab.querySelector('.ficha[data-ok="1"]')) { S.terminado = true; exito(cajaEl); }
       };
-      f.addEventListener('click', () => { if (Date.now() - ultimoArrastre < 350) return; meter(); });
+      pulsar(f, () => { if (Date.now() - ultimoArrastre < 350) return; meter(); }, 'ficha-' + id);
       arrastrarFicha(f, [cajaEl], () => meter());
       tab.appendChild(f);
     });
@@ -1028,6 +1060,7 @@
       await new Promise(r2 => setTimeout(r2, 400));
     }
     // Cuatro intentos sin red: se dice y se deja reintentar tocando la escena.
+    uiEvento('sin_red', { i: Number(i) || 0 });
     const b = $('#bocadillo-txt');
     if (b) b.textContent = 'Sin conexión. Toca aquí para seguir.';
     S.terminado = true;
@@ -1057,22 +1090,29 @@
   }
   function init() {
     document.addEventListener('pointerdown', despertarAudio, { passive: true, capture: true });
+    window.addEventListener('error', (e) => uiEvento('js_error', { msg: String(e.message || '').slice(0, 140), linea: e.lineno || 0 }));
+    window.addEventListener('unhandledrejection', (e) => uiEvento('js_error', { msg: String((e.reason && e.reason.message) || e.reason || '').slice(0, 140) }));
+    // La pulsación larga de un niño no debe abrir el menú contextual ni
+    // seleccionar texto: el dedo se queda apoyado sin consecuencias.
+    document.addEventListener('contextmenu', (e) => {
+      if (e.target.closest && e.target.closest('button, .orbe, #bocadillo, #escena')) e.preventDefault();
+    });
     const ini = $('#inicio');
     if (ini) {
       const orb = ini.querySelector('.orbe');
-      if (orb) { orb.addEventListener('click', empezar); orb.focus(); }
+      if (orb) { pulsar(orb, empezar, 'empezar'); orb.focus(); }
       ini.addEventListener('click', e => { if (e.target === ini) empezar(); });
     }
     const rep = $('#repetir');
-    if (rep) rep.addEventListener('click', () => { despertarAudio(); if (S.data) decir(voz().instruccion || ''); });
+    if (rep) pulsar(rep, () => { despertarAudio(); if (S.data) decir(voz().instruccion || ''); }, 'repetir');
     const sil = $('#silencio');
-    if (sil) sil.addEventListener('click', () => {
+    if (sil) pulsar(sil, () => {
       S.mudo = !S.mudo;
       sil.classList.toggle('mudo', S.mudo);
       sil.setAttribute('aria-pressed', String(S.mudo));
       if (S.mudo) { if (ctx && fuente) { try { fuente.stop(); } catch (e) { /* ya */ } } }
       else if (S.data) decir(voz().instruccion || '');
-    });
+    }, 'silencio');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

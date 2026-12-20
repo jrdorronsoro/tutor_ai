@@ -1181,7 +1181,8 @@ aplicó lo verificado con evidencia; lo dudoso o caro queda al final.
   desactivan los botones de opciones; los botones `usada` se deshabilitan de
   verdad (`disabled`).
 - **Accesibilidad**: aria-label en fichas, altavoz y objetos de contar (role
-  button + Enter/Espacio); `pips` con role progressbar y valuenow/max; `#inicio`
+  button + Enter/Espacio; **superado por ADR-036**: los objetos de contar ya no
+  se tocan); `pips` con role progressbar y valuenow/max; `#inicio`
   como dialog modal con foco en el orbe; el icono de sonido ya no fuerza
   reflow.
 - **Animaciones**: `.obj` solo anima al entrar (fuera el `flotaObj` infinito de
@@ -1205,3 +1206,41 @@ los 13 PNG antiguos sin uso (6,7 MB).
 **ADR-034 (matiz, 16-12).** El owner pidió bajarlo más: `TUTOR_VOZ_RITMO` por
  defecto 1.22 → **1.35**. Cambia `LENTO`, la clave del caché y `version_voz()`; el
  precalentado en subproceso regenera los WAV en segundo plano.
+
+
+## ADR-036 — Contar sin tocar los objetos, pulsaciones largas y registro de interfaz (20-12-2026)
+
+**Contexto.** El owner pide tres cambios tras ver al niño usar el tutor: (1) en
+los ejercicios de contar, no depender de tocar objeto a objeto porque los toques
+se desincronizan y confunden; (2) las pulsaciones de un niño son más largas que
+las de un adulto y deben ser válidas como respuesta; (3) hace falta un registro
+de ejecución que permita detectar errores de pulsado, audio o red.
+
+**Decisión.**
+- `buildContar` deja los `.obj` como imágenes sin rol, sin `tabIndex`, sin
+  listener ni `aria-label` de «toca para contar». Se miran y la respuesta se
+  elige entre los tres números (`botonesNum`). `numerar()` sigue marcando
+  `.contada` solo durante la explicación.
+- Nuevo helper `pulsar(el, fn, nombre)` en `v2.js`: escucha `pointerdown` →
+  `pointerup` con el mismo `pointerId` y resuelve ahí, sin depender del `click`
+  del navegador (que una pulsación larga puede cancelar por selección o menú
+  contextual). Mantiene `click` como respaldo (deduplicado 700 ms) para
+  teclado y `element.click()`, y `Enter`/Espacio. Se usa en todos los botones
+  de respuesta, fichas, platos, altavoz, repetir, silencio, orbe y empezar.
+  `contextmenu` se previene sobre botones, orbe, bocadillo y escena; CSS añade
+  `-webkit-user-select:none` y `-webkit-touch-callout:none`.
+- **Registro `[ui]`.** `uiEvento(tipo, datos)` reutiliza el buzón de `/api/log`
+  con `cat:"ui"` (la voz lleva `cat:"voz"`). Se registran cada `pulso` (con
+  `ok`, `ms`, `q` y `via`), `sin_red` y `js_error` (window.onerror y
+  unhandledrejection); los errores de voz ya existentes (`error`, `corte`) se
+  guardan también. El servidor imprime `[ui]`/`[voz]` en `docker logs` y
+  guarda en la tabla `eventos` (tope 3000 filas) los eventos `ui` y los
+  errores de voz. El panel `/adulto` muestra una sección «Avisos recientes»
+  con los últimos 15 pulsos cancelados, fallos de red, errores JS y errores de
+  voz. `ses` se obtiene de `sesion(request)["id"]`, no del `Row` completo.
+
+**Pruebas.** QA v2 sobre contar (6/6), cifra/suma/letra/sílabas (12/12) y
+arrastre/platos/patrón/nido/sonido (15/15). Prueba con toque táctil de 1,1 s
+en un objeto (no marca `.contada`, sin rol) y en el número correcto (resuelve y
+sale `bien`); el log `[ui]` muestra `pulso` `ms≈1114` y la fila queda en
+`eventos` con la sesión. Panel comprobado con un pulso `ok:false`.

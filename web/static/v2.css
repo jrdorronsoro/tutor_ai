@@ -22,7 +22,7 @@ body.v2{
   margin:0;overflow:hidden;color:var(--tinta);
   font:600 17px/1.35 'Nunito',system-ui,sans-serif;
   background:radial-gradient(130% 90% at 50% -10%,#22336e 0%,#101b40 42%,#050a1a 100%);
-  -webkit-tap-highlight-color:transparent;user-select:none;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 
