@@ -37,6 +37,7 @@ COLORES = {
     "azul": ("azul", "azul", "azules", "azules"),
     "verde": ("verde", "verde", "verdes", "verdes"),
     "amarillo": ("amarillo", "amarilla", "amarillos", "amarillas"),
+    "blanco": ("blanco", "blanca", "blancos", "blancas"),
 }
 
 CON_COLOR = {"balon", "pokeball", "capa", "escudo"}
@@ -46,9 +47,9 @@ CON_COLOR = {"balon", "pokeball", "capa", "escudo"}
 # pokébola «verde» se pintaba roja porque el SVG tenía el color a fuego. Si un
 # color no está aquí, no se pide.
 COLORES_CON_ARTE = {
-    "balon": {"rojo", "azul", "verde"},
-    "pokeball": {"rojo", "azul"},
-    "capa": {"rojo", "azul"},
+    "balon": {"rojo", "azul", "verde", "blanco"},
+    "pokeball": {"rojo", "azul", "verde", "amarillo"},
+    "capa": {"rojo", "azul", "verde", "amarillo"},
     "escudo": {"rojo", "azul", "amarillo", "verde"},
 }
 
