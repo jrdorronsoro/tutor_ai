@@ -102,18 +102,28 @@ def validar() -> list[str]:
                     a, b = e.get("a"), e.get("b")
                     if not isinstance(a, int) or not isinstance(b, int):
                         fallos.append(f"{where} nivel {e.get('nivel')}: la suma necesita a y b")
-                    elif a + b > 5 or a < 0 or b < 0:
-                        fallos.append(f"{where} nivel {e.get('nivel')}: {a}+{b} se sale de «hasta cinco»")
+                    elif a + b > 10 or a < 0 or b < 0:
+                        fallos.append(f"{where} nivel {e.get('nivel')}: {a}+{b} se sale de «hasta diez»")
                 elif modo == "descomponer":
                     vis, tot = e.get("visibles"), e.get("total_nido")
                     if not isinstance(vis, int) or not isinstance(tot, int):
                         fallos.append(f"{where} nivel {e.get('nivel')}: falta visibles o total_nido")
-                    elif not 0 < vis < tot <= 4:
+                    elif not 0 < vis < tot <= 5:
                         fallos.append(f"{where} nivel {e.get('nivel')}: {vis} visibles de {tot} "
-                                      f"no es una descomposición del cuatro")
-                elif modo in ("letra", "sonido"):
+                                      f"no es una descomposición del cuatro o del cinco")
+                elif modo == "letra":
                     if not e.get("letra"):
                         fallos.append(f"{where} nivel {e.get('nivel')}: falta la letra")
+                    elif (parametros.get("letras") or []) and \
+                            str(e.get("letra")).upper() not in {str(x).upper() for x in parametros["letras"]}:
+                        fallos.append(f"{where} nivel {e.get('nivel')}: la letra {e.get('letra')} "
+                                      f"no está en «letras»")
+                elif modo == "sonido":
+                    if not e.get("letra") or not e.get("palabra"):
+                        fallos.append(f"{where} nivel {e.get('nivel')}: falta la letra o la palabra")
+                    elif str(e["palabra"])[:1].upper() != str(e["letra"]).upper():
+                        fallos.append(f"{where} nivel {e.get('nivel')}: «{e['palabra']}» no empieza por "
+                                      f"«{e['letra']}»")
                 elif modo == "palabra" and not e.get("palabra"):
                     fallos.append(f"{where} nivel {e.get('nivel')}: falta la palabra")
         if act.get("mecanica") == "trazo":

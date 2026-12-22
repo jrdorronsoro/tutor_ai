@@ -3,10 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071026">
+  <meta name="robots" content="noindex, nofollow">
   <title>Tutor · Jardín de luces</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="/static/fonts/XRXV3I6Li01BKofINeaB.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/v2.css?v={{ version }}">
 </head>
 <body class="v2">
+  {% set comp = companero if companero is defined else {'nombre': 'Zum'} %}
+  {% set arte = companero_arte|default('r-cohete') %}
   <div class="app" id="app">
     <div class="cielo" aria-hidden="true">
       <div class="lucero a"></div>
@@ -22,7 +28,7 @@
 
     <header class="hud">
       <div class="quien" aria-hidden="true">
-        <img class="careta" id="careta" src="/static/arte/r-cohete.webp?v={{ version_img() }}" alt="">
+        <img class="careta" id="careta" src="/static/arte/{{ arte }}.webp?v={{ version_img() }}" alt="">
       </div>
       <div class="pips" id="pips" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"></div>
       <div class="mandos">
@@ -60,15 +66,11 @@
 
     <div class="inicio" id="inicio" role="dialog" aria-modal="true" aria-labelledby="saludo">
       <div class="tarjeta-inicio">
-        <button class="orbe" type="button" aria-label="Empezar">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <path d="M24 4c1.7 8.7 6.1 13.1 14.8 14.8C30.1 20.5 25.7 24.9 24 33.6 22.3 24.9 17.9 20.5 9.2 18.8 17.9 17.1 22.3 12.7 24 4z" fill="#06261f"/>
-            <circle cx="37.5" cy="36.5" r="2.7" fill="#06261f" opacity=".7"/>
-            <circle cx="11" cy="39" r="1.8" fill="#06261f" opacity=".55"/>
-          </svg>
+        <button class="orbe" type="button" aria-label="Empezar a jugar con {{ comp.nombre|default('Zum') }}">
+          <img class="orbe-comp" src="/static/arte/{{ arte }}.webp?v={{ version_img() }}" alt="">
         </button>
-        <p class="saludo" id="saludo">¡Hola! Soy <b id="nombre-comp">Zum</b>.</p>
-        <p class="pista-inicio">Toca el círculo para empezar</p>
+        <p class="saludo" id="saludo">¡Hola! Soy <b id="nombre-comp">{{ comp.nombre|default('Zum') }}</b>.</p>
+        <p class="pista-inicio">Toca para empezar</p>
       </div>
     </div>
 

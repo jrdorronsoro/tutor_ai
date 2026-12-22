@@ -1,79 +1,172 @@
-{% extends "base.html" %}
-{% block titulo %}Fin · Tutor{% endblock %}
-{% block clase %}fin{% endblock %}
-{% block cuerpo %}
-<main class="escena fin-escena">
-  <h1 class="fin-titulo">¡Se acabó por hoy!</h1>
-
-  {% if mision %}
-  <div class="mision" id="mision">
-    <span class="mision-icono">🏠</span>
-    <p class="mision-etiqueta">Misión para casa</p>
-    <p class="mision-texto" id="mision-texto">{{ mision.texto_nino }}</p>
-    {% if mision_ok %}
-      <p class="mision-hecha">✓ Misión hecha</p>
-    {% else %}
-      <form method="post" action="/fin/mision" class="mision-form">
-        <input type="hidden" name="nota" value="">
-        <button class="boton" type="submit">La hemos hecho</button>
-      </form>
-    {% endif %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071026">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Fin · Tutor</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="/static/fonts/XRXV3I6Li01BKofINeaB.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/v2.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/fin.css?v={{ version }}">
+</head>
+<body class="v2 fin-page">
+<div class="app fin-app">
+  <div class="cielo" aria-hidden="true">
+    <div class="lucero a"></div>
+    <div class="lucero b"></div>
+    <div class="lucero c"></div>
+    <div class="polvo"></div>
+    <span class="luciernaga f1"></span>
+    <span class="luciernaga f2"></span>
+    <span class="luciernaga f3"></span>
+    <span class="luciernaga f4"></span>
+    <span class="luciernaga f5"></span>
   </div>
-  {% endif %}
+  <svg class="pradera" viewBox="0 0 390 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 78c40-16 84 8 128 2s74-26 120-18 96 30 142 20v38H0z" fill="#0b3d3a" opacity=".82"/>
+    <path d="M0 96c52-10 96 10 148 6s92-18 140-12 84 14 102 10v24H0z" fill="#082a2b" opacity=".95"/>
+    <g fill="#3fe0c5" opacity=".55">
+      <circle cx="42" cy="84" r="2.2"/><circle cx="64" cy="79" r="1.6"/><circle cx="118" cy="86" r="2"/>
+      <circle cx="210" cy="80" r="1.7"/><circle cx="268" cy="84" r="2.3"/><circle cx="322" cy="79" r="1.6"/>
+      <circle cx="352" cy="88" r="2"/>
+    </g>
+  </svg>
 
-  <div class="ritual" id="ritual">
-    {% if comido %}
-      <div class="companero dormido" id="companero">
-        <span class="companero-cara">😴</span>
+  <main class="fin-escena">
+    <header class="fin-cabeza">
+      <div class="fin-comp-envoltura">
+        <img class="fin-comp{{ ' dormido' if comido else '' }}"
+             src="/static/arte/{{ companero_arte|default('r-cohete') }}.webp?v={{ version_img() }}"
+             alt="{{ companero.nombre|default('Tu compañero') }}">
+        {% if comido %}<span class="fin-zzz" aria-hidden="true">Zzz</span>{% endif %}
       </div>
-      <p class="ritual-texto">Está dormido hasta mañana.</p>
-      {% if manana %}<p class="ritual-manana">Mañana: {{ manana }}</p>{% endif %}
-    {% else %}
-      <button class="comida" type="submit" form="form-comer" aria-label="Dar de comer">
-        <span>🫐</span>
-      </button>
-      <div class="companero" id="companero"><span class="companero-cara">😋</span></div>
-      <p class="ritual-texto">Dale de comer y se va a dormir.</p>
-      {% if manana %}<p class="ritual-manana">Mañana: {{ manana }}</p>{% endif %}
-      <form method="post" action="/comer" id="form-comer"></form>
+      <div class="fin-cabeza-txt">
+        <h1 class="fin-titulo">¡Se acabó por hoy!</h1>
+        <p class="fin-sub">{% if comido %}¡Buen trabajo hoy!{% else %}{{ companero.nombre|default('Tu compañero') }} tiene hambre.{% endif %}</p>
+      </div>
+    </header>
+
+    {% if mision %}
+    <section class="fin-mision" id="mision">
+      <img class="fin-mision-art" src="/static/arte/{{ mision_arte|default('r-casa') }}.webp?v={{ version_img() }}" alt="">
+      <div class="fin-mision-txt">
+        <p class="mision-etiqueta">Misión para casa</p>
+        <p class="mision-texto" id="mision-texto">{{ mision.texto_nino }}</p>
+        <div class="fin-mision-acciones">
+          <button type="button" class="fin-oido" id="oir-mision"
+                  data-texto="{{ mision.texto_nino }}" data-v="{{ version_voz() }}"
+                  aria-label="Oír la misión">
+            <svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 19h7l9-7v22l-9-7H8z" fill="#2C4A6E" stroke="#7FA6CC" stroke-width="2.6"/>
+              <path d="M31 17c3 3.5 3 10.5 0 14" stroke="#FFC24B" stroke-width="3"/>
+              <path d="M37 12c5.5 6 5.5 18 0 24" stroke="#FFD97A" stroke-width="3" opacity=".7"/>
+            </svg>
+          </button>
+          {% if mision_ok %}
+            <p class="mision-hecha">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Misión hecha
+            </p>
+          {% else %}
+            <form method="post" action="/fin/mision" class="mision-form">
+              <input type="hidden" name="nota" value="">
+              <input type="hidden" name="motivo" value="{{ 'tiempo' if por_tiempo else '' }}">
+              <button class="fin-boton" type="submit">La hemos hecho</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </section>
     {% endif %}
-  </div>
 
-  <div class="resumen tarjeta-resumen">
-    {% for h in habilidades %}
-    <p class="linea"><span class="oja"></span>{{ h.nombre or h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
-    {% endfor %}
+    <section class="ritual" id="ritual">
+      {% if comido %}
+        <p class="ritual-texto">Está dormido hasta mañana.</p>
+      {% else %}
+        <p class="ritual-texto">Dale de comer y se va a dormir.</p>
+        <form method="post" action="/comer" id="form-comer" class="ritual-form">
+          <input type="hidden" name="motivo" value="{{ 'tiempo' if por_tiempo else '' }}">
+          <button class="comida" type="submit" aria-label="Dar de comer a {{ companero.nombre|default('tu compañero') }}">
+            <img src="/static/arte/r-baya.webp?v={{ version_img() }}" alt="">
+          </button>
+        </form>
+      {% endif %}
+      {% if manana %}<p class="ritual-manana">Mañana: <b>{{ manana }}</b></p>{% endif %}
+    </section>
 
-  </div>
+    <p class="despedida">Hasta otro día.</p>
 
-  <p class="despedida">Hasta otro día.</p>
+    <details class="fin-adulto">
+      <summary>Para el adulto</summary>
+      {% if habilidades %}
+      <div class="fin-resumen">
+        {% for h in habilidades %}
+        <p class="linea"><span class="fin-punto"></span>{{ h.nombre or h.habilidad }} · {{ h.a }} de {{ h.n }}{% if h.ay %} · con ayuda{% endif %}</p>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="fin-nota">Hoy no ha habido tiempo para completar ningún paso.</p>
+      {% endif %}
+      <p class="fin-nota">{{ (segundos // 60) }} min {{ segundos % 60 }} s de juego hoy.</p>
+    </details>
 
-  {% if por_tiempo and prorroga < 60 %}
-  <details class="prorroga">
-    <summary>Se acabaron los minutos · seguir un poco más (adulto)</summary>
-    <form method="post" action="/prorroga" class="fila">
-      <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off"
-             maxlength="12" required></label>
-      <input type="hidden" name="minutos" value="5">
-      <button class="boton" type="submit">Cinco minutos más</button>
-    </form>
-    {% if pin_fallido %}<p class="suave">Ese no es el PIN.</p>{% endif %}
-  </details>
-  {% endif %}
-</main>
-{% endblock %}
-{% block scripts %}
+    {% if por_tiempo and prorroga < 60 %}
+    <details class="prorroga fin-adulto"{% if pin_fallido %} open{% endif %}>
+      <summary>Seguir un poco más (adulto)</summary>
+      <form method="post" action="/prorroga" class="fin-pin">
+        <input type="hidden" name="motivo" value="tiempo">
+        <label class="fin-sr" for="fin-pin">PIN del adulto</label>
+        <input id="fin-pin" type="password" name="pin" inputmode="numeric" autocomplete="off"
+               maxlength="12" placeholder="PIN" required>
+        <input type="hidden" name="minutos" value="5">
+        <button class="fin-boton" type="submit">Cinco minutos más</button>
+      </form>
+      {% if pin_fallido %}<p class="fin-error" role="alert">Ese no es el PIN.</p>{% endif %}
+    </details>
+    {% endif %}
+  </main>
+
+  <footer class="fin-pie">
+    <a class="adulto" href="/adulto">Adulto</a>
+  </footer>
+</div>
+
 <script>
 (() => {
-  const t = document.getElementById('mision-texto');
-  const PRON = {{ (pronuncia or [])|tojson }};
-  let dicho = t ? t.textContent.trim() : '';
-  PRON.forEach(r => { dicho = dicho.split(r.de).join(r.a); });
-  if (t && 'speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(dicho);
-    u.lang = 'es-ES'; u.rate = 0.85; u.pitch = 1.1;
-    speechSynthesis.speak(u);
-  }
+  const b = document.getElementById('oir-mision');
+  if (!b) return;
+  let ctx = null, fuente = null;
+  b.addEventListener('click', async () => {
+    const texto = (b.dataset.texto || '').trim();
+    if (!texto || b.dataset.ocupado) return;
+    b.dataset.ocupado = '1';
+    b.classList.add('suena');
+    try {
+      const url = '/api/voz?t=' + encodeURIComponent(texto) + '&v=' + encodeURIComponent(b.dataset.v || '');
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!ctx && C) ctx = new C();
+      if (ctx && ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) { /* sigue */ } }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('voz');
+      const datos = await r.arrayBuffer();
+      if (!ctx) throw new Error('audio');
+      const bufer = await ctx.decodeAudioData(datos);
+      if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } }
+      fuente = ctx.createBufferSource();
+      fuente.buffer = bufer;
+      fuente.connect(ctx.destination);
+      fuente.onended = () => { b.classList.remove('suena'); delete b.dataset.ocupado; };
+      fuente.start();
+    } catch (e) {
+      b.classList.remove('suena');
+      delete b.dataset.ocupado;
+      b.disabled = true;
+      b.setAttribute('aria-disabled', 'true');
+    }
+  });
 })();
 </script>
-{% endblock %}
+</body>
+</html>

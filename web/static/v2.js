@@ -37,8 +37,8 @@
   function vozEvento(tipo, datos) {
     try {
       pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i, cat: 'voz' }, datos || {}));
-      if (pendientesLog.length >= 16) return volcarLog();
-      if (!relojLog) relojLog = setTimeout(volcarLog, 1000);
+      if (pendientesLog.length >= 24) return volcarLog();
+      if (!relojLog) relojLog = setTimeout(volcarLog, 2000);
     } catch (e) { /* nunca rompe el juego */ }
   }
   // Eventos de interfaz (pulsos, errores, red): mismo buzón que la voz, pero
@@ -46,8 +46,8 @@
   function uiEvento(tipo, datos) {
     try {
       pendientesLog.push(Object.assign({ t: Math.round(performance.now()), tipo, i: S.i, cat: 'ui' }, datos || {}));
-      if (pendientesLog.length >= 16) return volcarLog();
-      if (!relojLog) relojLog = setTimeout(volcarLog, 1000);
+      if (pendientesLog.length >= 24) return volcarLog();
+      if (!relojLog) relojLog = setTimeout(volcarLog, 2000);
     } catch (e) { /* nunca rompe el juego */ }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') volcarLog(); });
@@ -235,10 +235,37 @@
     return n;
   }
   function img(id) {
+    // El arte de una familia es el mismo aunque cambie el número de instancia
+    // (`tenedor-1`..`tenedor-5`): canonicalizar ahorra 32 peticiones y 199 KB
+    // por sesión de doce pasos y sigue pasando por ARTE.
+    const canon = String(id || '').replace(/-\d+$/, '');
     const i = document.createElement('img');
-    i.src = '/img/' + id + '.svg?v=' + (S.data.versionImg || '');
+    i.src = '/img/' + canon + '.svg?v=' + (S.data.versionImg || '');
     i.alt = ''; i.draggable = false;
     return i;
+  }
+  const precargas = [];
+  function precargarEscena(d) {
+    // Adelanta las imágenes de la escena que ya viene en /api/intento: para
+    // cuando el niño toca y se monta la siguiente pantalla ya están en caché.
+    try {
+      const esc = (d && d.escalon) || {};
+      const ids = [...(esc.imagenes || []), ...(esc.patron || [])];
+      if (esc.palabra) ids.push(String(esc.palabra).toLowerCase() + '-1');
+      if (esc.silabas) ids.push(String(esc.silabas && esc.palabra ? esc.palabra : '').toLowerCase() + '-1');
+      if (esc.grupos && esc.imagenes) ids.push(...esc.imagenes);
+      const vistos = new Set();
+      ids.forEach(id => {
+        if (!id) return;
+        const canon = String(id).replace(/-\d+$/, '');
+        if (vistos.has(canon) || vistos.size >= 12) return;
+        vistos.add(canon);
+        const im = new Image();
+        im.src = '/img/' + canon + '.svg?v=' + ((d && d.versionImg) || S.data.versionImg || '');
+        precargas.push(im);
+      });
+      if (precargas.length > 40) precargas.splice(0, precargas.length - 40);
+    } catch (e) { /* precargar es opcional */ }
   }
   function barajar(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]); }
   // Un toque infantil dura mucho más que un clic de ratón: el dedo se apoya,
@@ -248,10 +275,20 @@
   // `element.click()` sigue valiendo (y no se duplica con el de pointerup).
   function pulsar(elx, fn, nombre) {
     let pid = null, t0 = 0, ultimo = -1e9;
+    const dentro = (e) => {
+      const r = elx.getBoundingClientRect();
+      return e.clientX >= r.left - 2 && e.clientX <= r.right + 2 &&
+             e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2;
+    };
     elx.addEventListener('pointerdown', (e) => { pid = e.pointerId; t0 = performance.now(); });
     elx.addEventListener('pointerup', (e) => {
       if (pid === null || e.pointerId !== pid) return;
       pid = null; ultimo = performance.now();
+      if (!dentro(e)) {
+        // El dedo se fue del botón antes de levantar: no es una respuesta.
+        uiEvento('pulso', { ok: false, motivo: 'fuera', ms: Math.round(ultimo - t0), q: String(nombre || '') });
+        return;
+      }
       uiEvento('pulso', { ok: true, ms: Math.round(ultimo - t0), q: String(nombre || '') });
       fn(e);
     });
@@ -442,7 +479,8 @@
     const pip = document.querySelector('.pip.ahora') || document.querySelector('.pip.hecho');
     if (!origen || !pip) return;
     const a = origen.getBoundingClientRect(), b = pip.getBoundingClientRect();
-    const s = el('span', 'vuela', '★');
+    const s = el('span', 'vuela');
+    s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.4l1.3-6.7-5-4.7 6.8-.8z" fill="#ffd75e" stroke="#b67a00" stroke-width="1.2"/></svg>';
     s.style.left = (a.left + a.width / 2 - 10) + 'px';
     s.style.top = (a.top + a.height / 2 - 14) + 'px';
     s.style.setProperty('--dx', (b.left + b.width / 2 - (a.left + a.width / 2)) + 'px');
@@ -478,10 +516,10 @@
     // al montar ya está en caché y arranca sin hueco.
     if (res && res.escena && res.escena.actividad) {
       calentar(((res.escena.actividad || {}).voz || {}).instruccion || '');
+      precargarEscena(res.escena);
     }
-    // Tope generoso: la cola está vacía al entrar aquí, así que el refuerzo
-    // empieza en cuanto baja; solo es red de seguridad si el audio no arranca.
-    await Promise.race([dicho, new Promise(r => setTimeout(r, 9000))]);
+    // Tope de seguridad: la consigna final ya se calentó mientras se explicaba.
+    await Promise.race([dicho, new Promise(r => setTimeout(r, 6000))]);
     await trasIntento(res);
   }
   function resolver(elx, ok, alAcertar) {
@@ -512,11 +550,12 @@
       caja.appendChild(b);
     });
   }
-  function opcionesAlrededor(n, cuantas) {
+  function opcionesAlrededor(n, cuantas, max) {
+    const tope = max || 10;
     const out = new Set([n]); let d = 1;
     while (out.size < cuantas && d < 9) {
       if (n - d >= 1) out.add(n - d);
-      if (out.size < cuantas) out.add(n + d);
+      if (out.size < cuantas && n + d <= tope) out.add(n + d);
       d += 1;
     }
     return barajar([...out]);
@@ -526,6 +565,9 @@
     const total = S.data.total_items;
     const lista = esc.imagenes || par.imagenes || [];
     const cont = el('div', 'objetos');
+    cont.dataset.n = String(total);
+    cont.setAttribute('role', 'img');
+    cont.setAttribute('aria-label', (voz().instruccion || '') + ' ' + total);
     for (let k = 0; k < total; k++) {
       const o = img(lista[k % Math.max(1, lista.length)]);
       o.classList.add('obj');
@@ -549,6 +591,7 @@
     if (modo === 'suma') {
       const a = Number(esc.a || 0), b = Number(esc.b || 0);
       const cuenta = el('div', 'cuenta');
+      cuenta.dataset.n = String(a + b);
       const g1 = el('div', 'grupo'), g2 = el('div', 'grupo');
       for (let k = 0; k < a; k++) g1.appendChild(img(lista[k % lista.length]));
       for (let k = 0; k < b; k++) g2.appendChild(img(lista[(a + k) % lista.length]));
@@ -598,8 +641,7 @@
         })), 'grupo-' + n);
         caja.appendChild(b);
       });
-      caja.style.flexDirection = 'column'; caja.style.alignItems = 'center';
-      caja.style.gap = '10px'; caja.style.padding = '0 4px 8px';
+      caja.classList.add('cifras');
       return;
     }
 
@@ -665,9 +707,20 @@
     if (modo === 'sonido') {
       const palabra = (esc.palabra || '').trim();
       const letra = (esc.letra || 'E').trim().toUpperCase();
-      const alt = el('button', 'altavoz', '🔊');
+      const alt = el('button', 'altavoz');
       alt.setAttribute('aria-label', 'Oír la palabra');
+      alt.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M8 19h7l9-7v22l-9-7H8z" fill="#DDF1FF" stroke="#8FB6E0" stroke-width="2.6"/>' +
+        '<path d="M31 17c3 3.5 3 10.5 0 14" stroke="#FFC24B" stroke-width="3"/>' +
+        '<path d="M37 12c5.5 6 5.5 18 0 24" stroke="#FFD97A" stroke-width="3" opacity=".7"/></svg>';
       pulsar(alt, () => decir(palabra), 'altavoz');
+      // El dibujo de la palabra apoya la escucha (la voz ya dice la palabra:
+      // la imagen no revela la letra inicial, que es lo que se pregunta).
+      if (palabra) {
+        const dib = img(palabra.toLowerCase() + '-1');
+        dib.classList.add('dibujo-palabra');
+        zona.appendChild(dib);
+      }
       zona.appendChild(alt);
       // La consigna ya dice la palabra («Elefante. ¿Con qué letra empieza?»);
       // decir la palabra sola aquí pisaba la consigna (turno de voz nuevo).
@@ -995,10 +1048,20 @@
   }
 
   // ------------------------------------------------------------- flujo ---
+  function guardarIndice(i) {
+    if (location.pathname !== '/v2') return;   // la previa /v2/ver no se toca
+    const u = new URL(location.href);
+    if (u.searchParams.get('i') === String(i)) return;
+    u.searchParams.set('i', String(i));
+    history.replaceState({ i }, '', u.pathname + u.search + u.hash);
+  }
+
   function montar() {
     const d = S.data, act = d.actividad, esc = d.escalon, par = act.parametros || {};
     S.terminado = false; S.fallos = 0; S.pista = false; S.empezado = Date.now();
     pips(d.indice, d.total);
+    const nom = $('#nombre-comp');
+    if (nom && d.companero && d.companero.nombre) nom.textContent = d.companero.nombre;
     const careta = $('#careta');
     if (careta) {
       const arte = { zum: 'r-cohete', rex: 'r-dino', piko: 'r-pelota' }[(d.companero || {}).id] || 'r-cohete';
@@ -1013,6 +1076,7 @@
     $('#bocadillo-txt').textContent = (act.voz || {}).instruccion || '';
     document.querySelectorAll('.num-badge').forEach(x => x.remove());
     $('#zona').innerHTML = ''; $('#opciones').innerHTML = '';
+    $('#opciones').className = 'respuestas';
     $('#opciones').style.cssText = '';
     // Calla cualquier resto de la escena anterior ANTES de construir: la
     // construcción encola la lección de sílabas, que no se debe cortar.
@@ -1024,11 +1088,16 @@
     requestAnimationFrame(() => requestAnimationFrame(() => escEl.classList.add('dentro')));
     const ins = (act.voz || {}).instruccion || '';
     vozEvento('escena', { act: act.id, ins });
-    calentar(voz().ayuda || '');
+    const idx = d.indice;
     if (act.modo !== 'silabas') {
       // En silabas la voz la lleva la actividad (sílaba a sílaba, desde build()).
       calentar(ins);
-      decir(ins);
+      const dichoIns = decir(ins);
+      // La ayuda solo se descarga si el niño tarda o falla: antes se bajaban
+      // ~500 KB de ayuda por sesión que casi nunca se usaba.
+      Promise.race([dichoIns, new Promise(r => setTimeout(r, 2500))]).then(() => {
+        setTimeout(() => { if (S.i === idx && !S.terminado && !S.cerrado) calentar(voz().ayuda || ''); }, 2200);
+      });
     }
   }
 
@@ -1039,6 +1108,7 @@
     if (!datos.actividad) return false;
     S.i = i; S.data = datos;
     if (!S.data.versionImg) S.data.versionImg = '';
+    guardarIndice(i);
     try { montar(); } catch (e) { vozEvento('pintado', { error: String(e) }); return false; }
     return true;
   }
@@ -1075,7 +1145,9 @@
     S.cerrado = true; S.terminado = true;
     const des = (S.data && S.data.companero && S.data.companero.despedida) || '';
     const irse = () => { location.href = '/fin?motivo=' + encodeURIComponent(motivo || 'fin'); };
-    if (des) { Promise.race([decir(des), new Promise(r => setTimeout(r, 7000))]).then(irse); setTimeout(irse, 9000); }
+    // La despedida no puede dejar la pantalla congelada: como mucho 2,5 s en
+    // sonar y 4 s de red de seguridad (ADR-031).
+    if (des) { Promise.race([decir(des), new Promise(r => setTimeout(r, 2500))]).then(irse); setTimeout(irse, 4000); }
     else irse();
   }
 
@@ -1086,7 +1158,9 @@
     despertarAudio();
     const ini = $('#inicio');
     if (ini) { ini.classList.add('fuera'); setTimeout(() => ini.remove(), 350); }
-    cargar(Number(new URLSearchParams(location.search).get('i')) || 0);
+    const crudo = new URLSearchParams(location.search).get('i');
+    const i = /^\d+$/.test(crudo || '') ? Number(crudo) : 0;
+    cargar(i);
   }
   function init() {
     document.addEventListener('pointerdown', despertarAudio, { passive: true, capture: true });
@@ -1110,6 +1184,7 @@
       S.mudo = !S.mudo;
       sil.classList.toggle('mudo', S.mudo);
       sil.setAttribute('aria-pressed', String(S.mudo));
+      sil.setAttribute('aria-label', S.mudo ? 'Quitar silencio' : 'Silenciar');
       if (S.mudo) { if (ctx && fuente) { try { fuente.stop(); } catch (e) { /* ya */ } } }
       else if (S.data) decir(voz().instruccion || '');
     }, 'silencio');

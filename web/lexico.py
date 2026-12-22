@@ -21,6 +21,15 @@ FAMILIAS: dict[str, tuple[str, str, str]] = {
     "nido":      ("nido", "nidos", "los"),
     "escudo":    ("escudo", "escudos", "los"),
     "guantes":   ("guante", "guantes", "los"),
+    "pato":      ("pato", "patos", "los"),
+    "pino":      ("pino", "pinos", "los"),
+    "tomate":    ("tomate", "tomates", "los"),
+    "pepino":    ("pepino", "pepinos", "los"),
+    "patata":    ("patata", "patatas", "las"),
+    "topo":      ("topo", "topos", "los"),
+    "mono":      ("mono", "monos", "los"),
+    "nota":      ("nota", "notas", "las"),
+    "hoja":      ("hoja", "hojas", "las"),
 }
 
 # Palabras que el modelo puede usar aunque la imagen no las represente (lugares,

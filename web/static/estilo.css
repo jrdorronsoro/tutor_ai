@@ -384,10 +384,11 @@ body.adulto{background:#fbfaff}
 .panel h1{font-size:26px;margin:0 0 6px;letter-spacing:-.5px}
 .panel h2{font-size:17px;margin:0 0 10px}
 .bloque{border-top:2px solid var(--linea-suave);padding:16px 0}
-.pin{display:flex;gap:10px;margin-top:14px}
-.pin input{flex:1;padding:14px;font-size:20px;letter-spacing:.3em;border:var(--borde) solid var(--linea);
+.pin{display:flex;gap:10px;margin-top:14px;width:100%}
+.pin input{flex:1 1 0;min-width:0;width:100%;padding:14px;font-size:20px;letter-spacing:.3em;border:var(--borde) solid var(--linea);
   border-radius:14px;font-family:inherit}
-.pin .boton{width:auto}
+.pin .boton{width:auto;flex:0 0 auto}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .fila{display:flex;align-items:baseline;gap:10px;padding:7px 0;flex-wrap:wrap}
 .hab{font-weight:800;font-variant-numeric:tabular-nums}
 .detalle{color:var(--tinta-suave);font-size:14px}

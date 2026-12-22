@@ -589,3 +589,100 @@ button:disabled{cursor:default}
   .num.bien,.num.mal,.letra-op.mal,.op-grupo.mal,.cifra-grande.acertada,.hueco-letra.ahora,
   .ficha.mal,.letra-op.bien,.op-grupo.bien,.ficha.bien{animation:none !important}
 }
+
+/* ==========================================================================
+   22 · revisión UX/UI (22-12-2026): apaisado, jerarquía de objetos, contraste,
+   inicio con el compañero real, botón de sonido SVG y movimiento sin pintar
+   ========================================================================== */
+body.v2{color-scheme:dark}
+.obj{cursor:default}
+
+/* objetos de contar: más grandes cuando hay pocos y rejilla equilibrada */
+.objetos{gap:6px}
+.objetos[data-n="3"],.objetos[data-n="5"],.objetos[data-n="6"]{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;justify-items:center}
+.objetos[data-n="4"],.objetos[data-n="7"],.objetos[data-n="8"]{display:grid;grid-template-columns:repeat(4,auto);justify-content:center;justify-items:center}
+.objetos[data-n="9"],.objetos[data-n="10"]{display:grid;grid-template-columns:repeat(5,auto);justify-content:center;justify-items:center}
+.objetos[data-n="1"] .obj,.objetos[data-n="2"] .obj{width:clamp(92px,min(28vw,22vh),120px);height:clamp(92px,min(28vw,22vh),120px)}
+.objetos[data-n="3"] .obj{width:104px;height:104px}
+.objetos[data-n="4"] .obj{width:80px;height:80px}
+.objetos[data-n="5"] .obj,.objetos[data-n="6"] .obj{width:102px;height:102px}
+.objetos[data-n="7"] .obj,.objetos[data-n="8"] .obj{width:80px;height:80px}
+.objetos[data-n="9"] .obj,.objetos[data-n="10"] .obj{width:62px;height:62px}
+.num{width:clamp(76px,min(21vw,20vh),90px);height:clamp(76px,min(21vw,20vh),90px);font-size:clamp(32px,8.5vw,40px)}
+.cuenta .obj{filter:drop-shadow(0 5px 8px rgba(0,0,0,.5))}
+
+/* cifra: paneles en columna sin estilos inline (para poder pasar a fila en apaisado) */
+#opciones.cifras{flex-direction:column;align-items:center;gap:10px;padding:0 4px 8px}
+.op-grupo img{width:clamp(30px,min(9vw,8vh),38px);height:clamp(30px,min(9vw,8vh),38px)}
+
+/* caja: borde visible (contraste >3:1) y boca hundida */
+.caja{border:3px dashed rgba(63,224,197,.55);
+  background:linear-gradient(180deg,rgba(30,54,104,.85),#0a1734 78%);
+  box-shadow:inset 0 10px 24px rgba(0,0,0,.55),0 0 0 6px rgba(63,224,197,.10),0 12px 24px rgba(0,0,0,.45)}
+.caja.encima,.caja.listo{border-style:solid;border-color:var(--lima)}
+
+/* sonido: altavoz SVG y dibujo de la palabra */
+.altavoz svg{width:48px;height:48px;display:block;pointer-events:none}
+.dibujo-palabra{filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.escena[data-modo="sonido"] .dibujo-palabra{width:clamp(112px,30vw,164px)}
+.escena[data-modo="sonido"] .altavoz{width:clamp(80px,20vw,98px);height:clamp(80px,20vw,98px)}
+
+/* patrón: la serie es un panel, no fichas sueltas */
+.serie{background:linear-gradient(180deg,rgba(18,34,74,.6),rgba(10,20,48,.6));border:1px solid rgba(63,224,197,.24);
+  border-radius:24px;padding:6px 8px;gap:6px}
+
+/* inicio: opaco, con la cara del compañero dentro del orbe */
+.inicio{background:radial-gradient(circle at 50% 35%,#16265c 0%,#070c1e 75%)}
+.orbe-comp{width:78%;height:78%;object-fit:contain;border-radius:50%;pointer-events:none;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.orbe{animation:orbePulso 3.6s ease-in-out infinite}
+@keyframes orbePulso{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.orbe:active{animation:none;transform:scale(.95)}
+
+/* progreso un poco más presente */
+.pips{gap:3px}
+.pip{width:8px;height:8px;flex:0 0 8px}
+.pip.ahora{width:11px;height:11px;flex:0 0 11px}
+
+/* estrella que vuela en SVG (sin depender de glifos) */
+.vuela svg{width:28px;height:28px;display:block}
+
+/* el bocadillo late con borde, no con text-shadow (pintar texto cada 0,9 s) */
+.bocadillo.hablando .bocadillo-txt{animation:none}
+.bocadillo.hablando{border-color:rgba(63,224,197,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 22px rgba(63,224,197,.18),0 8px 18px rgba(0,0,0,.38)}
+.hueco-letra.ahora{animation:none;
+  box-shadow:0 0 0 3px rgba(183,245,107,.18),0 0 18px rgba(183,245,107,.32)}
+
+/* safe-area lateral también en el juego y el pie */
+@supports (padding: env(safe-area-inset-left)) {
+  .escena{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  .pie{padding-left:max(12px,env(safe-area-inset-left))}
+}
+
+/* apaisado: caja/platos en fila, cifra en fila, objetos en una línea y mandos con área 64 */
+@media (max-height:560px){
+  .zona{overflow-y:visible}
+  .zona:has(.caja),.zona:has(.platos){flex-direction:row;justify-content:center;align-items:center;gap:18px}
+  .zona:has(.caja) .caja{flex:0 0 auto;height:clamp(116px,36vh,150px);width:min(280px,40vw);margin-inline:0}
+  .zona:has(.platos) .platos{flex:0 0 auto;gap:8px}
+  .zona:has(.platos) .plato{width:min(132px,30vw);height:min(132px,30vw)}
+  .objetos{display:flex!important;flex-wrap:nowrap;gap:6px}
+  .objetos .obj{width:clamp(48px,min(14vw,17vh),72px)!important;height:clamp(48px,min(14vw,17vh),72px)!important}
+  #opciones.cifras{flex-direction:row!important;align-items:center!important;gap:8px!important;padding:2px 4px!important}
+  #opciones.cifras .op-grupo{width:min(230px,29vw);min-width:min(230px,29vw)}
+  .escena[data-modo="cifra"] .cifra-grande{font-size:clamp(56px,15vh,92px)}
+  .redondo{position:relative}
+  .redondo::before{content:"";position:absolute;inset:-6px;border-radius:50%}
+  .mandos{gap:14px}
+  .altavoz{width:clamp(64px,18vh,84px);height:clamp(64px,18vh,84px)}
+  .dibujo-palabra{width:clamp(60px,16vh,96px)}
+}
+@media (min-width:900px){
+  .tarjeta-inicio{width:min(400px,92vw)}
+  .orbe{width:160px;height:160px}
+}
+@media (prefers-reduced-motion: reduce){
+  .pip,.num,.ficha,.letra-op,.altavoz,.env,.caja,.plato{transition:none !important}
+  .mariposa,.tw,.luciernaga,.polvo,.orbe{animation:none !important}
+}

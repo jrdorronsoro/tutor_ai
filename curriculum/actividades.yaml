@@ -291,9 +291,9 @@ actividades:
     objetivo: continuar una serie rojo-azul-rojo-azul arrastrando la pieza que toca
     voz:
       instruccion: ¿Qué pokéball viene ahora?
-      ejemplo: Roja, azul, roja... ¿y ahora?
+      ejemplo: Mira la serie y sigue el color.
       refuerzo:
-        - ¡Roja! Has visto el patrón.
+        - ¡Ese color! Has visto el patrón.
         - Sigues la serie sin ayuda. ¡Muy bien!
       ayuda: Mira la de antes y la de antes de esa.
       cierre: Serie terminada. ¡Buen ojo!
@@ -324,10 +324,10 @@ actividades:
     tema: dinosaurios
     mecanica: elegir
     estado: propuesto
-    objetivo: decir cuántos huevos quedan tapados para completar los cuatro del nido
+    objetivo: decir cuántas huellas quedan tapadas para completar las del nido
     voz:
       instruccion: ¿Cuántas huellas se esconden?
-      ejemplo: En el nido caben cuatro. Cuenta las hojas.
+      ejemplo: Cuenta las huellas y mira cuántas faltan.
       refuerzo:
         - ¡Ese es! Lo has visto sin contarlo todo.
         - Has pensado cuántos faltaban. ¡Muy bien!
@@ -415,11 +415,11 @@ actividades:
     objetivo: reconocer de oído con qué letra empieza una palabra que suena
     voz:
       instruccion: Elefante. ¿Con qué letra empieza?
-      ejemplo: Eeeelefante. Suena al principio.
+      ejemplo: Alarga el primer sonido y escucha.
       refuerzo:
         - ¡Empieza por E! La has oído.
         - Has escuchado el principio. ¡Muy bien!
-      ayuda: "Alarga el primer sonido con él: eeeelefante."
+      ayuda: Alarga el primer sonido con él.
       cierre: Palabra escuchada. ¡Buen oído!
     parametros:
       modo: sonido
@@ -571,9 +571,11 @@ actividades:
       cierre: Sumar es juntar. ¡A jugar!
     parametros:
       modo: suma
-      # Todos los huevos del mismo dibujo: mezclar formas (uno cuadrado entre
-      # redondos) confunde y no es parte de la tarea, que es sumar.
+      # Todos los huevos del mismo dibujo en cada paso: la forma rota entre
+      # pasos, pero nunca se mezclan formas en la misma suma (confunde y no es
+      # parte de la tarea, que es sumar).
       imagenes: [huevo-circulo-1]
+      formas_huevo: [huevo-circulo, huevo-cuadrado, huevo-triangulo]
     escalones:
       - {nivel: 1, a: 1, b: 1}
       - {nivel: 2, a: 2, b: 1}

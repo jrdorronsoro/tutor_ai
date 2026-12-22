@@ -1244,3 +1244,91 @@ arrastre/platos/patrón/nido/sonido (15/15). Prueba con toque táctil de 1,1 s
 en un objeto (no marca `.contada`, sin rol) y en el número correcto (resuelve y
 sale `bien`); el log `[ui]` muestra `pulso` `ms≈1114` y la fila queda en
 `eventos` con la sesión. Panel comprobado con un pulso `ok:false`.
+
+
+## ADR-037 — Revisión UX/UI, arte nuevo, más variedad y rendimiento (22-12-2026)
+
+**Contexto.** El owner pide una revisión del producto con ojos de niño de 4 años
+y medio: que sea más atractivo gráficamente, que aumente la variedad de palabras
+para leer, sumas y juegos, y que se optimice el rendimiento, comprobando todo con
+pruebas reales. Se despacharon cinco agentes de solo lectura (arte, UX/visual,
+variabilidad, rendimiento, cierre/inicio/voz) y se aplicó lo que se sostuvo en
+el código.
+
+**Decisión.**
+
+- **Arte (18 piezas nuevas, todo WebP):** ilustraciones propias para las palabras
+  de leer por sílabas `PITO, PUMA, PATA, TINA, NATA, META` y para el sonido
+  inicial de la E (`ELEFANTE, ESTRELLA, ESCALERA, ESPEJO, ESPADA, ESCUELA,
+  ESCOBA, ERIZO, ENANO, ESPUMA`), más `r-baya` (arándanos para dar de comer) y
+  `r-casa` (misión). Se borran 54 PNG obsoletos o duplicados (los 13 restos de
+  v1 y los 41 duplicados de los WebP): `web/static/arte` pasa de 9,8 MB a
+  ~0,55 MB. En `ARTE`, `pata` va **después** de `patata` (`patata-1` empieza
+  por `pata`).
+- **Más variedad sin cambiar la habilidad** (`web/generador.py`, todo
+  determinista por sesión y paso): `SILABAS` 4/10/3 (17 palabras, solo M/P/T/N y
+  sin tildes); `SONIDO_E` 8/9/10 con `letra` y `ayuda` dinámica; `SUMAS` hasta
+  total 10 en nivel 3 (n1 ≤4, n2 ≤6) y en `act-de12-suma-huevos` rota la forma
+  del huevo entre pasos (una sola forma por suma); `NIDOS` admite total 4 o 5
+  manteniendo que falten 1/2/3 según nivel; el patrón de pokébols rota entre los
+  cuatro colores con AB hasta nivel 2 y AAB en nivel 3 y refuerzo dinámico; el
+  modo `letra` elige de `parametros.letras`; nueve familias nuevas para contar y
+  cifra reutilizando arte (`pato, pino, tomate, pepino, patata, topo, mono,
+  nota, hoja`) con concordancia de género; `_par_anterior` reconstruye con memo
+  la cadena de pasos anteriores con su `evitar` real (antes solo miraba el paso
+  inmediato de la misma actividad y trataba el paso 0 como YAML fijo) y
+  `aplicar_variedad` copia `letra`, `opciones`, `patron`, `visibles` y
+  `total_nido`. `validar_contenido.py` admite sumas hasta 10 y nidos hasta 5 y
+  comprueba letra/palabra de sonido; `tools/test_generador.py` valida el banco
+  generado (consonantes, arte, rangos). Se actualizan los textos fijos del YAML
+  que contradecían la variación (ejemplo/ayuda de sonido, refuerzo de patrón,
+  ejemplo del nido).
+- **UX/UI y gráficos (`v2.css`, `v2.js`, `v2.html`):** objetos de contar más
+  grandes y en rejilla equilibrada según `data-n` (3/4/5+ y 9/10 en 5 columnas);
+  en apaisado `caja` y `platos` van en fila (antes la caja se aplastaba a 42 px
+  y los platos se recortaban) y `cifra` pasa a fila sin estilos inline; la caja
+  gana contraste (borde discontinuo teal 3 px y boca hundida); el altavoz de
+  `sonido` es SVG (no el emoji 🔊, que salía como caja sin fuentes emoji) y
+  muestra el dibujo de la palabra; la serie del patrón va sobre panel; los
+  botones de mandos en apaisado tienen área táctil de 64 px con disco de 52; la
+  tarjeta de inicio es opaca y muestra al compañero real de la sesión (nombre e
+  ilustración dentro del orbe, servido desde `/v2` y `/v2/ver`) en vez del
+  «Zum» fijo; `pulsar()` descarta el `pointerup` si el dedo termina fuera;
+  `vuelaEstrella` usa SVG; el índice se guarda con `history.replaceState` en
+  `?i=` para reanudar al recargar; el altavoz de silencio actualiza su
+  `aria-label`; `theme-color`, `color-scheme`, favicon vacío y safe-area.
+- **Cierre (`/fin`) en el jardín de noche:** `fin.html` deja de extender la v1
+  clara y usa `v2.css` + `fin.css` nuevos: compañero del set (con Zzz y filtro
+  de dormido al haber comido), misión con ilustración, botón de audio que pide
+  `/api/voz` del servidor (nunca `speechSynthesis`), ritual de dar de comer con
+  `r-baya`, «Mañana: …», resumen del adulto plegado y prórroga con PIN. El
+  motivo `tiempo` se conserva en `/comer`, `/fin/mision` y al recargar.
+  `/adulto` deja de desbordar a 390 px (`min-width:0` en el PIN) y `/entrar`
+  gana label y `role="alert"`.
+- **Rendimiento:** `bd()` reutiliza una conexión SQLite por hilo (antes 5–7
+  conexiones y PRAGMA por petición; medido: `/api/escena` p50 8,1→4,1 ms y
+  `/api/intento` 10,3→5,4 ms en el mismo entorno); `GZipMiddleware` a nivel 6;
+  `/api/log` descarga el trabajo síncrono con `run_in_threadpool`;
+  `version_imagenes()` se precalienta al arrancar; `/img` y `/api/voz` con `?v=`
+  pasan a `Cache-Control: immutable` de un año; `v2.html` precarga la fuente
+  Nunito; `img()` canonicaliza los ids sin el `-N` final (de 48 a 16 peticiones
+  de imagen y 199 KB menos por sesión de doce pasos); se precargan las imágenes
+  de la escena que ya viene en `/api/intento`; la ayuda de voz deja de
+  descargarse siempre (solo si el niño tarda o falla); el log de voz/UI agrupa
+  más (24 eventos / 2 s); las animaciones que repintaban `text-shadow` o
+  `box-shadow` infinitos pasan a `transform` o a estado estático; se quita el
+  doble parseo del plan en `/api/escena`.
+- **Voz:** `_frases_dinamicas` precalienta también las palabras y ayuda de
+  sonido, los refuerzos de patrón, las instrucciones de cifra 6–10 y las frases
+  de contar de las familias nuevas y con color.
+
+**Pruebas.** QA v2 48/48 a 390×844, 844×390 y 1280×800 (en la segunda pasada,
+con el reparto nuevo de objetos); casos extremos forzados y capturados: suma
+5+5 (balones y huevos triangulares), nido de 5 con 2 visibles, patrón AAB
+amarillo/verde, contar 10 huellas, sílabas NATA y sonido ESPUMA a 390 y
+apaisado sin desbordes; `probar_avance.py` y `probar_voz.py` sin regresión;
+validadores `validar_contenido.py` y `test_generador.py` en verde. El cierre se
+comprobó en `/fin` con y sin comida, en 390×844 y 844×390 (390 exactos de alto),
+y `/adulto` a 390 sin scroll horizontal. No se pudo probar la voz real en el
+Chrome de QA (AudioContext suspendido); el botón de la misión usa el mismo
+`/api/voz` verificado por HTTP (`audio/wav`, `immutable`).

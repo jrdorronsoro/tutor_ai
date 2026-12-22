@@ -1,0 +1,103 @@
+/* Cierre de sesión en el jardín de noche (hereda tokens y cielo de v2.css) */
+body.fin-page{overflow-y:auto;height:auto;min-height:100dvh;color-scheme:dark}
+.fin-app{height:auto;min-height:100dvh;display:flex;flex-direction:column;overflow:visible;
+  padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+          calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.fin-escena{position:relative;z-index:2;width:min(460px,100%);margin:auto;display:flex;flex-direction:column;
+  align-items:center;gap:14px;text-align:center;padding:8px 0;opacity:1 !important;transform:none !important;
+  transition:none !important;filter:none !important}
+.fin-cabeza{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fin-cabeza-txt{display:flex;flex-direction:column;align-items:center}
+.fin-comp-envoltura{position:relative;display:inline-grid;place-items:center}
+.fin-zzz{position:absolute;top:-4px;right:-18px;font-size:18px;font-weight:900;color:var(--ambar);
+  text-shadow:0 0 10px rgba(255,207,92,.7);transform:rotate(10deg);animation:finZzz 2.8s ease-in-out infinite}
+@keyframes finZzz{0%,100%{opacity:.55;transform:rotate(10deg) translateY(0)}50%{opacity:1;transform:rotate(14deg) translateY(-4px)}}
+.fin-comp{width:96px;height:96px;object-fit:contain;border-radius:50%;padding:5px;
+  background:radial-gradient(circle at 40% 30%,#1d3f7a,#0d1f44);
+  box-shadow:0 0 0 3px rgba(63,224,197,.35),0 0 26px rgba(63,224,197,.35);
+  filter:drop-shadow(0 10px 16px rgba(0,0,0,.45));animation:respira 3.4s ease-in-out infinite}
+.fin-comp.dormido{transform:rotate(-10deg) scale(.94);opacity:.86;animation:none;
+  filter:brightness(.78) saturate(.8) drop-shadow(0 10px 16px rgba(0,0,0,.45))}
+.fin-titulo{font-size:clamp(28px,7.4vw,36px);font-weight:900;line-height:1.05;margin:4px 0 0;
+  letter-spacing:-.5px;color:#fff;text-shadow:0 3px 0 rgba(4,10,30,.55),0 0 24px rgba(63,224,197,.35)}
+.fin-sub{margin:2px 0 0;color:var(--tinta2);font-size:15px;font-weight:700}
+
+.fin-mision{width:100%;display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;
+  border-radius:28px;background:linear-gradient(180deg,rgba(24,42,92,.94),rgba(10,20,48,.94));
+  border:1px solid rgba(63,224,197,.3);
+  box-shadow:0 14px 28px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
+.fin-mision-art{width:72px;height:72px;object-fit:contain;flex:0 0 72px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.fin-mision-txt{flex:1;min-width:0}
+.mision-etiqueta{margin:0;font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--ambar)}
+.mision-texto{font-size:clamp(18px,5.2vw,22px);font-weight:800;line-height:1.2;margin:4px 0 10px;color:#fff;
+  text-wrap:balance}
+.fin-mision-acciones{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fin-boton{min-height:56px;padding:0 15px;border-radius:18px;font-size:16px;font-weight:900;color:#fff;
+  background:linear-gradient(180deg,#5a7bff,#2a3fb8);border:1px solid rgba(140,170,255,.4);
+  box-shadow:0 5px 0 #16246e,0 10px 18px rgba(0,0,0,.35);cursor:pointer;transition:transform .1s ease}
+.fin-boton:active{transform:translateY(4px);box-shadow:0 1px 0 #16246e}
+.fin-oido{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:0 0 56px;
+  background:radial-gradient(120% 120% at 34% 22%,#1d2f63,#0c1633);
+  border:1.5px solid rgba(63,224,197,.35);box-shadow:0 4px 10px rgba(0,0,0,.4);cursor:pointer}
+.fin-oido svg{width:28px;height:28px;display:block;pointer-events:none}
+.fin-oido.suena{animation:late .8s ease-in-out infinite}
+.mision-form{margin:0}
+.mision-hecha{display:flex;align-items:center;gap:6px;margin:0;color:var(--lima);font-weight:900;font-size:16px}
+.mision-hecha svg{width:22px;height:22px;display:block}
+
+.ritual{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0}
+.ritual-texto{margin:0;color:var(--tinta2);font-size:16px;font-weight:700}
+.ritual-form{margin:0}
+.comida{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:radial-gradient(circle at 35% 28%,#2b4a94,#142452 70%);
+  border:2px solid rgba(183,245,107,.55);
+  box-shadow:0 0 0 6px rgba(183,245,107,.12),0 8px 0 #0a1734,0 12px 20px rgba(0,0,0,.45);
+  transition:transform .12s ease}
+.comida img{width:66px;height:66px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.comida:active{transform:translateY(4px)}
+.ritual-manana{margin:0;font-size:15px;font-weight:800;color:var(--tinta2)}
+.ritual-manana b{color:var(--lima)}
+.despedida{margin:0;font-size:16px;color:var(--tinta2);font-weight:700}
+
+.fin-adulto{width:100%;margin:0;border-radius:18px;background:rgba(15,28,64,.7);
+  border:1px solid rgba(185,199,232,.16);padding:2px 12px;text-align:left;font-size:14px;color:var(--tinta2)}
+.fin-adulto summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:800;
+  color:rgba(205,218,248,.85)}
+.fin-resumen{padding:4px 0 6px;display:flex;flex-direction:column;gap:6px}
+.fin-resumen .linea{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:#dfe8fb}
+.fin-punto{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px rgba(63,224,197,.7);flex:0 0 8px}
+.fin-nota{margin:2px 0 8px;font-size:13px;color:var(--tinta2)}
+.fin-pin{display:flex;gap:10px;padding:4px 0 10px;align-items:center}
+.fin-pin input{flex:1 1 0;min-width:0;min-height:48px;padding:8px 12px;border-radius:14px;
+  background:rgba(6,13,33,.85);border:1.5px solid rgba(185,199,232,.3);color:#fff;
+  font:inherit;font-size:18px;letter-spacing:.25em;text-align:center}
+.fin-pin .fin-boton{min-height:48px;padding:0 14px;border-radius:14px;font-size:14px}
+.fin-error{margin:0 0 8px;color:var(--rosa);font-size:14px;font-weight:800}
+.fin-pie{position:relative;z-index:2;display:flex;justify-content:center;padding-top:4px}
+.fin-pie .adulto{min-height:48px;display:grid;place-items:center;color:rgba(205,218,248,.55);
+  font-size:12px;text-decoration:none;padding:8px 12px}
+.fin-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+@media (max-height:560px){
+  .fin-app{padding:6px 14px 4px}
+  .fin-escena{width:min(820px,100%);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-areas:"cabeza ritual" "mision ritual" "mision pie";gap:6px 18px;align-items:start;text-align:left}
+  .fin-cabeza{grid-area:cabeza;flex-direction:row;align-items:center;gap:10px;text-align:left}
+  .fin-cabeza-txt{align-items:flex-start}
+  .fin-comp{width:62px;height:62px}
+  .fin-titulo{font-size:23px;margin:0}
+  .fin-sub{font-size:13px}
+  .fin-mision{grid-area:mision;padding:10px 12px;gap:10px}
+  .fin-mision-art{width:58px;height:58px;flex-basis:58px}
+  .mision-texto{font-size:17px;margin:2px 0 6px}
+  .fin-boton{min-height:48px;font-size:15px;padding:0 14px}
+  .fin-oido{width:48px;height:48px;flex-basis:48px}
+  .ritual{grid-area:ritual;align-items:center;justify-content:center;height:100%;gap:6px}
+  .comida{width:68px;height:68px}
+  .comida img{width:52px;height:52px}
+  .despedida{grid-area:pie;text-align:center;font-size:14px}
+  .fin-adulto{grid-column:1/-1;justify-self:center;max-width:420px}
+}
+@media (prefers-reduced-motion: reduce){
+  .fin-comp,.fin-oido.suena,.fin-zzz{animation:none !important}
+}

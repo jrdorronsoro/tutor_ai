@@ -13,6 +13,7 @@ import json
 import os
 import random
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 try:
     from . import voz as tts
@@ -98,14 +100,16 @@ async def sin_gzip_binario(request: Request, call_next):
     return respuesta
 
 
-app.add_middleware(GZipMiddleware, minimum_size=700)
+app.add_middleware(GZipMiddleware, minimum_size=700, compresslevel=6)
 
 
 @app.middleware("http")
 async def cache_estaticos(request: Request, call_next):
     respuesta = await call_next(request)
-    if request.url.path.startswith("/static/") and "v=" in request.url.query:
-        respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    if "v=" in request.url.query:
+        ruta = request.url.path
+        if ruta.startswith("/static/") or ruta.startswith("/img/") or ruta == "/api/voz":
+            respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return respuesta
 plantillas = Jinja2Templates(directory=str(RAIZ / "templates"))
 plantillas.env.globals["version"] = VERSION
@@ -116,15 +120,28 @@ plantillas.env.globals["version_voz"] = lambda: version_voz()
 
 # ------------------------------------------------------------------ datos ----
 
+_bd_local = threading.local()
+
+
 def bd() -> sqlite3.Connection:
-    """Conexión a la base. `busy_timeout`: dos escrituras a la vez se esperan en
-    lugar de fallar con «database is locked» (que el cliente leía como fin)."""
-    c = sqlite3.connect(BD, timeout=10)
-    c.row_factory = sqlite3.Row
-    # WAL se fija una vez en crear_bd (es persistente en el fichero); aquí
-    # solo lo barato: esperas en vez de error y commits sin fsync completo.
-    c.execute("PRAGMA busy_timeout=10000")
-    c.execute("PRAGMA synchronous=NORMAL")
+    """Conexión a la base, reutilizada por hilo.
+
+    Antes cada consulta abría una conexión y ejecutaba dos PRAGMA: una escena
+    pagaba 5 conexiones (≈3 ms solo en PRAGMA) y el intento 7. La conexión del
+    hilo se queda abierta; `with bd()` sigue haciendo commit/rollback al salir.
+    `busy_timeout`: dos escrituras a la vez se esperan en lugar de fallar con
+    «database is locked» (que el cliente leía como fin).
+    """
+    c = getattr(_bd_local, "con", None)
+    if c is None or getattr(_bd_local, "ruta", None) != str(BD):
+        c = sqlite3.connect(BD, timeout=10)
+        c.row_factory = sqlite3.Row
+        # WAL se fija una vez en crear_bd (es persistente en el fichero); aquí
+        # solo lo barato: esperas en vez de error y commits sin fsync completo.
+        c.execute("PRAGMA busy_timeout=10000")
+        c.execute("PRAGMA synchronous=NORMAL")
+        _bd_local.con = c
+        _bd_local.ruta = str(BD)
     return c
 
 
@@ -723,41 +740,86 @@ def aplicar_variedad(act: dict, escalon: dict, cambios: dict) -> tuple[dict, dic
     escalon = dict(escalon)
     if cambios.get("imagenes"):
         escalon["imagenes"] = cambios["imagenes"]
-    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos", "palabra", "silabas"):
+    for clave in ("maximo", "total", "validos", "a", "b", "cifra", "grupos",
+                  "palabra", "silabas", "letra", "opciones", "patron",
+                  "visibles", "total_nido"):
         if clave in cambios:
             escalon[clave] = cambios[clave]
     return act, escalon
 
 
-def _par_anterior(plan: list, sesion_id, indice: int, act: dict):
-    """Lo que el paso anterior tenía en pantalla, si es la misma actividad.
+def _clave_repeticion(act: dict):
+    """La misma destreza/modo no debe repetir su valor en pasos seguidos."""
+    p = act.get("parametros") or {}
+    if act.get("mecanica") == "contar-y-elegir":
+        return ("contar", act.get("habilidad"))
+    if act.get("mecanica") == "elegir":
+        return ("elegir", p.get("modo"))
+    if act.get("mecanica") == "arrastrar-a-la-caja" and p.get("patron"):
+        return ("patron",)
+    return None
 
-    Para la suma es el par (a, b); para ordenar letras, la palabra. El paso 0
-    no varía (juega lo del YAML), así que su valor sale del escalón.
+
+def _valor_de_cambios(act: dict, cambios: dict | None):
+    if not cambios:
+        return None
+    p = act.get("parametros") or {}
+    if act.get("mecanica") == "contar-y-elegir":
+        imgs = cambios.get("imagenes") or []
+        return (imgs[0].split("-")[0] if imgs else None, cambios.get("maximo"))
+    if act.get("mecanica") == "elegir":
+        modo = p.get("modo")
+        if modo == "suma":
+            return (cambios.get("a"), cambios.get("b"))
+        if modo == "cifra":
+            imgs = cambios.get("imagenes") or []
+            return (cambios.get("cifra"), imgs[0].split("-")[0] if imgs else None)
+        if modo == "descomponer":
+            return (cambios.get("total_nido"), cambios.get("visibles"))
+        if modo == "letra":
+            return cambios.get("letra")
+        return cambios.get("palabra")
+    if act.get("mecanica") == "arrastrar-a-la-caja" and p.get("patron"):
+        return tuple(cambios.get("patron") or []) or None
+    return None
+
+
+def _par_anterior(plan: list, sesion_id, indice: int, act: dict):
+    """Valor que se mostró en el último paso de la misma destreza/modo.
+
+    El generador es determinista por (sesión, índice): se reconstruye la cadena
+    de pasos anteriores con su propio `evitar` (antes se recalculaba el paso
+    anterior sin él y solo si era la misma actividad, así que el paso 0 se
+    trataba como YAML fijo y contar/cifra/letra/patrón/nido no evitaban nada).
     """
-    modo = (act.get("parametros") or {}).get("modo")
-    if act.get("mecanica") != "elegir" or modo not in ("suma", "palabra", "sonido", "silabas"):
+    clave = _clave_repeticion(act)
+    if clave is None or indice <= 0:
         return None
-    prev = plan[indice - 1]
-    if prev.get("id") != act.get("id"):
-        return None
-    n_prev = prev.get("_nivel", 1)
-    if modo in ("palabra", "sonido", "silabas"):
-        if indice - 1 == 0:
-            esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
-            return esc.get("palabra") or (prev.get("parametros") or {}).get("palabra")
-        if modo == "palabra":
-            fn = generador.ordenar_palabra
-        elif modo == "sonido":
-            fn = generador.sonido_inicial
-        else:
-            fn = generador.leer_silabas
-        return fn(prev, n_prev, f"{sesion_id}:{indice - 1}").get("palabra")
-    if indice - 1 == 0:
-        esc = prev["escalones"][min(n_prev - 1, len(prev["escalones"]) - 1)]
-        return (esc.get("a"), esc.get("b"))
-    d = generador.suma(prev, n_prev, f"{sesion_id}:{indice - 1}")
-    return (d["a"], d["b"])
+    memo: dict[int, object] = {}
+
+    def valor(idx: int):
+        if idx in memo:
+            return memo[idx]
+        a = plan[idx]
+        nivel = a.get("_nivel", 1)
+        cl = _clave_repeticion(a)
+        prev = None
+        if cl is not None:
+            for j in range(idx - 1, -1, -1):
+                if _clave_repeticion(plan[j]) == cl:
+                    prev = valor(j)
+                    break
+        try:
+            cambios = generador.variar(a, nivel, f"{sesion_id}:{idx}", prev)
+        except Exception:
+            cambios = None
+        memo[idx] = _valor_de_cambios(a, cambios)
+        return memo[idx]
+
+    for j in range(indice - 1, -1, -1):
+        if _clave_repeticion(plan[j]) == clave:
+            return valor(j)
+    return None
 
 
 def _contexto_juego(fila: sqlite3.Row, indice: int) -> dict | None:
@@ -1039,11 +1101,20 @@ def jugar(request: Request, indice: int):
     return RedirectResponse(f"/v2?i={indice}", status_code=303)
 
 
+_ARTE_COMPANERO = {"rex": "r-dino", "piko": "r-pelota", "zum": "r-cohete"}
+
+
+def _ctx_companero(fila) -> dict:
+    comp = companero_de(fila)
+    return {"companero": comp,
+            "companero_arte": _ARTE_COMPANERO.get(comp.get("id"), "r-cohete")}
+
+
 @app.get("/v2", response_class=HTMLResponse)
 def juego_v2(request: Request):
     """Jardín de luces: front-end nuevo (v2), lee /api/escena en JSON."""
-    _exige(request)
-    return plantillas.TemplateResponse(request, "v2.html", {})
+    fila = _exige(request)
+    return plantillas.TemplateResponse(request, "v2.html", _ctx_companero(fila))
 
 
 @app.get("/v2/ver/{ident}", response_class=HTMLResponse)
@@ -1077,7 +1148,9 @@ def ver_v2(request: Request, ident: str, nivel: int = 1, pin: str = ""):
             (time.time(), json.dumps([paso], ensure_ascii=False), act.get("mision", ""),
              json.dumps(comp, ensure_ascii=False), 3600))
         sid = cur.lastrowid
-    resp = plantillas.TemplateResponse(request, "v2.html", {})
+    resp = plantillas.TemplateResponse(request, "v2.html",
+                                      {"companero": comp,
+                                       "companero_arte": _ARTE_COMPANERO.get(comp["id"], "r-cohete")})
     resp.set_cookie(COOKIE, f"{sid}.{_firma(str(sid))}", httponly=True, samesite="lax", max_age=600)
     return resp
 
@@ -1124,8 +1197,9 @@ def api_escena(request: Request, i: int = 0):
         return JSONResponse({"error": "sesion"}, status_code=401)
     if fila["inicio"] and not queda_tiempo(fila):
         return JSONResponse({"fin": True, "motivo": "tiempo"})
-    plan_i = json.loads(fila["plan"] or "[]")
-    if not (0 <= i < len(plan_i)):
+    # `_contexto_juego` ya valida el índice contra el plan (y rehace un plan
+    # de versión vieja): no hace falta parsear el JSON dos veces por paso.
+    if i < 0:
         return JSONResponse({"fin": True})
     datos = _escena_payload(fila, i)
     if datos is None:
@@ -1261,12 +1335,29 @@ def api_salud(request: Request, sesion_id: int = 0, pin: str = ""):
                          "pasos": pasos})
 
 
+MISION_ARTE = {
+    "mision-de1-futbol": "r-balon-azul",
+    "mision-de1-pokeballs": "r-pokebol-roja",
+    "mision-de1-mesa": "r-tenedor",
+    "mision-de2-huellas": "r-huella",
+    "mision-de10-capas": "r-capa-roja",
+    "mision-de3-galletas": "r-galleta",
+    "mision-de5-circulos": "r-huevo-circulo",
+    "mision-de6-collar": "r-caja",
+    "mision-de11-huevos": "r-huevo-cuadrado",
+    "mision-de12-suma": "r-balon-rojo",
+    "mision-cr7-letras": "r-casa",
+    "mision-cr8-trazo": "r-mano",
+}
+
+
 @app.post("/comer")
-def comer(request: Request):
+def comer(request: Request, motivo: str = Form("")):
     """El último gesto de la sesión: dar de comer al compañero."""
     _exige(request)
     marcar_comida()
-    return RedirectResponse("/fin", status_code=303)
+    return RedirectResponse("/fin?motivo=tiempo" if motivo == "tiempo" else "/fin",
+                            status_code=303)
 
 
 @app.get("/fin", response_class=HTMLResponse)
@@ -1293,12 +1384,18 @@ def fin(request: Request):
     nombres = {h["id"]: h.get("nombre", h["id"]) for h in cargar_habilidades()}
     for h in hechas:
         h["nombre"] = nombres.get(h["habilidad"], h["habilidad"])
+    comp = companero_de(fila)
+    por_tiempo = (request.query_params.get("motivo") == "tiempo"
+                  or (bool(fila["inicio"]) and not queda_tiempo(fila)))
     return plantillas.TemplateResponse(request, "fin.html", {
         "mision": mision, "segundos": segundos, "habilidades": hechas, "comido": comido,
         "manana": manana,
+        "companero": comp,
+        "companero_arte": _ARTE_COMPANERO.get(comp.get("id"), "r-cohete"),
+        "mision_arte": MISION_ARTE.get(fila["mision"], "r-casa") if mision else "r-casa",
         "mision_ok": bool(fila["mision_ok"]), "pronuncia": cargar_pronunciacion(),
         # Solo se ofrece prórroga si el corte fue por tiempo y no se ha usado ya.
-        "por_tiempo": request.query_params.get("motivo") == "tiempo",
+        "por_tiempo": por_tiempo,
         "pin_fallido": request.query_params.get("pin") == "no",
         "prorroga": float(fila["prorroga"] or 0)})
 
@@ -1321,7 +1418,7 @@ def prorroga(request: Request, pin: str = Form(""), minutos: int = Form(5)):
 
 
 @app.post("/fin/mision")
-def mision_hecha(request: Request, nota: str = Form("")):
+def mision_hecha(request: Request, nota: str = Form(""), motivo: str = Form("")):
     fila = _exige(request)
     with bd() as c:
         c.execute("UPDATE sesiones SET mision_ok=1 WHERE id=?", (fila["id"],))
@@ -1329,7 +1426,8 @@ def mision_hecha(request: Request, nota: str = Form("")):
             c.execute("INSERT INTO misiones(id,estado,nota,actualizado) VALUES(?,?,?,?) "
                       "ON CONFLICT(id) DO UPDATE SET estado='hecha', nota=excluded.nota, actualizado=excluded.actualizado",
                       (fila["mision"], "hecha", nota[:300], time.time()))
-    return RedirectResponse("/fin", status_code=303)
+    return RedirectResponse("/fin?motivo=tiempo" if motivo == "tiempo" else "/fin",
+                            status_code=303)
 
 
 @app.get("/adulto", response_class=HTMLResponse)
@@ -1684,6 +1782,28 @@ def _para_voz(texto: str) -> str:
     return texto
 
 
+def _guardar_eventos(cuerpo: bytes, ses: int) -> None:
+    """Parte síncrona de /api/log: imprimir y guardar avisos en SQLite."""
+    datos = json.loads(cuerpo.decode("utf-8", "replace"))
+    eventos = datos if isinstance(datos, list) else [datos]
+    guardar = []
+    for ev in eventos[:60]:
+        if not isinstance(ev, dict):
+            continue
+        cat = "ui" if ev.get("cat") == "ui" else "voz"
+        print(("[" + cat + "] ") + json.dumps(ev, ensure_ascii=False)[:400], flush=True)
+        tipo = str(ev.get("tipo") or "")
+        if cat == "ui" or tipo in ("error", "corte"):
+            guardar.append((time.time(), ses, tipo[:30],
+                            json.dumps(ev, ensure_ascii=False)[:500]))
+    if guardar:
+        with bd() as c:
+            c.executemany(
+                "INSERT INTO eventos(creado, sesion, tipo, datos) VALUES(?,?,?,?)", guardar)
+            # Solo interesan los últimos; la tabla no crece sin fin.
+            c.execute("DELETE FROM eventos WHERE id < (SELECT MAX(id) - 3000 FROM eventos)")
+
+
 @app.post("/api/log")
 async def api_log(request: Request):
     """Registro del cliente: voz (fluidez) e interfaz (pulsos, audio, errores).
@@ -1691,32 +1811,15 @@ async def api_log(request: Request):
     Todo se imprime con su etiqueta ([voz] / [ui]) en la salida estándar, que
     acaba en `docker logs`. Además los avisos de interfaz y los errores se
     guardan en la tabla `eventos` para verlos desde el panel sin bucear en
-    los logs. Un cuerpo enorme se ignora.
+    los logs. Un cuerpo enorme se ignora. El trabajo de SQLite/print va a un
+    hilo para no bloquear el event loop.
     """
     try:
         cuerpo = await request.body()
         if len(cuerpo) > 16000:
             return {"ok": False}
-        datos = json.loads(cuerpo.decode("utf-8", "replace"))
-        eventos = datos if isinstance(datos, list) else [datos]
-        fila_ses = sesion(request)
-        ses = int(fila_ses["id"]) if fila_ses is not None else 0
-        guardar = []
-        for ev in eventos[:60]:
-            if not isinstance(ev, dict):
-                continue
-            cat = "ui" if ev.get("cat") == "ui" else "voz"
-            print(("[" + cat + "] ") + json.dumps(ev, ensure_ascii=False)[:400], flush=True)
-            tipo = str(ev.get("tipo") or "")
-            if cat == "ui" or tipo in ("error", "corte"):
-                guardar.append((time.time(), ses, tipo[:30],
-                                json.dumps(ev, ensure_ascii=False)[:500]))
-        if guardar:
-            with bd() as c:
-                c.executemany(
-                    "INSERT INTO eventos(creado, sesion, tipo, datos) VALUES(?,?,?,?)", guardar)
-                # Solo interesan los últimos; la tabla no crece sin fin.
-                c.execute("DELETE FROM eventos WHERE id < (SELECT MAX(id) - 3000 FROM eventos)")
+        ses = sesion_valida(request.cookies.get(COOKIE)) or 0
+        await run_in_threadpool(_guardar_eventos, cuerpo, int(ses))
     except Exception:
         return {"ok": False}
     return {"ok": True}
@@ -1859,6 +1962,26 @@ ARTE = (
     ("tomate", None, "r-tomate.png"),
     ("pepino", None, "r-pepino.png"),
     ("patata", None, "r-patata.png"),
+    # PATA va después de PATATA: `patata-1` empieza por "pata" y si va antes
+    # todas las patatas saldrían con el dibujo de una pata.
+    ("pito", None, "r-pito.png"),
+    ("puma", None, "r-puma.png"),
+    ("pata", None, "r-pata.png"),
+    ("tina", None, "r-tina.png"),
+    ("nata", None, "r-nata.png"),
+    ("meta", None, "r-meta.png"),
+    ("elefante", None, "r-elefante.png"),
+    ("estrella", None, "r-estrella.png"),
+    ("escalera", None, "r-escalera.png"),
+    ("espejo", None, "r-espejo.png"),
+    ("espada", None, "r-espada.png"),
+    ("escuela", None, "r-escuela.png"),
+    ("escoba", None, "r-escoba.png"),
+    ("erizo", None, "r-erizo.png"),
+    ("enano", None, "r-enano.png"),
+    ("espuma", None, "r-espuma.png"),
+    ("casa", None, "r-casa.png"),
+    ("baya", None, "r-baya.png"),
 )
 
 COLOR_ARTE = {"rojo": ("rojo", "roja"), "roja": ("roja", "rojo"), "azul": ("azul",),
@@ -1915,6 +2038,33 @@ def _frases_dinamicas() -> list[str]:
             partes = [palabra[k:k + 2].lower() for k in range(0, len(palabra), 2)]
             salida.append(", ".join(partes) + "... " + palabra.lower())
             salida.append(f"¡{palabra}! Lo has leído tú. Muy bien.")
+    for grupo in generador.SONIDO_E.values():
+        for palabra in grupo:
+            salida.append(palabra)
+            salida.append(f"{palabra.capitalize()}. ¿Con qué letra empieza?")
+            salida.append(f"Alarga el primer sonido: {palabra[0].lower() * 4}... {palabra}.")
+    for color in ("Roja", "Azul", "Verde", "Amarilla"):
+        salida.append(f"¡{color}! Has visto el patrón.")
+    salida.append("Sigues la serie sin ayuda. ¡Muy bien.")
+    for n in (6, 7, 8, 9, 10):
+        pal = generador.NUM_PALABRA[n]
+        salida += [f"Toca el grupo de {pal}.", f"¡{pal.capitalize()}! Ese es.",
+                   f"Ese grupo tiene {pal}. ¡Muy bien!"]
+    # Frases de contar (familias con y sin color) y de cifra: cambian cada paso
+    # y con la síntesis en frío de una frase nueva el niño esperaba sin razón.
+    for familia, (plural, _singular, genero) in generador.FAMILIAS.items():
+        if familia == "capa":
+            continue
+        colores = generador._colores(familia) if familia in generador.CON_COLOR else [None]
+        for col in colores:
+            dicho = (f"{plural} {generador._color(col, genero, plural=True)}"
+                     if col else plural)
+            for n in range(2, 11):
+                salida.append(f"¿Cuánt{'as' if genero == 'f' else 'os'} {dicho} hay?")
+    for genero in ("m", "f"):
+        for n in range(2, 11):
+            salida.append(f"¡{n}! Justo {'esas' if genero == 'f' else 'esos'}.")
+            salida.append(f"Cuéntal{'as' if genero == 'f' else 'os'} con el dedo: uno, dos… hasta {n}.")
     for n in ("uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
               "nueve", "diez"):
         salida += [n, f"más {n}", f"son {n}"]
@@ -1937,6 +2087,7 @@ def _frases_fijas() -> list[str]:
     return [_para_voz(x) for x in salida]
 
 
+version_imagenes()   # primera llamada al arrancar: quita 7 ms al primer /v2
 crear_bd()
 tts.precalentar(_frases_fijas())
 print(f"[tutor] {len(cargar_actividades())} actividades · base {BD} · voz {'sí' if tts.disponible() else 'NO'}")
