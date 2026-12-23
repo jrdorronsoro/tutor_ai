@@ -919,66 +919,6 @@
       return;
     }
 
-    if (modo === 'palabra') {
-      const palabra = (zona.dataset.palabra || '').toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
-      const huecos = document.createElement('div');
-      huecos.className = 'huecos';
-      for (let i = 0; i < palabra.length; i += 1) {
-        const h = document.createElement('span');
-        h.className = 'hueco-letra';
-        h.dataset.pos = String(i);
-        // La letra se ve en gris muy claro: es el modelo que se copia. Sin él,
-        // cuatro rayas no dicen qué palabra hay que formar.
-        const guia = document.createElement('b');
-        guia.className = 'letra-guia';   // no `.fantasma`: esa es la ficha flotante
-        guia.textContent = palabra[i];
-        h.appendChild(guia);
-        huecos.appendChild(h);
-      }
-      zona2.appendChild(huecos);
-      zona.appendChild(zona2);
-
-      const letras = palabra.split('');
-      let colocadas = 0;
-      const botonesLetra = [];
-      const mezcladas = [...letras].sort(() => Math.random() - 0.5);
-      // La letra que toca va marcada con data-ok: sin eso la pista (`senalar`)
-      // no tenía a qué apuntar y el niño oía «mira otra vez» sin nada que mirar.
-      // Se vuelve a marcar después de cada acierto, que cambia cuál toca.
-      const marcarSiguiente = () => {
-        botonesLetra.forEach(b => delete b.dataset.ok);
-        const objetivo = letras[colocadas];
-        const libre = botonesLetra.find(b => !b.classList.contains('usada') && b.textContent === objetivo);
-        if (libre) libre.dataset.ok = '1';
-      };
-      mezcladas.forEach((l, idx) => {
-        const b = document.createElement('button');
-        b.textContent = l;
-        b.className = 'letra-suelta';
-        b.dataset.pos = String(idx);
-        botonesLetra.push(b);
-        b.addEventListener('click', () => {
-          if (terminado || b.classList.contains('usada')) return;
-          if (l === letras[colocadas]) {
-            huecos.children[colocadas].innerHTML = '<b class="puesta">' + l + '</b>';
-            b.classList.add('usada');
-            colocadas += 1;
-            zumba(12);
-            decir(l);
-            marcarSiguiente();
-            if (colocadas === letras.length) setTimeout(acierto, 350);
-            return;
-          }
-          b.classList.add('mal');
-          setTimeout(() => b.classList.remove('mal'), 320);
-          pista();
-        });
-        caja.appendChild(b);
-      });
-      marcarSiguiente();
-      return;
-    }
-
     // Modo desconocido: mejor una pantalla honesta que un lienzo vacío.
     zona2.textContent = '…';
     zona.appendChild(zona2);

@@ -1967,7 +1967,6 @@ ARTE = (
     ("pito", None, "r-pito.png"),
     ("puma", None, "r-puma.png"),
     ("pata", None, "r-pata.png"),
-    ("tina", None, "r-tina.png"),
     ("nata", None, "r-nata.png"),
     ("meta", None, "r-meta.png"),
     ("elefante", None, "r-elefante.png"),
@@ -2026,7 +2025,7 @@ def _frases_dinamicas() -> list[str]:
     tope viejo, la voz funcionaba «a ratos» en las actividades de leer).
     """
     nombre = {"M": "eme", "P": "pe", "T": "te", "N": "ene"}
-    salida: list[str] = ["¿Qué palabra sale?", "Casi. Mira otra vez.",
+    salida: list[str] = ["Casi. Mira otra vez.",
                          "Hay más en un plato. Pasa una al otro.", "¡Dentro!"]
     for cons, nom in nombre.items():
         for v in "aeiou":

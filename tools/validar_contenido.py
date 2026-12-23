@@ -29,7 +29,7 @@ MECANICAS = {"contar-y-elegir", "contar-y-tocar", "arrastrar-a-la-caja",
 # Modos de `elegir`: cada uno exige sus campos (sumandos, letra, palabra). Sin
 # esta comprobación, una suma sin sumandos pasa el validador y revienta delante
 # del niño.
-MODOS = {"suma", "descomponer", "letra", "sonido", "palabra", "cifra", "silabas"}
+MODOS = {"suma", "descomponer", "letra", "sonido", "cifra", "silabas"}
 ESTADOS = {"propuesto", "aprobado", "retirado"}
 PALABRAS_MAX = 8
 # En la ayuda no se corrige con negaciones: se muestra. En los refuerzos se
@@ -124,8 +124,6 @@ def validar() -> list[str]:
                     elif str(e["palabra"])[:1].upper() != str(e["letra"]).upper():
                         fallos.append(f"{where} nivel {e.get('nivel')}: «{e['palabra']}» no empieza por "
                                       f"«{e['letra']}»")
-                elif modo == "palabra" and not e.get("palabra"):
-                    fallos.append(f"{where} nivel {e.get('nivel')}: falta la palabra")
         if act.get("mecanica") == "trazo":
             for e in activo(act):
                 glifos = e.get("glifos") or (act.get("parametros") or {}).get("glifos")

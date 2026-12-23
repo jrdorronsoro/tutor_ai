@@ -1332,3 +1332,27 @@ comprobó en `/fin` con y sin comida, en 390×844 y 844×390 (390 exactos de alt
 y `/adulto` a 390 sin scroll horizontal. No se pudo probar la voz real en el
 Chrome de QA (AudioContext suspendido); el botón de la misión usa el mismo
 `/api/voz` verificado por HTTP (`audio/wav`, `immutable`).
+
+
+## ADR-038 — Fuera el modo «palabra» (ordenar letras) y TINA de sílabas (22-12-2026)
+
+**Contexto.** El owner pide borrar el modo de ordenar letras sueltas y quitar la
+palabra TINA de leer por sílabas. `act-cr3-ordenar-palabra` ya estaba retirada
+(`estado: retirado`) y no entraba en planes nuevos, pero seguían vivos su
+código de generación, su rama de interfaz y su actividad en el YAML.
+
+**Decisión.** Se elimina por completo el modo `palabra`: `PALABRAS` y
+`ordenar_palabra()` y la rama `modo == "palabra"` en `web/generador.py`; la rama
+`modo === 'palabra'` en `web/static/v2.js` (queda el fallback de modo
+desconocido); el modo en `MODOS` y su comprobación en `tools/validar_contenido.py`;
+y la actividad `act-cr3-ordenar-palabra` de `curriculum/actividades.yaml` (su
+misión `mision-cr8-trazo` sigue referenciada por el trazo). En `SILABAS` nivel 2
+se quita `TINA` (quedan 9: `PATO, PINO, TOPO, NENA, PITO, PUMA, PATA, NATA, META`)
+y se borra `web/static/arte/r-tina.webp` y su entrada en `ARTE`; el total de leer
+por sílabas queda en 16 palabras (4/9/3). También se quita la frase suelta
+«¿Qué palabra sale?» del precalentado de voz.
+
+**Pruebas.** `validar_contenido.py` y `test_generador.py` en verde; QA v2
+completo 48/48 a 390×844 y 3/3 sobre `act-cr3-leer-silabas` en 844×390; sin
+referencias a `PALABRAS`, `ordenar_palabra`, `TINA` ni `r-tina` en código, YAML,
+plantillas ni JS activos.

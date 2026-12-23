@@ -843,62 +843,6 @@
       return;
     }
 
-    if (modo === 'palabra') {
-      const palabra = (esc.palabra || 'DINO').toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g, '');
-      const huecos = el('div', 'huecos');
-      for (const l of palabra) {
-        const h = el('span', 'hueco-letra');
-        h.appendChild(el('b', 'letra-guia', l));
-        huecos.appendChild(h);
-      }
-      zona.appendChild(huecos);
-      let colocadas = 0;
-      const botones = [];
-      const letras = palabra.split('');
-      const mezcladas = barajar(letras.slice());
-      const marcarHueco = () => {
-        // Hueco que toca Rellenar: sin esto «en orden» hay que deducirlo.
-        [...huecos.children].forEach((h, i) => h.classList.toggle('ahora', i === colocadas));
-      };
-      const marcar = () => {
-        botones.forEach(b => b.classList.remove('usada'));
-        const objetivo = letras[colocadas];
-        for (let k = 0; k < botones.length; k++) {
-          if (!botones[k].dataset.usada && botones[k].textContent === objetivo) {
-            botones[k].dataset.ok = '1'; return;
-          }
-        }
-      };
-      // Uno por cada letra, con su botón propio (para no depender de repetidas)
-      mezcladas.forEach(l => {
-        const b = el('button', 'letra-op', l);
-        pulsar(b, () => {
-          if (S.terminado || b.dataset.usada) return;
-          if (l === letras[colocadas]) {
-            b.dataset.usada = '1'; b.classList.add('usada'); b.disabled = true;
-            const h = huecos.children[colocadas];
-            h.innerHTML = ''; h.appendChild(el('b', 'puesta', l));
-            colocadas += 1;
-            marcarHueco();
-            if (colocadas === letras.length) { S.terminado = true; exito(huecos); return; }
-            decir(l.toLowerCase());
-            delete b.dataset.ok;
-            // siguiente letra: primer botón libre con esa letra
-            let marcado = false;
-            botones.forEach((o, i) => {
-              if (o.dataset.ok) { delete o.dataset.ok; }
-              if (!marcado && !o.dataset.usada && o !== b && o.textContent === letras[colocadas]) { o.dataset.ok = '1'; marcado = true; }
-            });
-          } else { fallo(b); }
-        }, 'palabra-' + l);
-        botones.push(b);
-        caja.appendChild(b);
-      });
-      marcar();
-      marcarHueco();
-      return;
-    }
-
     // Modo desconocido: se pasa para no dejar la pantalla muerta.
     setTimeout(() => { S.terminado = true; exito(null); }, 800);
   }

@@ -492,38 +492,6 @@ actividades:
         respuesta: contar los tres palos de la E antes de empezar
     mision: mision-cr8-trazo
 
-  # ------------------------------------- CR-3 · su nombre, letra a letra
-  # Retirada: ordenar letras sueltas (REX) no enseña a leer. La sustituye
-  # act-cr3-leer-silabas: MA + PA = MAPA.
-  - id: act-cr3-ordenar-palabra
-    habilidad: CR-3
-    tema: dinosaurios
-    mecanica: elegir
-    estado: retirado
-    objetivo: tocar las letras en orden para formar una palabra conocida
-    voz:
-      instruccion: Toca las letras en orden.
-      ejemplo: Primero la de la izquierda.
-      refuerzo:
-        - ¡Palabra completa! Muy bien.
-        - Todas en su sitio. ¡Genial!
-      ayuda: Mira la primera letra y búscala abajo.
-      cierre: Palabra escrita. ¡Buen trabajo!
-    parametros:
-      modo: palabra
-      palabra: SOL
-    escalones:
-      # Tres, cuatro y cinco letras: subir de nivel se nota en el largo.
-      - {nivel: 1, palabra: SOL}
-      - {nivel: 2, palabra: DINO}
-      - {nivel: 3, palabra: HUESO}
-    errores:
-      - tipo: empieza-por-el-final
-        respuesta: poner el dedo en la primera letra y decir su nombre
-      - tipo: repite-letra
-        respuesta: ir tapando las letras ya colocadas
-    mision: mision-cr8-trazo
-
   # ------------------------------------------- CR-3 · leer juntando sílabas
   - id: act-cr3-leer-silabas
     habilidad: CR-2

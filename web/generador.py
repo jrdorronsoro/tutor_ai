@@ -344,24 +344,6 @@ def filtrar_forma(habilidad: str, nivel: int, semilla: str, evitar=None) -> dict
     }
 
 
-# Palabras para ordenar letras, por nivel (largo 3, 4 y 5). El YAML trae una
-# sola por escalón y la sesión encadenaba cinco o siete pasos de nivel: el niño
-# ordenaba DINO una y otra vez y lo leía como un bucle. Se rota por sesión y
-# paso, y nunca se repite la del paso anterior. Letras sin tildes ni Ñ para que
-# el abecedario de botones no tenga sorpresas.
-PALABRAS = {
-    1: ["SOL", "PAN", "PEZ", "REX", "MAR", "LUZ"],
-    2: ["DINO", "GATO", "LUNA", "MESA", "PATO", "NUBE"],
-    3: ["HUESO", "PLATO", "BALON", "TIGRE", "PERRO"],
-}
-
-
-def ordenar_palabra(act: dict, nivel: int, semilla: str, evitar: str | None = None) -> dict:
-    """Otra palabra del mismo escalón, distinta de la del paso anterior."""
-    grupo = PALABRAS.get(max(1, min(3, int(nivel))), PALABRAS[2])
-    return {"palabra": _elige(grupo, semilla, evitar)}
-
-
 # Palabras que empiezan por E para el sonido inicial. El YAML trae «elefante»
 # fijo, y en los niveles 2 y 3 la escena ya es «estrella» o «escalera»: la voz
 # decía «Elefante. ¿Con qué letra empieza?» sobre la palabra que no era.
@@ -402,7 +384,7 @@ def elegir_letra(act: dict, nivel: int, semilla: str, evitar: str | None = None)
 # Solo consonantes M, P, T y N (lo que está aprendiendo): bisílabas con dibujo.
 SILABAS = {
     1: ["MAPA", "MANO", "MOTO", "MONO"],
-    2: ["PATO", "PINO", "TOPO", "NENA", "PITO", "PUMA", "PATA", "TINA", "NATA", "META"],
+    2: ["PATO", "PINO", "TOPO", "NENA", "PITO", "PUMA", "PATA", "NATA", "META"],
     3: ["TOMATE", "PEPINO", "PATATA"],
 }
 
@@ -482,8 +464,6 @@ def variar(act: dict, nivel: int, semilla: str, evitar=None) -> dict | None:
             return suma(act, nivel, semilla, evitar)
         if modo == "cifra":
             return cifra(act, nivel, semilla, evitar)
-        if modo == "palabra":
-            return ordenar_palabra(act, nivel, semilla, evitar)
         if modo == "sonido":
             return sonido_inicial(act, nivel, semilla, evitar)
         if modo == "silabas":
