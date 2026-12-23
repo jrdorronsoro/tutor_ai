@@ -161,7 +161,9 @@ def contar(habilidad: str, nivel: int, semilla: str, cantidad: int | None = None
         "imagenes": _ids(familia, cantidad, color, genero),
         "maximo": cantidad,
         "instruccion": f"¿Cuánt{'as' if genero == 'f' else 'os'} {plural_dicho} hay?",
-        "refuerzo": [f"¡{cantidad}! Justo {'esas' if genero == 'f' else 'esos'}."],
+        # Sin repetir el número: el cliente ya lo dice al contar y en «Son N».
+        "refuerzo": [f"Justo {'esas' if genero == 'f' else 'esos'}. ¡Muy bien!",
+                     "Lo has contado muy bien. ¡Genial!"],
         "ayuda": f"Cuéntal{'as' if genero == 'f' else 'os'} con el dedo: uno, dos… hasta {cantidad}.",
         "cierre": "Contado. ¡A por otra cosa!",
     }
@@ -309,7 +311,7 @@ def cifra(act: dict, nivel: int, semilla: str, evitar=None) -> dict:
         "grupos": grupos,
         "imagenes": imagenes,
         "instruccion": f"Toca el grupo de {palabra}.",
-        "refuerzo": [f"¡{palabra.capitalize()}! Ese es.", f"Ese grupo tiene {palabra}. ¡Muy bien!"],
+        "refuerzo": ["¡Ese es! Muy bien.", "Lo has contado muy bien."],
         "ayuda": "Cuenta despacio, con el dedo.",
         "cierre": "La cifra y su cantidad. ¡Genial!",
     }
@@ -366,6 +368,9 @@ def sonido_inicial(act: dict, nivel: int, semilla: str, evitar: str | None = Non
         "palabra": palabra,
         "letra": letra,
         "instruccion": f"{palabra.capitalize()}. ¿Con qué letra empieza?",
+        # No repetir «empieza» al responder: la pregunta ya acaba en «empieza?».
+        "refuerzo": [f"¡Con la {letra}! La has oído.",
+                     "Has escuchado el principio. ¡Muy bien!"],
         "ayuda": f"Alarga el primer sonido: {palabra[0].lower() * 4}... {palabra}.",
     }
 
@@ -398,7 +403,7 @@ def leer_silabas(act: dict, nivel: int, semilla: str, evitar: str | None = None)
             # La voz la lleva el cliente: pide sílaba a sílaba («la eme con la
             # a suena ma») y espera a cada toque. Esta consigna es solo respaldo.
             "instruccion": "Escucha y toca la sílaba.",
-            "refuerzo": [f"¡{palabra}! Lo has leído tú. Muy bien.",
+            "refuerzo": ["Lo has leído tú. ¡Muy bien!",
                          "Sílabas juntas, palabra leída. ¡Genial!"]}
 
 

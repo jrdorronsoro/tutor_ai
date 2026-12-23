@@ -1356,3 +1356,63 @@ por sílabas queda en 16 palabras (4/9/3). También se quita la frase suelta
 completo 48/48 a 390×844 y 3/3 sobre `act-cr3-leer-silabas` en 844×390; sin
 referencias a `PALABRAS`, `ordenar_palabra`, `TINA` ni `r-tina` en código, YAML,
 plantillas ni JS activos.
+
+
+## ADR-039 — Voz natural y sincronizada: conteo en una frase y fuera ecos (23-12-2026)
+
+**Contexto.** El owner nota que en la misma pantalla hay expresiones a
+velocidades distintas y palabras que se repiten varias veces seguidas. Sin
+poder oírlo, se midió en el WAV y en el log `[voz]`: los números sueltos tenían
+duraciones muy dispares («uno» 0,33 s y «cinco» 0,79 s, ambos de dos sílabas;
+velocidad mínima 1,66 grupos vocálicos/s frente a 6,39); `numerar()` encolaba
+un WAV por número con 90 ms de espera; contar 7 decía «siete» tres veces
+seguidas (último número, «Son siete.» y «¡7! Justo esas.»); `cifra` llegaba a
+cuatro; `silabas` decía «mono. ¡MONO!» y en PATATA repetía la fórmula entera
+de TA porque hay dos TA; `caja` repetía «¡Dentro!» por ficha; `suma` encolaba
+«más uno» y «son tres» como frases sueltas; al pulsar una respuesta,
+`pointerdown` la recitaba y `cortarVoz` la cortaba a mitad. Además, en
+`repartir` el selector `p.querySelectorAll('.dentro img')` coincidía con
+`#escena.dentro` (la clase de entrada de escena): contaba la foto del plato
+como una ficha («cuatro tenedores: tres y tres») y al devolver una ficha podía
+mover el dibujo del plato.
+
+**Decisión.**
+- **Conteo continuo y sincronizado.** `_frases_dinamicas` precalienta
+  `uno, dos, … N.` (N 1–10). `numerar()` descarga UNA frase, detecta el inicio
+  de cada número por energía del AudioBuffer (marcos RMS de 20 ms, umbral 4 %
+  del máximo, se unen huecos < 85 ms y se descartan tramos < 80 ms) y enciende
+  cada globo con `decir(frase, {marcas, alMarca})`; medido: marcas del WAV y
+  eventos `num` coinciden dentro de ±30 ms. Si el AudioContext no corre (QA) o
+  está silenciado, los globos se pintan en 70 ms. `cortarVoz()` limpia los
+  temporizadores.
+- **Sin ecos.** `generador.contar` y `cifra` dan refuerzos genéricos sin
+  número; `cifra` dice solo «Ese grupo tiene N.». `suma` cuenta 1..a y continúa
+  con «más b son c.» (el «a» del final de la cuenta no se repite al empezar la
+  frase). `silabas` pide «Otra vez ta.» si la sílaba siguiente es igual a la
+  anterior y el refuerzo ya no repite la palabra. `repartir` no cuenta en voz
+  alta los dos platos; dice «dos y dos son cuatro.» y calcula el total por
+  `2*a`. `caja` y `platos` sustituyen el «¡Dentro!» por ficha por un tintineo
+  Web Audio (`tintinear`). En `repartir`, `fichasEn(p)` busca dentro del div
+  `.dentro` del plato concreto (`dentroDe`) en vez de usar el selector suelto
+  `.dentro img`, que también casaba con `#escena.dentro`; así el número de
+  fichas es el real (2+2 en nivel 2, «dos y dos son cuatro») y devolver una
+  ficha no toca el dibujo del plato. Precalentado de las frases finales montadas, `más b
+  son c.`, `Es/Hay X.`, `Otra vez sílaba.`, `¡Con la E!` y `_frases_dinamicas`
+  deduplicada con `dict.fromkeys` (523 frases fijas).
+- **Botones sin cortes.** La opción correcta ya no se recita en `pointerdown`;
+  la equivocada dice «Es cinco.» / «Hay cinco.» (frases cortas precalentadas) y
+  `fallo()` encola la ayuda detrás (`previa`/`vozDeBoton`) en vez de cortarla.
+  La cifra grande dice «Es siete.». El ritmo global `LENTO=1.35` no se toca.
+
+**Pruebas.** `validar_contenido.py` y `test_generador.py` en verde. QA v2
+48/48 a 390×844; QA dirigido tras el último cambio (reparto, suma, sonido,
+contar, cifra, sílabas) sin fallos. `probar_voz.py` 10 pasos: 0 solapes, 0
+errores, huecos de caché 1–78 ms tras el primer paso, 0 palabras repetidas
+seguidas (antes 7); sesiones por modo con Chrome real (cifra, suma, reparto,
+caja, sílabas, sonido, patrón) sin ecos; PATATA dice «La te con la a suena ta.»
+→ «Otra vez ta.»; pulsar una opción equivocada deja terminar «Es uno.» y encola
+la ayuda 21 ms después sin corte; reparto nivel 2 con 4 fichas dice «dos y dos
+son cuatro.» y conserva el dibujo de los platos al deshacer un reparto
+desigual. Métricas del log: CV de velocidad 0,32→0,19, repetidas adyacentes
+por paso 7→0 (salvo la TA propia de PATATA), velocidad mínima 1,66→2,63
+grupos/s; sincronía de globos ±30 ms.

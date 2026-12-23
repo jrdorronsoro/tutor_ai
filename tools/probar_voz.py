@@ -17,6 +17,7 @@ import asyncio
 import http.cookiejar
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -95,6 +96,59 @@ def leer_log(contenedor, desde):
             except Exception:
                 pass
     return eventos
+
+
+def medir_lenguaje(eventos):
+    """Mide lo que se oye sin oírlo: repeticiones seguidas y ritmo por frase.
+
+    Repeticiones seguidas = mismo token dos veces seguidas dentro de un paso
+    (contando los números escritos con cifra como su palabra). Ritmo = grupos
+    vocálicos por segundo de cada frase con duración conocida: un CV alto
+    delata «expresiones a distintas velocidades» en la misma pantalla.
+    """
+    pal = {"1": "uno", "2": "dos", "3": "tres", "4": "cuatro", "5": "cinco",
+           "6": "seis", "7": "siete", "8": "ocho", "9": "nueve", "10": "diez"}
+
+    def toks(texto):
+        t = re.sub(r"\b(10|[1-9])\b", lambda m: pal.get(m.group(1), m.group(1)), texto)
+        return re.findall(r"[a-záéíóúüñ]+", t.lower())
+
+    def silabas(texto):
+        t = re.sub(r"\b(10|[1-9])\b", lambda m: pal.get(m.group(1), m.group(1)), texto)
+        return max(1, len(re.findall(r"[aeiouáéíóúü]+", t.lower())))
+
+    por_i = {}
+    for ev in eventos:
+        if ev.get("tipo") == "suena" and ev.get("texto") and not ev["texto"].startswith("Aterrizaje"):
+            por_i.setdefault(ev.get("i"), []).append(ev)
+    palabras = repetidas = en_ventana = 0
+    ejemplos = []
+    for i, es in sorted(por_i.items(), key=lambda x: (x[0] is None, x[0])):
+        planos = []
+        for ev in es:
+            planos.extend(toks(ev["texto"]))
+        palabras += len(planos)
+        for a, b in zip(planos, planos[1:]):
+            if a == b:
+                repetidas += 1
+                if len(ejemplos) < 5:
+                    ejemplos.append(f"paso {i}: {a}")
+        for k in range(len(planos)):
+            for j in range(k + 1, min(len(planos), k + 5)):
+                if planos[j] == planos[k] and planos[k] not in {
+                        "el", "la", "los", "las", "un", "una", "que", "de", "a", "y", "en",
+                        "con", "por", "muy", "bien", "es", "son", "lo", "se", "del", "al",
+                        "tu", "su"}:
+                    en_ventana += 1
+    ritmos = []
+    for es in por_i.values():
+        for ev in es:
+            dur = ev.get("dur")
+            if isinstance(dur, (int, float)) and dur > 0.1:
+                ritmos.append(silabas(ev["texto"]) / float(dur))
+    cv = (statistics.pstdev(ritmos) / statistics.mean(ritmos)) if len(ritmos) > 1 else 0.0
+    return {"palabras": palabras, "repetidas": repetidas, "ventana": en_ventana,
+            "ejemplos": ejemplos, "cv": cv, "ritmos": ritmos}
 
 
 def analizar(eventos, solo_ultimo=False):
@@ -197,6 +251,13 @@ async def main():
     if bajadas:
         ms = [b[1] for b in bajadas]
         print(f"bajadas (TTS): n={len(ms)} mediana={int(statistics.median(ms))} max={max(ms)} ms")
+    leng = medir_lenguaje(eventos)
+    if leng["ritmos"]:
+        r = sorted(leng["ritmos"])
+        print(f"lenguaje: palabras={leng['palabras']} repetidas_seguidas={leng['repetidas']} "
+              f"(ventana5={leng['ventana']}) {leng['ejemplos']}")
+        print(f"velocidad (grupos/s): CV={leng['cv']:.2f} mediana={statistics.median(r):.2f} "
+              f"min={min(r):.2f} max={max(r):.2f}")
     tipos = {}
     for ev in eventos:
         tipos[ev.get("tipo")] = tipos.get(ev.get("tipo"), 0) + 1

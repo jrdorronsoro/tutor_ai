@@ -14,6 +14,7 @@
   const cache = new Map();          // url de voz -> AudioBuffer (lo descargado)
   const enVuelo = new Map();        // url -> promesa de descarga (se comparte)
   let cola = [], actual = null, bombeando = false;
+  let temporizadoresMarca = [];     // avisos visuales sincronizados con un WAV
 
   // ---- registro de voz: cada frase deja rastro en el log del servidor para
   // poder revisar la fluidez sin oírlo (docker logs | grep voz) ----
@@ -134,10 +135,15 @@
     if (cache.has(url)) return;
     descargar(texto).catch(() => {});
   }
+  function limpiarMarcas() {
+    for (const t of temporizadoresMarca) clearTimeout(t);
+    temporizadoresMarca = [];
+  }
   function cortarVoz(motivo) {
     const sonaba = actual ? actual.texto : '';
     const n = cola.length;
     turno += 1;
+    limpiarMarcas();
     const pend = cola; cola = [];
     const act = actual; actual = null;
     if (fuente) { try { fuente.stop(); } catch (e) { /* ya */ } fuente = null; }
@@ -147,7 +153,26 @@
     if (act && act.resolver) act.resolver('cortada');
     pend.forEach(x => { if (x.resolver) x.resolver('cortada'); });
   }
-  async function reproducir(texto, mio) {
+  // Un golpecito musical corto para los aciertos que no llevan frase (cada
+  // ficha que entra en la caja o en un plato). Antes se repetía «¡Dentro!» una
+  // vez por ficha, que con cuatro fichas era un eco.
+  function tintinear(freq) {
+    if (!ctx || ctx.state !== 'running' || S.mudo) return;
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      const f = freq || 880;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.06, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.19);
+    } catch (e) { /* el efecto es opcional */ }
+  }
+  async function reproducir(texto, mio, marcas, alMarca) {
     if (S.mudo) { vozEvento('mudo', { texto }); return 'mudo'; }
     if (!ctx) { vozEvento('sin_ctx', { texto }); return 'error'; }
     if (ctx.state !== 'running') {
@@ -172,12 +197,23 @@
     const t0 = performance.now();
     vozEvento('suena', { texto, origen, dur: Math.round(dur * 1000) / 1000 });
     let tope = 0;
+    limpiarMarcas();
     const fin = await new Promise(res => {
       let hecho = false;
       const cerrar = (m) => { if (!hecho) { hecho = true; clearTimeout(tope); if (fuente === nodo) fuente = null; res(m); } };
       nodo.onended = () => cerrar('ok');
       tope = setTimeout(() => cerrar('tope'), Math.round((dur + 1.2) * 1000));
-      try { nodo.start(); } catch (e) { cerrar('error'); }
+      try {
+        nodo.start();
+        if (marcas && alMarca) {
+          marcas.forEach((s, k) => {
+            const ms = Math.max(0, Math.round(s * 1000) - 30);
+            temporizadoresMarca.push(setTimeout(() => {
+              if (mio === turno) { try { alMarca(k); } catch (e) { /* no */ } }
+            }, ms));
+          });
+        }
+      } catch (e) { cerrar('error'); }
     });
     vozEvento('fin', { texto, r: fin, ms: Math.round(performance.now() - t0) });
     return fin;
@@ -196,7 +232,7 @@
           const globo = $('#bocadillo'); if (globo) globo.classList.add('hablando');
           hablando = true;
           let r;
-          try { r = await reproducir(x.texto, mio); } catch (e) { r = 'error'; }
+          try { r = await reproducir(x.texto, mio, x.marcas, x.alMarca); } catch (e) { r = 'error'; }
           if (actual === x) actual = null;
           if (r === 'suspendido') {
             // El móvil durmió el AudioContext (bloqueo, otra app). La frase no
@@ -217,9 +253,10 @@
       }
     })();
   }
-  function decir(texto) {
+  function decir(texto, opciones) {
     if (!texto) return Promise.resolve('vacio');
-    const it = { texto: String(texto), resolver: null };
+    const o = opciones || {};
+    const it = { texto: String(texto), resolver: null, marcas: o.marcas || null, alMarca: o.alMarca || null };
     const p = new Promise(res => { it.resolver = res; });
     cola.push(it);
     vozEvento('encola', { texto: it.texto, q: cola.length + (actual ? 1 : 0) });
@@ -353,20 +390,86 @@
     document.body.appendChild(b);
     return b;
   }
-  // Cuenta en voz alta y con números: 1, 2, 3… esperando a que suene cada uno.
+  // Cortes de voz de un conteo continuo («uno, dos, tres.»): devuelve el inicio
+  // de cada número para encender el globo a la vez que suena. El WAV lo genera
+  // Piper con pausas de coma; se detectan por energía (4 % del máximo, huecos
+  // de >= 80 ms). Si no cuadra el número de tramos, se devuelve null y se usa
+  // un reparto proporcional.
+  function marcasDeConteo(bufer, n) {
+    try {
+      const datos = bufer.getChannelData(0);
+      const sr = bufer.sampleRate;
+      const win = Math.max(1, Math.round(sr * 0.02));
+      const marcos = [];
+      let maxRms = 0;
+      for (let i = 0; i + win <= datos.length; i += win) {
+        let s = 0;
+        for (let j = 0; j < win; j++) { const v = datos[i + j]; s += v * v; }
+        const r = Math.sqrt(s / win);
+        marcos.push(r);
+        if (r > maxRms) maxRms = r;
+      }
+      if (!maxRms) return null;
+      const umbral = maxRms * 0.04;
+      const intervalos = [];
+      let ini = -1;
+      for (let k = 0; k < marcos.length; k++) {
+        if (marcos[k] >= umbral) { if (ini < 0) ini = k; }
+        else if (ini >= 0) { intervalos.push([ini * win / sr, k * win / sr]); ini = -1; }
+      }
+      if (ini >= 0) intervalos.push([ini * win / sr, marcos.length * win / sr]);
+      const unidos = [];
+      for (const [a, b] of intervalos) {
+        const u = unidos[unidos.length - 1];
+        if (u && a - u[1] < 0.085) u[1] = b;
+        else unidos.push([a, b]);
+      }
+      const tramos = unidos.filter(([a, b]) => b - a >= 0.08);
+      if (tramos.length === n) return tramos.map(x => x[0]);
+      return null;
+    } catch (e) { return null; }
+  }
+
+  // Cuenta en voz alta con UNA frase natural («uno, dos, tres») y enciende cada
+  // número en el instante en que se oye. Antes eran N WAVs de una palabra con
+  // duraciones muy distintas (uno 0,33 s, cinco 0,79 s) y 90 ms de espera entre
+  // ellos: sonaba a trompicones y a velocidades distintas.
   async function numerar(elementos, desde, callar) {
-    let n = desde || 1;
-    if (!callar) {
-      for (let k = 0; k < elementos.length; k += 1) calentar(PAL[n + k] || String(n + k));
-    }
-    for (const o of elementos) {
-      badgeSobre(o, n);
+    const n0 = desde || 1;
+    const total = elementos.length;
+    if (!total) return n0 - 1;
+    const pintar = (k) => {
+      const o = elementos[k];
+      if (!o || o.classList.contains('contada')) return;
+      badgeSobre(o, n0 + k);
       try { o.classList.add('contada'); } catch (e) { /* no */ }
-      if (!callar) await decir(PAL[n] || String(n));
-      await new Promise(r => setTimeout(r, callar ? 70 : 90));
-      n += 1;
+      vozEvento('num', { n: n0 + k });
+    };
+    const soloVisual = async () => {
+      for (let k = 0; k < total; k += 1) {
+        pintar(k);
+        await new Promise(r => setTimeout(r, 70));
+      }
+    };
+    if (callar || !ctx || ctx.state !== 'running' || S.mudo) {
+      await soloVisual();
+      return n0 + total - 1;
     }
-    return n - 1;
+    const palabras = [];
+    for (let k = 0; k < total; k += 1) palabras.push(PAL[n0 + k] || String(n0 + k));
+    const frase = palabras.join(', ') + '.';
+    let bufer = null;
+    try { bufer = await descargar(frase); } catch (e) { bufer = null; }
+    if (!bufer) { await soloVisual(); return n0 + total - 1; }
+    let marcas = marcasDeConteo(bufer, total);
+    if (!marcas) {
+      const dur = bufer.duration || 2.5;
+      marcas = Array.from({ length: total }, (_, k) => dur * (k + 0.15) / total);
+    }
+    await decir(frase, { marcas, alMarca: (k) => pintar(k) });
+    // Red de seguridad: si el corte dejó algún número sin encender, se pinta.
+    for (let k = 0; k < total; k += 1) pintar(k);
+    return n0 + total - 1;
   }
 
   // ----------------------------------------------------------- arrastre ---
@@ -433,6 +536,17 @@
     setTimeout(() => c.classList.remove(clase), 700);
   }
 
+  // El último aviso que arrancó al pulsar un botón (un número, una letra). Si
+  // el toque resulta fallido, la ayuda se encola detrás en vez de cortarlo a
+  // mitad de palabra.
+  let vozDeBoton = 0;
+  function previa(texto) {
+    if (!texto) return;
+    vozDeBoton += 1;
+    const token = vozDeBoton;
+    decir(texto).then(() => { if (vozDeBoton === token) vozDeBoton = 0; });
+  }
+
   function fallo(elx) {
     // Doble toque del mismo fallo = un solo fallo (si no, salta la pista).
     const ahora = Date.now();
@@ -441,7 +555,10 @@
     S.fallos += 1;
     reaccion('duda');
     if (elx) { elx.classList.add('mal'); setTimeout(() => elx.classList.remove('mal'), 420); }
-    cortarVoz('fallo');   // la ayuda se oye ya, no detrás de la lección
+    // Si venía de pulsar un botón, se deja terminar su número («Es cinco.») y
+    // la ayuda entra detrás; si no, se corta la consigna para oírla ya.
+    if (vozDeBoton) vozDeBoton = 0;
+    else cortarVoz('fallo');
     if (S.fallos === 1) decir(voz().ayuda || 'Mira otra vez.');
     else { decir('Casi. Mira otra vez.'); senalar(); }
   }
@@ -545,7 +662,13 @@
     valores.forEach(v => {
       const b = el('button', 'num', String(v));
       if (Number(v) === Number(correcta)) b.dataset.ok = '1';
-      b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(v)); });
+      // Pulsar la respuesta correcta no la recita: el acierto cortaba esa voz
+      // a la mitad y luego el número salía tres veces seguidas. Soltar una
+      // equivocada sí la dice, con frase corta para que el ritmo sea parejo.
+      b.addEventListener('pointerdown', () => {
+        if (S.terminado || hablando || b.dataset.ok === '1') return;
+        previa('Es ' + (PAL[v] || v) + '.');
+      });
       pulsar(b, () => resolver(b, Number(v) === Number(correcta), alAcertar), 'num-' + v);
       caja.appendChild(b);
     });
@@ -604,18 +727,21 @@
         // Primero se cuentan todos seguidos (con el número encima de cada
         // balón: 1, 2… 3) y después se dice la cuenta: dos más uno son tres.
         explicar: async () => {
-          // 1,2,3,4 (primer grupo) → «más uno» (segundo grupo) → «son cinco».
-          // Cada paso se ve: grupo iluminado y número encima de sus huevos.
+          // 1..a en voz alta y con globos; 2º grupo con globos mudos; y una
+          // frase natural: «dos más uno son tres». Antes eran dos frases
+          // sueltas («más uno» y «son tres») con ritmos muy distintos.
           const o1 = [...g1.children], o2 = [...g2.children];
           g1.classList.add('foco');
           await numerar(o1, 1);
           g1.classList.remove('foco');
           g2.classList.add('foco');
           await numerar(o2, 1, true);      // números encima, sin voz
-          await decir(`más ${PAL[b] || b}`);
-          g2.classList.remove('foco');
           res.textContent = String(a + b); res.classList.add('lleno');
-          await decir(`son ${PAL[a + b] || (a + b)}`);
+          // Continúa la cuenta que acaba de terminar en «seis»: «más dos son
+          // ocho». Así no se repite «seis» dos veces seguidas al cambiar de
+          // frase, y el ritmo es el de una sola explicación.
+          await decir(`más ${PAL[b] || b} son ${PAL[a + b] || (a + b)}.`);
+          g2.classList.remove('foco');
         },
       }));
       return;
@@ -625,7 +751,7 @@
       const cifra = Number(esc.cifra || 0);
       const grupos = esc.grupos || [];
       const grande = el('button', 'cifra-grande', String(cifra));
-      pulsar(grande, () => { if (!S.terminado && !hablando) decir(PAL[cifra] || String(cifra)); }, 'cifra-grande');
+      pulsar(grande, () => { if (!S.terminado && !hablando) decir('Es ' + (PAL[cifra] || cifra) + '.'); }, 'cifra-grande');
       zona.appendChild(grande);
       grupos.forEach(n => {
         const b = el('button', 'op-grupo');
@@ -634,10 +760,13 @@
         // Con flex-wrap, el grupo de 9 partía en 8+1 y parecía un fallo.
         b.style.setProperty('--cols', n <= 4 ? 2 : (n <= 6 ? 3 : (n <= 8 ? 4 : 5)));
         for (let k = 0; k < n; k++) b.appendChild(img(lista[k % Math.max(1, lista.length)]));
-        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(String(n)); });
+        b.addEventListener('pointerdown', () => {
+          if (S.terminado || hablando || b.dataset.ok === '1') return;
+          previa('Hay ' + (PAL[n] || n) + '.');
+        });
         pulsar(b, () => resolver(b, n === cifra, () => ({
           explicar: () => numerar(b.querySelectorAll('img'), 1),
-          frase: `${PAL[cifra] || cifra}. Ese grupo tiene ${PAL[cifra] || cifra}.`,
+          frase: `Ese grupo tiene ${PAL[cifra] || cifra}.`,
         })), 'grupo-' + n);
         caja.appendChild(b);
       });
@@ -697,7 +826,9 @@
       vals.forEach(v => {
         const b = el('button', 'letra-op', v);
         if (v === correcta) b.dataset.ok = '1';
-        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
+        b.addEventListener('pointerdown', () => {
+          if (!S.terminado && !hablando && b.dataset.ok !== '1') previa(v);
+        });
         pulsar(b, () => resolver(b, v === correcta), 'letra-' + v);
         caja.appendChild(b);
       });
@@ -733,7 +864,9 @@
       vals.forEach(v => {
         const b = el('button', 'letra-op', v);
         if (v === letra) b.dataset.ok = '1';
-        b.addEventListener('pointerdown', () => { if (!S.terminado && !hablando) decir(v); });
+        b.addEventListener('pointerdown', () => {
+          if (!S.terminado && !hablando && b.dataset.ok !== '1') previa(v);
+        });
         pulsar(b, () => resolver(b, v === letra), 'letra-sonido-' + v);
         caja.appendChild(b);
       });
@@ -796,7 +929,10 @@
         if (puestas >= sil.length) return;
         const toca = sil[puestas];
         const txt = boca(); if (txt) txt.textContent = '¿Dónde está ' + toca + '?';
-        decir(formula(toca));
+        // PATATA lleva TA dos veces seguidas: no se repite la fórmula entera
+        // («La te con la a suena ta» dos veces), solo se pide otra vez.
+        const repetida = puestas > 0 && sil[puestas] === sil[puestas - 1];
+        decir(repetida ? `Otra vez ${toca.toLowerCase()}.` : formula(toca));
       }
       barajar(opciones).forEach(s => {
         const b = el('button', 'letra-op silaba-op', s);
@@ -858,6 +994,14 @@
       const cont = el('div', 'platos');
       const p1 = el('div', 'plato'), p2 = el('div', 'plato');
       const tab = el('div', 'tablero');
+      // Ojo: #escena lleva la clase «dentro» (entrada de escena), así que
+      // `p.querySelectorAll('.dentro img')` dentro de un plato muerde TODAS las
+      // imágenes de la escena, incluida la foto del propio plato: contaba un
+      // plato de 2 fichas como 3 («cuatro tenedores: tres y tres») y al
+      // devolver una ficha podía mover el dibujo del plato. Se busca dentro
+      // del div concreto.
+      const dentroDe = (p) => p.querySelector('.dentro');
+      const fichasEn = (p) => { const d = dentroDe(p); return d ? [...d.querySelectorAll('img')] : []; };
       [p1, p2].forEach((p, idx) => {
         p.appendChild(img(platos[idx] || (idx ? 'plato-rojo' : 'plato-azul')));
         p.setAttribute('data-destino', '1');
@@ -868,6 +1012,7 @@
           if (!sel) return;
           p.querySelector('.dentro').appendChild(img(sel.dataset.id));
           sel.remove();
+          tintinear(660);
           comprobar();
         });
         cont.appendChild(p);
@@ -885,6 +1030,7 @@
         arrastrarFicha(f, [p1, p2], (dest) => {
           dest.querySelector('.dentro').appendChild(img(id));
           f.remove();
+          tintinear(660);
           comprobar();
         });
         tab.appendChild(f);
@@ -893,25 +1039,24 @@
       function comprobar() {
         if (S.terminado) return;
         if (tab.querySelectorAll('.ficha').length > 0) return;
-        const a = p1.querySelectorAll('.dentro img').length;
-        const b = p2.querySelectorAll('.dentro img').length;
+        const a = fichasEn(p1).length;
+        const b = fichasEn(p2).length;
         if (a === b) {
           S.terminado = true;
           // La explicación a la vista: un número en cada plato y un «=» entre
-          // ellos; la voz dice «cuatro galletas: dos y dos».
+          // ellos; la voz dice «dos y dos son cuatro» (sin contar en voz alta
+          // los dos platos, que repetía uno, dos, uno, dos, dos y dos).
           [p1, p2].forEach(p => p.appendChild(el('span', 'cuenta-plato', String(a))));
           p1.after(el('span', 'signo igual-platos', '='));
-          const imgsR = esc.imagenes || par.imagenes || [];
-          const cosa = imgsR.some(x => String(x).indexOf('tenedor') >= 0) ? 'tenedores'
-            : (imgsR.some(x => String(x).indexOf('balon') >= 0) ? 'balones' : 'galletas');
-          exito(p1, `${PAL[total] || total} ${cosa}: ${PAL[a] || a} y ${PAL[a] || a}.`,
-            async () => { await numerar(p1.querySelectorAll('.dentro img'), 1);
-                          await numerar(p2.querySelectorAll('.dentro img'), 1); });
+          const totalPlatos = 2 * a;
+          exito(p1, `${PAL[a] || a} y ${PAL[a] || a} son ${PAL[totalPlatos] || totalPlatos}.`,
+            async () => { await numerar(fichasEn(p1), 1, true);
+                          await numerar(fichasEn(p2), 1, true); });
           return;
         }
         decir('Hay más en un plato. Pasa una al otro.');
         const lleno = a > b ? p1 : p2;
-        const im = lleno.querySelector('.dentro img');
+        const im = fichasEn(lleno)[0];
         if (im) {
           const id = im.src.split('/').pop().split('.')[0];
           im.remove();
@@ -966,7 +1111,7 @@
         cajaEl.querySelector('.dentro').appendChild(img(id));
         f.remove();
         cajaEl.classList.remove('recibe'); void cajaEl.offsetWidth; cajaEl.classList.add('recibe');
-        decir('¡Dentro!');
+        tintinear(880);
         if (!tab.querySelector('.ficha[data-ok="1"]')) { S.terminado = true; exito(cajaEl); }
       };
       pulsar(f, () => { if (Date.now() - ultimoArrastre < 350) return; meter(); }, 'ficha-' + id);

@@ -170,7 +170,7 @@ actividades:
       instruccion: Toca el grupo de la cifra.
       ejemplo: Seis es esta cifra. Busca seis cosas.
       refuerzo:
-        - ¡Ese grupo tiene seis! Muy bien.
+        - ¡Ese es! Muy bien.
         - ¡La cifra y su cantidad! Qué bien.
       ayuda: Cuenta despacio, con el dedo.
       cierre: Los números y sus cosas. ¡Genial!
@@ -417,7 +417,7 @@ actividades:
       instruccion: Elefante. ¿Con qué letra empieza?
       ejemplo: Alarga el primer sonido y escucha.
       refuerzo:
-        - ¡Empieza por E! La has oído.
+        - ¡Con la E! La has oído.
         - Has escuchado el principio. ¡Muy bien!
       ayuda: Alarga el primer sonido con él.
       cierre: Palabra escuchada. ¡Buen oído!

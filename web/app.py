@@ -2067,7 +2067,51 @@ def _frases_dinamicas() -> list[str]:
     for n in ("uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
               "nueve", "diez"):
         salida += [n, f"más {n}", f"son {n}"]
-    return salida
+    # Conteo continuo (una sola frase natural; el cliente sincroniza los números
+    # con los cortes de silencio del WAV), opciones habladas con frase corta y
+    # frases finales ya montadas para que no se sinteticen en frío.
+    for n in range(1, 11):
+        salida.append(", ".join(generador.NUM_PALABRA[i] for i in range(1, n + 1)) + ".")
+    for sil in (f"{c.lower()}{v}" for c in "MPTN" for v in "aeiou"):
+        salida.append(f"Otra vez {sil}.")
+        salida.append(sil)
+    for n in range(1, 11):
+        pal = generador.NUM_PALABRA[n]
+        salida.append(f"Es {pal}.")
+        salida.append(f"Hay {pal}.")
+        frase = "Es uno." if n == 1 else f"Son {pal}."
+        for ref in ("Justo esos. ¡Muy bien!", "Justo esas. ¡Muy bien!",
+                    "Lo has contado muy bien. ¡Genial!"):
+            salida.append(f"{frase} {ref}")
+    for pares in generador.SUMAS.values():
+        for a, b in pares:
+            salida.append(f"más {generador.NUM_PALABRA[b]} son "
+                          f"{generador.NUM_PALABRA[a + b]}.")
+    for letra in ("E", "A", "I", "O"):
+        salida.append(f"¡Con la {letra}! La has oído.")
+    for n in range(6, 11):
+        pal = generador.NUM_PALABRA[n]
+        for ref in ("¡Ese es! Muy bien.", "Lo has contado muy bien."):
+            salida.append(f"Ese grupo tiene {pal}. {ref}")
+    for grupo in generador.SILABAS.values():
+        for palabra in grupo:
+            partes = [palabra[k:k + 2].lower() for k in range(0, len(palabra), 2)]
+            frase = f"{', '.join(partes)}... {palabra.lower()}."
+            for ref in ("Lo has leído tú. ¡Muy bien!",
+                        "Sílabas juntas, palabra leída. ¡Genial!"):
+                salida.append(f"{frase} {ref}")
+    for a in (1, 2, 3):
+        salida.append(f"{generador.NUM_PALABRA[a]} y {generador.NUM_PALABRA[a]} "
+                      f"son {generador.NUM_PALABRA[2 * a]}. "
+                      "Los dos platos con lo mismo. ¡Genial!")
+    for total, visibles in ((4, 3), (5, 4), (4, 2), (5, 3), (4, 1), (5, 2)):
+        faltan = total - visibles
+        frase = (f"{generador.NUM_PALABRA[visibles]} y {generador.NUM_PALABRA[faltan]} "
+                 f"son {generador.NUM_PALABRA[total]}.")
+        for ref in ("¡Ese es! Lo has visto sin contarlo todo.",
+                    "Has pensado cuántos faltaban. ¡Muy bien!"):
+            salida.append(f"{frase} {ref}")
+    return list(dict.fromkeys(x for x in salida if x))
 
 
 def _frases_fijas() -> list[str]:
