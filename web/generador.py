@@ -222,14 +222,13 @@ FORMAS = {
 
 # Sumas por nivel: el YAML trae un solo par por escalón (n1 1+1, n2 2+1, n3 2+2)
 # y una sesión encadena cinco o siete pasos del mismo nivel: el niño veía «2+1»
-# seis veces seguidas y parecía que la app no avanzaba.
+# seis veces seguidas y parecía que la app no avanzaba. La habilidad DE-12 es
+# «suma hasta cinco» (ADR-040): ningún par pasa de total 5. Nivel 1 hasta 4,
+# nivel 2 resultados 4-5, nivel 3 descompone el 5 de todas las formas.
 SUMAS = {
     1: [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (1, 3)],
-    2: [(2, 2), (3, 1), (1, 3), (3, 2), (2, 3), (4, 1), (1, 4),
-        (4, 2), (2, 4), (3, 3)],
-    3: [(3, 3), (4, 2), (2, 4), (4, 3), (3, 4), (5, 2), (2, 5),
-        (4, 4), (5, 3), (3, 5), (6, 2), (2, 6), (5, 4), (4, 5),
-        (6, 3), (3, 6), (5, 5), (6, 4), (4, 6)],
+    2: [(2, 2), (3, 1), (1, 3), (3, 2), (2, 3), (4, 1), (1, 4)],
+    3: [(1, 4), (4, 1), (2, 3), (3, 2)],
 }
 
 FORMAS_HUEVO = ["huevo-circulo", "huevo-cuadrado", "huevo-triangulo"]

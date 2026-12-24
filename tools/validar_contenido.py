@@ -102,8 +102,8 @@ def validar() -> list[str]:
                     a, b = e.get("a"), e.get("b")
                     if not isinstance(a, int) or not isinstance(b, int):
                         fallos.append(f"{where} nivel {e.get('nivel')}: la suma necesita a y b")
-                    elif a + b > 10 or a < 0 or b < 0:
-                        fallos.append(f"{where} nivel {e.get('nivel')}: {a}+{b} se sale de «hasta diez»")
+                    elif a + b > 5 or a < 1 or b < 1:
+                        fallos.append(f"{where} nivel {e.get('nivel')}: {a}+{b} se sale de «hasta cinco»")
                 elif modo == "descomponer":
                     vis, tot = e.get("visibles"), e.get("total_nido")
                     if not isinstance(vis, int) or not isinstance(tot, int):

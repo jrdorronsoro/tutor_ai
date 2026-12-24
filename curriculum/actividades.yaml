@@ -348,7 +348,7 @@ actividades:
         respuesta: tapar y destapar uno para que vea la relación
     mision: mision-de11-huevos
 
-  # ------------------------------------------------------ DE-12 · suma hasta 4
+  # ------------------------------------------------------ DE-12 · suma hasta 5
   - id: act-de12-balon-suma
     habilidad: DE-12
     tema: futbol
@@ -369,7 +369,7 @@ actividades:
     escalones:
       - {nivel: 1, a: 1, b: 1}
       - {nivel: 2, a: 2, b: 1}
-      - {nivel: 3, a: 2, b: 2}
+      - {nivel: 3, a: 3, b: 2}
     errores:
       - tipo: cuenta-un-grupo
         respuesta: señalar los dos grupos seguidos mientras cuenta

@@ -1416,3 +1416,29 @@ son cuatro.» y conserva el dibujo de los platos al deshacer un reparto
 desigual. Métricas del log: CV de velocidad 0,32→0,19, repetidas adyacentes
 por paso 7→0 (salvo la TA propia de PATATA), velocidad mínima 1,66→2,63
 grupos/s; sincronía de globos ±30 ms.
+
+
+## ADR-040 — Las sumas que se practican nunca pasan de 5 (23-12-2026)
+
+**Contexto.** El owner pide que las sumas que hay que practicar sean como
+máximo de 5 en total. La habilidad `DE-12` ya se llama «Suma hasta cinco»
+(`curriculum/habilidades.yaml`), pero el banco generado tenía pares hasta 10
+(`SUMAS` nivel 3) y el YAML de `act-de12-balon-suma` llegaba a 2+2 con el
+comentario «suma hasta 4»; el generador podía sacar 4+2, 5+5 o 6+4.
+
+**Decisión.**
+- `web/generador.py` `SUMAS`: nivel 1 hasta total 4 (`1+1 … 3+1`), nivel 2
+  resultados 4–5 (`2+2, 3+1, 1+3, 3+2, 2+3, 4+1, 1+4`), nivel 3 descompone el 5
+  de todas las formas (`1+4, 4+1, 2+3, 3+2`). Ningún par suma más de 5.
+- `curriculum/actividades.yaml`: `act-de12-balon-suma` nivel 3 pasa a `3+2`
+  (total 5) y el comentario a «suma hasta 5»; `act-de12-suma-huevos` ya tenía
+  `3+2` en nivel 3. Los escalones 1 y 2 siguen dentro del límite.
+- `tools/validar_contenido.py` rechaza `a+b > 5` (y sumandos <1) con el mensaje
+  «se sale de hasta cinco»; `tools/test_generador.py` exige `a+b ≤ 5` y lo
+  anuncia en su resumen. El precalentado de voz no necesita frases nuevas:
+  todos los pares posibles ya estaban en `SUMAS`.
+
+**Pruebas.** `validar_contenido.py` y `test_generador.py` en verde; 200
+semillas por nivel generan solo pares con total ≤5 (niveles 1/2/3: máximos 4,
+5 y 5); QA dirigido de `act-de12-balon-suma` y `act-de12-suma-huevos` 6/6 a
+390×844; sin cambios de interfaz.

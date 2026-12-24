@@ -42,8 +42,8 @@ def main() -> int:
                 fallos.append(f"SONIDO_E n{nivel}: falta arte r-{p}.webp")
     for nivel, pares in g.SUMAS.items():
         for a, b in pares:
-            if not (0 < a <= 6 and 0 < b <= 6 and a + b <= 10):
-                fallos.append(f"SUMAS n{nivel}: {a}+{b} fuera de rango")
+            if not (0 < a <= 5 and 0 < b <= 5 and a + b <= 5):
+                fallos.append(f"SUMAS n{nivel}: {a}+{b} fuera de rango (total máximo 5)")
     for nivel, ops in g.NIDOS.items():
         for tot, vis in ops:
             if not (0 < vis < tot <= 5):
@@ -64,7 +64,7 @@ def main() -> int:
         for f in fallos:
             print("  ·", f)
         return 1
-    print("Generador válido: palabras con M/P/T/N y arte, sumas hasta 10, nidos 4-5 y patrón con cuatro colores.")
+    print("Generador válido: palabras con M/P/T/N y arte, sumas hasta 5, nidos 4-5 y patrón con cuatro colores.")
     return 0
 
 
