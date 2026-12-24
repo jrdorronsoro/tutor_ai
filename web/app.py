@@ -2085,8 +2085,8 @@ def _frases_dinamicas() -> list[str]:
             salida.append(f"{frase} {ref}")
     for pares in generador.SUMAS.values():
         for a, b in pares:
-            salida.append(f"más {generador.NUM_PALABRA[b]} son "
-                          f"{generador.NUM_PALABRA[a + b]}.")
+            salida.append(f"{generador.NUM_PALABRA[a]} más {generador.NUM_PALABRA[b]} "
+                          f"es igual a {generador.NUM_PALABRA[a + b]}.")
     for letra in ("E", "A", "I", "O"):
         salida.append(f"¡Con la {letra}! La has oído.")
     for n in range(6, 11):

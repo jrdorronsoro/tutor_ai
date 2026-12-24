@@ -1442,3 +1442,28 @@ comentario «suma hasta 4»; el generador podía sacar 4+2, 5+5 o 6+4.
 semillas por nivel generan solo pares con total ≤5 (niveles 1/2/3: máximos 4,
 5 y 5); QA dirigido de `act-de12-balon-suma` y `act-de12-suma-huevos` 6/6 a
 390×844; sin cambios de interfaz.
+
+
+## ADR-041 — La suma se explica contando los dos grupos y cerrando con la ecuación (24-12-2026)
+
+**Contexto.** Al acertar una suma, la explicación contaba en voz alta solo el
+primer grupo (`uno, dos, tres.`); el segundo se marcaba con números encima pero
+mudo, y la frase final era «más dos son cinco.» encadenada al conteo. El dueño
+lo detectó jugando: la mitad de la suma no se explicaba y el cierre no se
+entendía como una cuenta completa.
+
+**Decisión.**
+- En `web/static/v2.js`, la explicación de `modo: suma` cuenta **los dos
+  grupos** con `numerar(..., 1)` (cada uno desde 1, con su globo y su voz) y,
+  después de llenar el hueco con el total, dice la ecuación entera:
+  «dos más tres es igual a cinco.».
+- `web/app.py` (`_frases_dinamicas`) precalienta esas frases completas para
+  todos los pares de `generador.SUMAS` en lugar de las antiguas «más N son M.».
+
+**Pruebas.** Sesión forzada de `act-de12-balon-suma` (niveles 1-3) con audio
+real en `tutor-test` y log `[voz]`: se oye «uno, dos, tres.» + «uno.» +
+«tres más uno es igual a cuatro.»; «uno, dos, tres.» + «uno, dos.» + «tres
+más dos es igual a cinco.»; «uno.» + «uno, dos, tres, cuatro.» + «uno más
+cuatro es igual a cinco.», sin solapes ni errores. `validar_contenido.py` y
+`test_generador.py` en verde; QA dirigido de las dos actividades de suma 6/6 a
+390×844; `probar_avance.py` AVANCE OK.

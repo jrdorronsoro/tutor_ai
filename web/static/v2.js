@@ -724,23 +724,19 @@
       cuenta.querySelectorAll('img').forEach(i => i.classList.add('obj'));
       // Al acertar se lee la cuenta en voz alta y el hueco se llena.
       botonesNum(opcionesAlrededor(a + b, 3), a + b, () => ({
-        // Primero se cuentan todos seguidos (con el número encima de cada
-        // balón: 1, 2… 3) y después se dice la cuenta: dos más uno son tres.
+        // Se cuentan los DOS grupos en voz alta, uno a uno (cada uno desde 1,
+        // con el número encima de cada dibujo), y se cierra con la ecuación
+        // entera: «dos más tres es igual a cinco». Contar solo el primer grupo
+        // dejaba la suma a medias y el niño no oía de dónde salía el total.
         explicar: async () => {
-          // 1..a en voz alta y con globos; 2º grupo con globos mudos; y una
-          // frase natural: «dos más uno son tres». Antes eran dos frases
-          // sueltas («más uno» y «son tres») con ritmos muy distintos.
           const o1 = [...g1.children], o2 = [...g2.children];
           g1.classList.add('foco');
           await numerar(o1, 1);
           g1.classList.remove('foco');
           g2.classList.add('foco');
-          await numerar(o2, 1, true);      // números encima, sin voz
+          await numerar(o2, 1);
           res.textContent = String(a + b); res.classList.add('lleno');
-          // Continúa la cuenta que acaba de terminar en «seis»: «más dos son
-          // ocho». Así no se repite «seis» dos veces seguidas al cambiar de
-          // frase, y el ritmo es el de una sola explicación.
-          await decir(`más ${PAL[b] || b} son ${PAL[a + b] || (a + b)}.`);
+          await decir(`${PAL[a] || a} más ${PAL[b] || b} es igual a ${PAL[a + b] || (a + b)}.`);
           g2.classList.remove('foco');
         },
       }));
