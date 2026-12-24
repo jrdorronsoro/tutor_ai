@@ -27,6 +27,11 @@ LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.15"))
 # Hablante del modelo: «M», «F» o un id. Vacío = el que traiga el modelo por
 # defecto (sharvard: el primero, M). sharvard es la única voz con dos.
 HABLANTE = os.environ.get("TUTOR_VOZ_HABLANTE", "").strip()
+# Silencio delante y detrás de cada frase (segundos). sharvard arranca a sonar
+# en el primer milisegundo (0–30 ms de silencio inicial): entre que el móvil
+# abre el audio y el ataque, el primer fonema se pierde y se oye «la m con la
+# suena ma». Davefx y carlfm traen ~250 ms propios; se iguala hacia arriba.
+SILENCIO = (0.15, 0.12)
 
 
 def _modelo() -> Path:
@@ -76,13 +81,29 @@ def _cargar():
 
 
 def huella_voz() -> str:
-    """Todo lo que cambia el sonido: modelo, ritmo y hablante.
+    """Todo lo que cambia el sonido: modelo, ritmo, hablante y silencios.
 
     Va en la URL del audio (`?v=`) y en la clave del WAV. Si falta el hablante
     o el ritmo, el móvil sigue siete días con la frase vieja o se oyen dos
     timbres en la misma sesión.
     """
-    return f"{MODELO.name}|{LENTO}|{HABLANTE}"
+    return f"{MODELO.name}|{LENTO}|{HABLANTE}|{SILENCIO[0]}-{SILENCIO[1]}"
+
+
+def _acolchar(ruta: Path) -> None:
+    """Mete silencio delante y detrás de la frase sintetizada."""
+    with wave.open(str(ruta), "rb") as r:
+        params = r.getparams()
+        datos = r.readframes(r.getnframes())
+    ancho = params.sampwidth * params.nchannels
+    relleno = (b"\x80" if params.sampwidth == 1 else b"\x00") * ancho
+    delante = relleno * int(params.framerate * SILENCIO[0])
+    detras = relleno * int(params.framerate * SILENCIO[1])
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(params.nchannels)
+        w.setsampwidth(params.sampwidth)
+        w.setframerate(params.framerate)
+        w.writeframes(delante + datos + detras)
 
 
 def _ruta(texto: str) -> Path:
@@ -110,6 +131,7 @@ def hablar(texto: str) -> Path | None:
         t0 = time.time()
         with wave.open(str(temporal), "wb") as w:
             voz.synthesize_wav(texto, w, syn_config=_config)
+        _acolchar(temporal)
         temporal.replace(destino)
         dt = time.time() - t0
         if dt > 1.2:

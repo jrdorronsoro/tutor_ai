@@ -880,8 +880,10 @@
       const palabra = String(esc.palabra || sil.join('')).toUpperCase();
       const NOMBRE = { M: 'eme', P: 'pe', T: 'te', N: 'ene' };
       const VOCAL = { A: 'a', E: 'e', I: 'i', O: 'o', U: 'u' };
+      // Las comas son pausas de verdad: sin ellas Piper encadena «laeme» y
+      // «conla» en una sola sílaba y el niño oye «la m con la suena ma».
       const formula = s => (s.length === 2 && NOMBRE[s[0]] && VOCAL[s[1]])
-        ? `La ${NOMBRE[s[0]]} con la ${VOCAL[s[1]]} suena ${s.toLowerCase()}.`
+        ? `La ${NOMBRE[s[0]]}, con la, ${VOCAL[s[1]]}, suena ${s.toLowerCase()}.`
         : `Suena ${s.toLowerCase()}.`;
       const huecos = el('div', 'huecos silabas');
       sil.forEach((s, k) => {

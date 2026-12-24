@@ -2058,7 +2058,7 @@ def _frases_dinamicas() -> list[str]:
     for cons, nom in nombre.items():
         for v in "aeiou":
             sil = (cons + v).lower()
-            salida.append(f"La {nom} con la {v} suena {sil}.")
+            salida.append(f"La {nom}, con la, {v}, suena {sil}.")
             salida.append(sil)
     for grupo in generador.SILABAS.values():
         for palabra in grupo:

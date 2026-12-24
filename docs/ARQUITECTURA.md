@@ -1538,3 +1538,40 @@ en banco (Piper 1.9.2): sharvard M 1.15 «¿Cuántos patos hay?» 1,09 s frente 
 1,24 s a 1.35. **Sin verificar:** el juicio del timbre es del oído del owner a
 través de la página; si elige mujer, `carlfm` u otro ritmo, se apunta aquí y
 se ajusta el valor por defecto.
+
+## ADR-044 — Sílabas con pausas que se oyen y voz que no come el arranque (24-12-2026)
+
+**Contexto.** El owner: «me suenan todos igual de rápido y todas se comen la
+pronunciación de la primera letra sílaba». Medido sobre el WAV: la fórmula
+`La eme con la a suena ma.` salía en 1,39 s **sin un solo silencio interno**
+(≥40 ms): «la eme» se encadenaba como «laeme» y «con la a» como «con la».
+Transcrito con `faster-whisper` (small) el banco entero de voces
+(sharvard M/F, davefx y carlfm) decía «La M con la suena ma»: se comía la
+vocal. Además `sharvard` arranca en 0–30 ms, sin silencio inicial (davefx y
+carlfm traen ~250 ms), así que en la tablet el primer fonema queda expuesto al
+arranque del audio; y los clips de escucha iban en mp3 y a ritmos 1.00/1.15/
+1.25, con diferencias de duración de un 10–15 % que no se aprecian.
+
+**Decisión.**
+- **Comas que son pausas.** La fórmula pasa a
+  `La <nombre>, con la, <vocal>, suena <sílaba>.` en `web/static/v2.js` y en
+  `_frases_dinamicas()` (`web/app.py`). Las comas añaden pausas reales de
+  ~200 ms (la frase dura ~2,25 s en vez de 1,39 s). Verificado con ASR en las
+  20 combinaciones M/P/T/N × aeiou: todas dicen la vocal suelta y la sílaba.
+- **Acolchado de la voz.** `web/voz.py` mete 150 ms de silencio delante y
+  120 ms detrás de cada frase (`SILENCIO`), y lo incluye en `huella_voz()`: la
+  clave del WAV y el `?v=` de `/api/voz` cambian, nadie oye la caché vieja.
+- **Comparador legible.** La página de escucha (temporal, copiada al contenedor
+  prod en `/static/voz_probar/`) lleva clips **WAV** (sin mp3), la fórmula
+  corregida y acolchada, la duración escrita en cada botón y un reproductor
+  por fila que encadena los ritmos de la misma voz y frase (1.00 → 1.15 →
+  1.35 → 1.55 en sharvard hombre; 1.15/1.35 en mujer y davefx; 1.00/1.15 en
+  carlfm), para que la diferencia de velocidad se oiga seguida.
+
+**Pruebas.** `/api/voz` en `tutor-test`: WAV con 150 ms de silencio inicial
+(primer fonema a 165 ms) y ASR «La M con la A suena más.»; las 20 fórmulas
+pasan el ASR con la vocal presente (antes ninguna); QA v2 48/48 a 390×844;
+`probar_voz.py` 8 pasos `VOZ OK` (0 solapes, 0 errores); desplegado en
+producción (`/api/voz/estado` → ritmo 1.15, versión `8518687f`). **Sin
+verificar:** la elección de voz y ritmo es del oído del owner sobre la página;
+la app sigue con sharvard hombre a 1.15.
