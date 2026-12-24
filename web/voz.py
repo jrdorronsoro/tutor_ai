@@ -20,7 +20,13 @@ VOCES = Path("/app/voces")
 # está, davefx. `TUTOR_VOZ` manda si alguien quiere fijar otra.
 PREFERIDAS = ("es_ES-sharvard-medium", "es_ES-davefx-medium")
 CACHE = Path(os.environ.get("TUTOR_VOZ_CACHE", "/data/voz"))
-LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.35"))   # >1 = más despacio (1.10 -> 1.22 -> 1.35: seguía rápida)
+# >1 = más despacio. El modelo está entrenado a 1.0; 1.35 alargaba tanto cada
+# sílaba que se oía arrastrada (el owner: «suena robótica»). 1.15 frena lo
+# justo para un niño de cuatro años sin romper la prosodia.
+LENTO = float(os.environ.get("TUTOR_VOZ_RITMO", "1.15"))
+# Hablante del modelo: «M», «F» o un id. Vacío = el que traiga el modelo por
+# defecto (sharvard: el primero, M). sharvard es la única voz con dos.
+HABLANTE = os.environ.get("TUTOR_VOZ_HABLANTE", "").strip()
 
 
 def _modelo() -> Path:
@@ -45,6 +51,15 @@ def disponible() -> bool:
     return MODELO.is_file()
 
 
+def _id_hablante(voz) -> int | None:
+    if not HABLANTE:
+        return None
+    if HABLANTE.lstrip("-").isdigit():
+        return int(HABLANTE)
+    mapa = getattr(getattr(voz, "config", None), "speaker_id_map", None) or {}
+    return mapa.get(HABLANTE) if HABLANTE in mapa else mapa.get(HABLANTE.upper())
+
+
 def _cargar():
     global _voz, _config
     if _voz is not None:
@@ -54,14 +69,26 @@ def _cargar():
             return _voz
         from piper import PiperVoice, SynthesisConfig  # import perezoso: pesa
         _voz = PiperVoice.load(str(_modelo()))
-        _config = SynthesisConfig(length_scale=LENTO)
+        # Solo el ritmo y el hablante: `noise_scale` y `noise_w` salen del JSON
+        # del modelo (0,5 / 0,333), que es como se entrenó.
+        _config = SynthesisConfig(length_scale=LENTO, speaker_id=_id_hablante(_voz))
         return _voz
+
+
+def huella_voz() -> str:
+    """Todo lo que cambia el sonido: modelo, ritmo y hablante.
+
+    Va en la URL del audio (`?v=`) y en la clave del WAV. Si falta el hablante
+    o el ritmo, el móvil sigue siete días con la frase vieja o se oyen dos
+    timbres en la misma sesión.
+    """
+    return f"{MODELO.name}|{LENTO}|{HABLANTE}"
 
 
 def _ruta(texto: str) -> Path:
     if not CACHE.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-    clave = f"{texto}|{LENTO}|{MODELO.name}"
+    clave = f"{texto}|{huella_voz()}"
     return CACHE / (hashlib.sha1(clave.encode()).hexdigest()[:16] + ".wav")
 
 

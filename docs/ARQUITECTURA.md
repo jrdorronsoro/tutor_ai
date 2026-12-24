@@ -1467,3 +1467,74 @@ más dos es igual a cinco.»; «uno.» + «uno, dos, tres, cuatro.» + «uno má
 cuatro es igual a cinco.», sin solapes ni errores. `validar_contenido.py` y
 `test_generador.py` en verde; QA dirigido de las dos actividades de suma 6/6 a
 390×844; `probar_avance.py` AVANCE OK.
+
+## ADR-042 — El plan no se vuelve de contar: foco por tramos y sílabas garantizadas (24-12-2026)
+
+**Contexto.** El owner juega y reporta: «me salen siempre tareas de contar y no
+de lectura por sílabas». En la base, la sesión 154 salió con foco `DE-1` (5
+pasos de contar) y una sola sílaba en el paso 11; el estado de dominio tenía
+`CR-2` en 0,792 (única destreza en la banda 0,45–0,85) y `DE-1` en 0,882.
+Tres causas encadenadas en `elegir_plan`:
+
+- La rotación de foco comparaba solo `|p1 - p0| ≤ 0,1` sin mirar el tramo:
+  `DE-1` (fuera de banda, 0,882) le quitaba el foco por azar a `CR-2` (en
+  banda, 0,792) y toda la sesión pasaba a contar.
+- El hueco de «otra destreza» ordenaba las actividades por `puntua` y se
+  quedaba con las tres primeras del YAML, que son las de contar: hasta cinco
+  pasos de contar por sesión aunque el foco no fuera contar.
+- El hueco de lectura elegía al azar entre `CR-2` (una actividad) y `CR-7`
+  (dos): leer sílabas podía salir una sola vez y en el último paso.
+
+**Decisión.**
+- La rotación de foco solo se aplica dentro del mismo tramo (`puntua`):
+  una destreza consolidada fuera de banda no roba el foco a la que está en
+  banda.
+- Los huecos de «otra destreza» reparten por destreza (no por actividad),
+  ordenadas por `(usos en la sesión, puntua)` y eligiendo entre las tres
+  primeras; contar consolidado (`DE-1`/`DE-2` con `p ≥ 0,9` y `n ≥ 6`, la
+  misma regla que `/practica`) no rellena huecos mientras haya otra.
+- Los tres huecos de lectura alternan sílabas y letras empezando por sílabas
+  (`CR-2`, `CR-7`, `CR-2`); si el foco es leer letras (`CR-7`) las plazas de
+  lectura no se convierten en refuerzo, porque son el único sitio por donde
+  entra `CR-2`.
+- `PLAN_VERSION` 5 → 6: los planes guardados se rehacen al abrir sesión.
+
+**Pruebas.** `tools/test_plan.py` (nuevo): cuatro estados de dominio × 40
+semillas comprueban foco estable, ≥3 pasos de sílabas en las primeras cinco
+posiciones y ≤4 de contar; con la copia del estado real del 24-12 salen 5
+pasos de sílabas, 0–2 de contar y 2 de suma. `validar_contenido.py`,
+`test_generador.py` y QA v2 48/48 a 390×844 en verde; `probar_voz.py` 8 pasos
+sin solapes ni errores.
+
+## ADR-043 — Voz: ritmo 1.15, Piper 1.9.2 y hablante configurable (24-12-2026)
+
+**Contexto.** El owner: «la voz suena bastante robótica, no sé si por la
+velocidad». Medido: el volumen tiene `es_ES-sharvard-medium` retrenado el
+26-11-2026, cuya ficha exige **Piper ≥ 1.5** y la imagen montaba 1.3.0; el
+ritmo estaba en 1.35 cuando el modelo está entrenado a 1.0 (y su JSON fija
+`noise_scale 0.5`, `noise_w 0.333`, que `voz.py` ya respetaba al no
+sobrescribirlos); y sharvard trae dos hablantes (`M` 139 Hz, `F` 232 Hz) y la
+app usaba siempre el 0 sin poder elegir. Además la huella de caché/URL solo
+incluía modelo y ritmo.
+
+**Decisión.**
+- `TUTOR_VOZ_RITMO` por defecto 1.15 (1.0 natural, 1.15 frena sin arrastrar).
+- `deploy/requirements.txt`: `piper-tts==1.9.2` (la versión que pide el modelo).
+- `TUTOR_VOZ_HABLANTE` (`M`, `F` o id) en `voz.py`, resuelto contra
+  `speaker_id_map` del modelo; vacío mantiene el hablante por defecto.
+- `voz.huella_voz()` = `modelo|ritmo|hablante`: una sola fuente para la clave
+  del WAV, para `?v=` de `/api/voz` (`version_voz()`) y para
+  `/api/voz/estado`.
+- Página temporal de escucha en producción (`/static/voz_probar/`, fuera del
+  repo): 40 clips (4 frases × 10 variantes) con sharvard hombre a 1.35
+  (anterior), 1.25, 1.15 y 1.00, sharvard mujer a 1.15 y 1.00, sharvard con
+  más expresión, `davefx` y `carlfm` (medium nuevo) a 1.15 y 1.00, generados
+  con Piper 1.9.2 y convertidos a mp3.
+
+**Pruebas.** `tutor-test` con la imagen nueva: `/api/voz/estado` → ritmo 1.15,
+`/api/voz` 200 WAV 22.050 Hz; QA v2 48/48 a 390×844; `probar_voz.py` 8 pasos
+con 0 solapes, 0 errores, 0 palabras repetidas y CV 0,23. Duraciones medidas
+en banco (Piper 1.9.2): sharvard M 1.15 «¿Cuántos patos hay?» 1,09 s frente a
+1,24 s a 1.35. **Sin verificar:** el juicio del timbre es del oído del owner a
+través de la página; si elige mujer, `carlfm` u otro ritmo, se apunta aquí y
+se ajusta el valor por defecto.

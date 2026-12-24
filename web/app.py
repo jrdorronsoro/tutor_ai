@@ -461,9 +461,10 @@ def _inicio_penultima_sesion() -> float:
 # Sube cuando cambia la forma del plan (orden de escalones, número de pasos).
 # Las sesiones guardan su plan en la base: sin esto, un plan viejo se arrastra
 # para siempre y el niño ve la misma pantalla tres veces.
-PLAN_VERSION = 5
+PLAN_VERSION = 6
 # Destrezas de leer (sílabas y letras): cada sesión lleva tres pasos de estas.
 LECTURA = {"CR-2", "CR-7"}
+SILABAS = "CR-2"
 
 
 def _escalones(disponibles: list[dict], base: int) -> list[int]:
@@ -515,11 +516,14 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     foco = orden[0]
     # Si la segunda más floja está a menos de una décima, el foco rota entre
     # las dos: con el foco fijo, todas las sesiones seguidas caen en la misma
-    # destreza y la app parece que solo sabe hacer una cosa.
+    # destreza y la app parece que solo sabe hacer una cosa. Solo dentro del
+    # mismo tramo: una destreza consolidada fuera de banda (contar en 0,88) no
+    # puede quitarle el foco por azar a la que de verdad necesita práctica
+    # (leer sílabas en 0,79), o la sesión entera sale de contar.
     if len(orden) > 1:
-        p0 = dom.get(orden[0], {}).get("p", 0.5)
-        p1 = dom.get(orden[1], {}).get("p", 0.5)
-        if abs(p1 - p0) <= 0.1 and rnd.random() < 0.5:
+        t0, p0 = puntua(orden[0])
+        t1, p1 = puntua(orden[1])
+        if t0 == t1 and abs(p1 - p0) <= 0.1 and rnd.random() < 0.5:
             foco = orden[1]
     base = _nivel_para(dom.get(foco, {}).get("p", 0.5))
     escalones = _escalones(por_habilidad[foco], base)
@@ -559,10 +563,11 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     # sin esto un plan entero podía salir de sumas y ni una pantalla de leer.
     bloques = ["refuerzo", "lectura", "calculo", "refuerzo", "lectura", "refuerzo",
                "mantenimiento", "refuerzo", "exploracion", "calculo", "lectura", "refuerzo"]
-    # Huecos fijos de lectura (3) y de cálculo (2). Si el foco ya es leer, las
-    # plazas de lectura sobran y vuelven a refuerzo; si no hay sumas en el
-    # banco, lo mismo con las de cálculo.
-    if not any(a["habilidad"] in LECTURA for a in acts) or foco in LECTURA:
+    # Huecos fijos de lectura (3) y de cálculo (2). Si el foco YA es leer
+    # sílabas, las plazas de lectura sobran (el refuerzo las cubre) y vuelven a
+    # refuerzo; si no hay lectura en el banco, lo mismo. Pero si el foco es leer
+    # letras, las plazas se quedan: son el único sitio donde entra sílabas.
+    if not any(a["habilidad"] in LECTURA for a in acts) or foco == SILABAS:
         bloques = [b if b != "lectura" else "refuerzo" for b in bloques]
     if not any(a["habilidad"] == "DE-12" for a in acts):
         bloques = [b if b != "calculo" else "refuerzo" for b in bloques]
@@ -581,6 +586,7 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
     pasos: list[dict] = []
     anterior = None
     i_escalon = 0
+    i_lectura = 0
     usos: dict[str, int] = {}
     for i, bloque in enumerate(bloques):
         if bloque == "mantenimiento":
@@ -599,13 +605,21 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
                 act = rnd.choice([a for a in por_habilidad[foco] if a["id"] != anterior] or por_habilidad[foco])
                 nivel = base
         elif bloque == "lectura":
+            # Sílabas primero y alternando con letras en los tres huecos: antes
+            # elegía al azar entre CR-2 (una actividad) y CR-7 (dos), así que
+            # sílabas podía salir una sola vez y en el último hueco, sin que
+            # el niño llegara a verla.
             lec = [a for a in acts if a["habilidad"] in LECTURA and a["id"] != anterior]
-            if lec:
-                act = rnd.choice(lec)
-                nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.4))
+            silabas = [a for a in lec if a["habilidad"] == SILABAS]
+            letras = [a for a in lec if a["habilidad"] != SILABAS]
+            if silabas and (i_lectura % 2 == 0 or not letras):
+                act = rnd.choice(silabas)
+            elif letras:
+                act = rnd.choice(letras)
             else:
                 act = rnd.choice([a for a in por_habilidad[foco] if a["id"] != anterior] or por_habilidad[foco])
-                nivel = max(1, base - 1)
+            i_lectura += 1
+            nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.4))
         else:
             nivel = rampa[i] if rampa[i] else escalones[i_escalon % len(escalones)]
             i_escalon += 1
@@ -617,9 +631,23 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
             otra = None
             if i % 3 == 2 or not candidatas_paso:
                 otras = [a for a in acts if a["habilidad"] != foco and a["id"] != anterior]
-                otras.sort(key=lambda a: puntua(a["habilidad"]))
-                if otras and (i % 3 == 2 or i % 2 == 1):
-                    otra = rnd.choice(otras[:3])
+                # Contar consolidado (lo que el adulto ya ve dominado, igual
+                # que en /practica) no rellena huecos: si no, el reparto se
+                # los lleva contar y la sesión sale con cinco pasos de contar.
+                sin_conta = [a for a in otras
+                             if not (a["habilidad"] in ("DE-1", "DE-2")
+                                     and dom.get(a["habilidad"], {}).get("p", 0) >= 0.9
+                                     and dom.get(a["habilidad"], {}).get("n", 0) >= 6)]
+                if sin_conta:
+                    otras = sin_conta
+                # Reparte entre destrezas, no entre actividades: ordenar por
+                # puntua dejaba siempre las primeras del banco (las de contar)
+                # y las que ya han salido esta sesión no vuelven a tocar.
+                habs = sorted({a["habilidad"] for a in otras},
+                              key=lambda h: (usos.get(h, 0), puntua(h)))
+                if habs and (i % 3 == 2 or i % 2 == 1):
+                    h = rnd.choice(habs[:3])
+                    otra = rnd.choice([a for a in otras if a["habilidad"] == h])
             if otra is not None:
                 act = otra
                 nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
@@ -633,13 +661,13 @@ def elegir_plan(semilla: str | None = None) -> list[dict]:
         if usos.get(act["habilidad"], 0) >= 5:
             otras = [a for a in acts if a["habilidad"] != act["habilidad"] and a["id"] != anterior]
             if otras:
-                otras.sort(key=lambda a: puntua(a["habilidad"]))
+                otras.sort(key=lambda a: (usos.get(a["habilidad"], 0), puntua(a["habilidad"])))
                 act = rnd.choice(otras[:4])
                 nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
         if act["habilidad"] == "DE-12" and usos.get("DE-12", 0) >= 4:
             otras = [a for a in acts if a["habilidad"] != "DE-12" and a["id"] != anterior]
             if otras:
-                otras.sort(key=lambda a: puntua(a["habilidad"]))
+                otras.sort(key=lambda a: (usos.get(a["habilidad"], 0), puntua(a["habilidad"])))
                 act = rnd.choice(otras[:4])
                 nivel = _nivel_para(dom.get(act["habilidad"], {}).get("p", 0.6))
         usos[act["habilidad"]] = usos.get(act["habilidad"], 0) + 1
@@ -1866,14 +1894,14 @@ def version_voz() -> str:
     """
     global _VERSION_VOZ
     if _VERSION_VOZ is None:
-        _VERSION_VOZ = hashlib.sha256(
-            f"{tts._modelo().name}|{tts.LENTO}".encode()).hexdigest()[:8]
+        _VERSION_VOZ = hashlib.sha256(tts.huella_voz().encode()).hexdigest()[:8]
     return _VERSION_VOZ
 
 
 @app.get("/api/voz/estado")
 def api_voz_estado():
-    return {"disponible": tts.disponible(), "ritmo": tts.LENTO, "version": version_voz()}
+    return {"disponible": tts.disponible(), "ritmo": tts.LENTO,
+            "hablante": tts.HABLANTE, "version": version_voz()}
 
 
 _VERSION_IMG: str | None = None
